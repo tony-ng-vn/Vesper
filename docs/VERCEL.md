@@ -17,7 +17,7 @@ The static build publishes only browser files, fonts, media and libraries throug
 1. Claim the project with the private link before the temporary deployment expires, or import the source into a Vercel project. Keep the claim link private.
 2. Create a dedicated PostgreSQL database with encrypted connections, automatic backups and point-in-time recovery. Use a role allowed to create the three Vesper tables in its own schema. Keep production and testing in separate databases. Store the pooled connection string in the project's production environment as `DATABASE_URL`. Keep credentials out of all browser assets.
 3. Redeploy after setting the environment. The first connection creates the state, review and event tables. Use a Node 24 runtime. The CLI flow for a signed-in project is below.
-4. Open the game and select the guest portrait. Confirm that Progress reports server saves. The socket path is a WebSocket transport and rejects plain HTTP requests. Test two browser profiles, a private invitation, a sealed move and a reconnect. Verify the first real backup by restoring into an isolated database and checking match continuity before accepting valuable scores.
+4. Open the game and select the guest portrait. Confirm that Progress reports server saves. Confirm the WebSocket upgrade at `/api/house`. Plain HTTP can return a status page even when no game traffic can pass. Test two browser profiles, a private invitation, a sealed move and a reconnect. Verify the first real backup by restoring into an isolated database and checking match continuity before accepting valuable scores.
 
 ```sh
 npm ci
@@ -27,6 +27,18 @@ npx vercel deploy --prod
 ```
 
 Using a managed database can incur provider charges. Changing storage modes creates a separate house. The preview does not import browser scores into production. The preview builder generates one private key per build. To keep receipts working across updates on a stable origin without Postgres, set `VESPER_SAVE_KEY` to 32 random bytes encoded as 64 hexadecimal characters in the server environment. Never publish this value.
+
+## Upgrading an existing house
+
+**Do not overlap 2.4 workers with builds that write The Twelve.** A 2.4 server expects a playlist when it loads a season. The Twelve uses a scheduled draw instead. A synthetic handoff from this release back to `a63314a` failed while rebuilding the scoreboard. Adding a dummy playlist would also be unsafe. The older scoreboard can copy fields containing private reports. Database locks keep commands in order but cannot make two sets of rules compatible.
+
+1. Record the current build ID, storage mode and restore point. Rehearse on an isolated copy with outbound traffic disabled. In a clean checkout on Node 24, run `npm ci`, `node --test tests/upgrade.test.js` and `npm test`. Where PostgreSQL binaries are available, run `bash tests/storage-check.sh twelve` for a disposable two-worker recovery trial.
+2. Let timed tables finish before maintenance. Clock deadlines continue to elapse even when servers are stopped. Pause admissions, drain existing sockets and prevent old workers from returning. Check alternate deployment URLs, background workers and automatic rollbacks. If the provider keeps old functions addressable, use a separate database restored from the final snapshot for the new release and isolate the old deployment.
+3. Once writes stop, take a complete, private snapshot. For PostgreSQL include the house, decision records, outbox and sequence state in one consistent backup. For SQLite use the verified backup drill below. Keep the previous build and its snapshot together.
+4. Start only the new build against the upgraded house. Keep the same browser origin so existing profiles retain their identity. Reload stale tabs. In the rehearsal, reconnect an existing guest, verify their score, private review and sealed move, and try a new twelve-seat season across two browser profiles. Reopen public access only after checking storage mode and a real socket connection.
+5. If a rollback is necessary, drain again. Preserve the newly written state and restore the older snapshot to a fresh destination for the matching older build. Reverting a deployment alone can strand active guests. Restoring an earlier snapshot omits progress made after that snapshot. Prefer a forward repair when guests have already resumed play.
+
+The [upgrade regression](../tests/upgrade.test.js) opens a synthetic three-player 2.4 save with one card already sealed. It tests the original clock, hidden choice, settlement, next stage, personal review and opt-out after SQLite restart. It covers that forward path only. A database-free preview carries receipts in the browser and has no shared restore point. Keep a stable encryption key and use a compatible build for those receipts.
 
 ## Operational model
 
