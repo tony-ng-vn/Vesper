@@ -137,7 +137,44 @@ try {
     const fallback = await old.prepare('library')
     await old.prepare('workshop')
     const legacy = requests.splice(0)
+    scenario = 'normal'
+    async function crossing(delayed) {
+      const ctx = new OfflineAudioContext(2, 2 * sr, sr)
+      const m = houseAudio(ctx, { effects: 0, music: 0, ambience: 65 })
+      const pos = (id, x) => ({ x: room(id).x + x, z: room(id).z, yaw: 0.12 })
+      const first = delayed ? 'library' : 'arena'
+      if (!delayed && !(await m.prepare()).every(Boolean)) throw Error('Missing loops')
+      m.update(first, pos(first, 0), true)
+      const approach = ctx.suspend(0.5)
+      const cross = ctx.suspend(1)
+      const finished = ctx.startRendering()
+      await approach
+      if (!delayed) m.update('arena', pos('arena', -11), true)
+      await ctx.resume()
+      await cross
+      if (delayed && !(await m.prepare('library')).every(Boolean)) throw Error('Missing room')
+      const at = ctx.currentTime
+      m.update('library', pos('library', delayed ? 0 : 11), true)
+      await ctx.resume()
+      const output = await finished
+      const power = (from, to) => {
+        const i = Math.round((at + from) * sr)
+        const j = Math.round((at + to) * sr)
+        let sum = 0
+        for (const side of [0, 1]) {
+          const samples = output.getChannelData(side)
+          for (let n = i; n < j; n++) sum += samples[n] ** 2
+        }
+        return sum / (j - i)
+      }
+      return (
+        10 *
+        Math.log10(delayed ? power(0.42, 0.82) / power(-0.45, -0.05) : power(0, 0.02) / power(-0.02, 0))
+      )
+    }
     return {
+      doorwayDb: await crossing(false),
+      decodedDb: await crossing(true),
       pressed,
       unplaced,
       outside,
@@ -162,6 +199,8 @@ try {
     }
   })
   console.log(JSON.stringify(results))
+  assert.ok(Math.abs(results.doorwayDb) < 7, 'Abrupt gain loss on entering the Library')
+  assert.ok(Math.abs(results.decodedDb) < 4, 'Large level change after delayed decode')
   assert.deepEqual(results.pressed, ['objects-short.mp3'])
   assert.deepEqual(results.unplaced, [])
   assert.deepEqual(results.outside, ['spaces-wind.mp3', 'spaces-water.mp3'])
