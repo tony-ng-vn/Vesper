@@ -220,7 +220,9 @@ const motionShader = `
  varying float kind;
  void main(){
   vec3 n=normalize(normalLocal);
-  vec2 uv=abs(n.y)>.7?p.xz:vec2(abs(n.x)>.7?p.z:p.x,p.y);
+  vec3 world=(modelMatrix*vec4(p,1.)).xyz;
+  vec3 axis=abs(n);
+  vec2 uv=axis.y>=max(axis.x,axis.z)?world.xz:vec2(axis.x>axis.z?world.z:world.x,world.y);
   vec2 a=abs(p.xz);
   float d=max(a.x,a.y),u=min(a.x,a.y);
   float lamp=min(abs(u-3.15),abs(u-9.35));
@@ -240,17 +242,19 @@ const motionShader = `
   }else if(kind<2.5){
     col*=texture2D(oak,uv*vec2(.66,1.35)).g*2.86;
   }else if(kind>4.5){
-    vec3 art=texture2D(ground,st).rgb;
     vec3 bake=texture2D(baked,st).rgb;
     if(wooden>.5)col=pow(texture2D(parquet,uv/5.1).rgb,vec3(2.12));
-    else col=mix(texture2D(tiles,uv/5.95).rgb*.39,art,smoothstep(.04,.26,art.r-art.b));
+    else {
+      vec3 art=texture2D(ground,st).rgb;
+      col=mix(texture2D(tiles,uv/5.95).rgb*.39,art,smoothstep(.04,.26,art.r-art.b));
+    }
     ao=bake.r;
     focus*=bake.g;
   }
   vec3 rgb=col*ao*(sky*(.23+.23*max(n.y,0.))+warm*(light+.114+exp(-dot(p.xz,p.xz)*.04)*(.17+focus*1.25)));
   if(station>.5){
      vec3 sun=normalize(vec3(-.53,.83,-.84));
-     float depth=length(cameraPosition-(modelMatrix*vec4(p,1.)).xyz);
+     float depth=length(cameraPosition-world);
      rgb+=col*(.32+1.56*max(dot(n,sun),0.))*vec3(1.,.842,.641);
      rgb=mix(rgb,vec3(.64,.48,.32),1.-exp(-depth*depth*.00048));
   }
@@ -326,10 +330,13 @@ const worldShader = {
    float h=dot(texture2D(sunlight,vec2(uv.x,1.-uv.y)).rg,vec2(31.875,.12451172));
    return smoothstep(-.095,-.032,point.y-h);
  }
- vec3 surfaceNormal(vec3 n, vec2 delta) {
-  vec3 tangent=abs(n.x)>.7&&abs(n.y)<.7?vec3(0.,0.,1.):vec3(1.,0.,0.);
-  vec3 bitangent=abs(n.y)>.7?vec3(0.,0.,1.):vec3(0.,1.,0.);
-  return normalize(n+tangent*delta.x+bitangent*delta.y);
+ // Project the actual U direction onto the tangent plane. Preserve V
+ // handedness on opposite faces, including the undersides of projecting trim.
+ vec3 surfaceNormal(vec3 n, vec2 delta, vec3 U, vec3 V) {
+   vec3 T=normalize(U-n*dot(n,U));
+   vec3 B=cross(n,T);
+   B*=sign(dot(B,V));
+   return normalize(n+T*delta.x+B*delta.y);
  }
  // Project one bank of upper window lights into the room along a fixed sun vector.
  float mullions(vec3 pos) {
@@ -347,7 +354,13 @@ const worldShader = {
    vec3 n=normalize(normalLocal);
    vec3 world=(modelMatrix*vec4(p,1.)).xyz;
    vec3 view=normalize(cameraPosition-world);
-   vec2 uv=abs(n.y)>.7?p.xz:vec2(abs(n.x)>.7?p.z:p.x,p.y);
+   // Stone and wood run continuously across the 24 m room grid.
+   // Lighting, foot traffic and inlay UVs remain room-local.
+   vec3 axis=abs(n);
+   bool top=axis.y>=max(axis.x,axis.z);
+   vec3 U=!top&&axis.x>axis.z?vec3(0.,0.,1.):vec3(1.,0.,0.);
+   vec3 V=top?vec3(0.,0.,1.):vec3(0.,1.,0.);
+   vec2 uv=vec2(dot(world,U),dot(world,V));
    vec2 a=abs(p.xz);
    float d=max(a.x,a.y),u=min(a.x,a.y);
    float noise=texture2D(noiseTex,uv*.31).r-.5;
@@ -398,23 +411,34 @@ const worldShader = {
       vec2 st=uv/5.95;
       float wear=texture2D(noiseTex,vec2(.061*uv.x+.019*uv.y,.074*uv.y)).r;
       float polish=(1.-smoothstep(1.3,3.8,u))*(1.-wooden*.47);
-      vec3 tile=texture2D(tiles,st).rgb;
-      vec3 map=texture2D(tilesNR,st).rgb;
-      vec3 vein=texture2D(marble,uv/6.4).rgb;
       bake=texture2D(baked,floorUV).rgb;
-      vec3 art=texture2D(ground,floorUV).rgb;
-      float inlay=smoothstep(.04,.26,art.r-art.b);
-      float lum=dot(tile,vec3(.31,.51,.18));
-      vec3 granite=vec3(.102,.092,.092)*pow(lum*2.99,2.1)*vein.g*1.47;
-      col=mix(granite,art*1.45,inlay);
-      if(wooden>.5)col=pow(texture2D(parquet,uv/5.1).rgb,vec3(2.12))*.89;
-      if(station>1.5){
-        vec2 joints=abs(fract(uv*vec2(.71,1.41)+vec2(step(.5,fract(uv.y*.705))*.5,0.))-.5);
-        float mortar=1.-smoothstep(.482,.5,max(joints.x,joints.y));
-        vec3 surface=texture2D(ashlar,uv/4.62).rgb;
-        col=vec3(.41,.305,.225)*surface*pow(lum*2.82,1.31)*(.53+.47*mortar);
+      vec3 map;
+      if(wooden>.5){
+        // Herringbone relief follows its own joints instead of the granite grid.
+        vec2 board=uv/5.1;
+        vec3 wood=texture2D(parquet,board).rgb;
+        vec2 edge=vec2(textureOffset(parquet,board,ivec2(1,0)).g,
+                       textureOffset(parquet,board,ivec2(0,1)).g);
+        map.xy=.5+clamp((wood.g-edge)*1.65,-.24,.24);
+        map.z=clamp(.89-.48*wood.g,.52,.93);
+        col=pow(wood,vec3(2.12))*.89;
+      }else{
+        vec3 tile=texture2D(tiles,st).rgb;
+        map=texture2D(tilesNR,st).rgb;
+        vec3 vein=texture2D(marble,uv/6.4).rgb;
+        vec3 art=texture2D(ground,floorUV).rgb;
+        float inlay=smoothstep(.04,.26,art.r-art.b);
+        float lum=dot(tile,vec3(.31,.51,.18));
+        vec3 granite=vec3(.102,.092,.092)*pow(lum*2.99,2.1)*vein.g*1.47;
+        col=mix(granite,art*1.45,inlay);
+        if(station>1.5){
+          vec2 joints=abs(fract(uv*vec2(.71,1.41)+vec2(step(.5,fract(uv.y*.705))*.5,0.))-.5);
+          float mortar=1.-smoothstep(.482,.5,max(joints.x,joints.y));
+          vec3 surface=texture2D(ashlar,uv/4.62).rgb;
+          col=vec3(.41,.305,.225)*surface*pow(lum*2.82,1.31)*(.53+.47*mortar);
+        }
       }
-      slope=(map.xy-.5)*mix(.72,.11,wooden);
+      slope=(map.xy-.5)*mix(.72,.31,wooden);
       float aged=smoothstep(.26,.7,wear+.18*noise);
       rough=clamp(.115+.32*map.z+.17*wooden+.24*aged-.068*polish,.13,.76);
       col*=(.934+noise*.32)*(.925+.139*aged);
@@ -436,7 +460,7 @@ const worldShader = {
         col*=1.-.41*wet;
       }
    }
-   n=surfaceNormal(n,slope);
+   n=surfaceNormal(n,slope,U,V);
    vec3 r=reflect(-view,n);
    float fresnel=pow(1.-clamp(dot(n,view),0.,1.),3.);
    float row=abs(u-3.15)<abs(u-9.35)?3.15:9.35;
@@ -516,7 +540,8 @@ const worldShader = {
         vec2 coord=gl_FragCoord.xy/viewport;
         coord.y=1.-coord.y;
         coord+=slope*.14+noise*.012;
-        vec3 reflected=texture2D(mirror,clamp(coord,.002,.998),1.1+rough*1.86).rgb;
+        // Roughness sets the blur, independent of divergent neighbouring UVs.
+        vec3 reflected=textureLod(mirror,clamp(coord,.002,.998),.22+rough*1.9+min(1.,viewport.x*(.47/740.))).rgb;
         reflection+=reflected*(.23+.74*fresnel)*(.95-.66*rough)*mix(1.,.53,wooden)*bake.r;
      }
      if(station>1.5)reflection*=.25+.76*(1.-smoothstep(.06,.34,rough));
@@ -531,6 +556,10 @@ const worldShader = {
    if(kind>3.5&&kind<4.5){
      float weave=texture2D(noiseTex,uv*vec2(4.1,6.7)).r;
      rgb*=.83+.36*weave;
+      // Grazing light lifts the directional pile on dressed surfaces.
+      float nap=abs(dot(n,view));
+      float edge=1.-smoothstep(.05,.72,nap);
+      rgb+=edge*edge*(.29+.71*weave)*(.014*sky+.081*sqrt(max(col,vec3(.0))))*(.4+.6*ao);
    }
    if(hall>.5&&kind>3.5&&kind<4.5&&abs(p.y-1.13)<.05){
      if (length(p.xz)<2.2){
@@ -740,10 +769,12 @@ function mountPlate(dst, x, y, z, w, h) {
     return j
   }
   const band = (cx, depth, width, height, tint) => {
-    const a = point(cx - width, height, -depth, tint)
-    point(cx - width, -height, -depth, tint)
-    point(cx + width, -height, -depth, tint)
-    point(cx + width, height, -depth, tint)
+    // In the kitchen the sign is hung lower to clear the hammer beam.
+    const lift = cx && room.id === 'kitchen' ? 0.24 : 0
+    const a = point(cx - width, height + lift, -depth, tint)
+    point(cx - width, -height + lift, -depth, tint)
+    point(cx + width, -height + lift, -depth, tint)
+    point(cx + width, height + lift, -depth, tint)
     return a
   }
   const sleeve = (a, b) => {
@@ -760,11 +791,15 @@ function mountPlate(dst, x, y, z, w, h) {
   sleeve(lip, edge)
   sleeve(edge, back)
   dst.i.push(back, back + 2, back + 1, back, back + 3, back + 2)
-  if (room.id === 'orangery' || room.id === 'promenade') return
+  // The organ plaque sits directly on the projecting cornice.
+  // The other glass galleries take shallow brackets.
+  const glass = room.id === 'orangery'
+  if (glass && z < 0 && z > -10) return
   const small = w < 2
+  const reach = glass ? 0.28 : small ? 0.29 : 0.838
   for (const side of [-1, 1]) {
     const post = side * (small ? 0.31 : w / 2 - 0.224)
-    sleeve(band(post, 0.106, 0.068, 0.053, 0.345), band(post, small ? 0.29 : 0.838, 0.073, 0.068, 0.094))
+    sleeve(band(post, 0.106, 0.068, 0.053, 0.345), band(post, reach, 0.073, 0.068, 0.094))
   }
 }
 
@@ -1135,7 +1170,7 @@ function wall(k) {
     if (high && k === 0) decal(plate, 3.15, 1.94, -10.69, 1.405, 0.23)
     else {
       // Clear the lowest coffer in the lounge (5.0135 m at the beam).
-      const centre = high ? 4.978 : rise ? 7.48 : domestic ? 4.64 : 5.53
+      const centre = high ? 4.978 : rise ? 7.48 : room.id === 'kitchen' ? 4.4 : domestic ? 4.64 : 5.53
       decal(plate, 0, centre, -10.96, 4.1, 0.67)
     }
   }
