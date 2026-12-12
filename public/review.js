@@ -420,6 +420,16 @@ export function reviews({
       esc(scores(current, trial.score)) +
       '</div><em>Other players keep their original cards.</em>'
   }
+  function tryBids(r, e) {
+    return (
+      r?.game === 'bid' &&
+      !r.partial &&
+      r.reason === 'completed' &&
+      e?.seat === r.seat &&
+      e?.after &&
+      e.before?.legal?.length > 1
+    )
+  }
   function options(e) {
     if (!hasChoices(e)) return ''
     const b = e.before
@@ -617,6 +627,7 @@ export function reviews({
     if (e) {
       const b = e.before || {}
       const incomplete = !hasChoices(e) || (r.game === 'crown' && e.after?.reveal && !knownPrize(e))
+      const sale = tryBids(r, e)
       const answer = e.after?.answer
       const reveal = e.after?.reveal
       const previous = button('Previous', 'reviewStep', -1)
@@ -672,11 +683,15 @@ export function reviews({
             '</ol></details>'
           : '') +
         (drill
-          ? '<p>Try the original question. Your score stays the same.</p>'
+          ? sale
+            ? '<p>Test a bid against its toughest reply. Your score stays the same.</p>'
+            : '<p>Try the original question. Your score stays the same.</p>'
           : '<h3>' + source + ' ' + esc(discarded || e.label || e.id || '—') + '</h3>') +
         options(e)
       if (incomplete) {
         detail += '<p>Part of this move is missing from the record.</p>'
+      } else if (sale && drill) {
+        detail += '<div data-sale-result></div>' + button('Back to move', 'rehearse')
       } else if (answer !== undefined) {
         if (drill) {
           detail += button('Show solution', 'practiceAnswer', 'show')
@@ -719,6 +734,7 @@ export function reviews({
           ' &nbsp; → &nbsp; ' +
           esc(scores(r, e.after.score)) +
           '</div>'
+      if (sale && !drill) detail += button('Test a bid', 'rehearse')
       // A replay scrub changes one decision. Retain the glass panel, slider,
       // current focus and live region instead of replaying the opening.
       if (turn) {
@@ -883,8 +899,37 @@ export function reviews({
     link.click()
     setTimeout(() => URL.revokeObjectURL(link.href), 30000)
   }
-  function rehearse(choice) {
+  async function rehearse(choice) {
     const event = moves?.[index]
+    if (tryBids(current, event)) {
+      if (mode() !== 'history' || historyOwner !== getData()?.me?.id) return
+      if (choice === undefined) {
+        drill = !drill
+        return step()
+      }
+      const node = document.querySelector('.chronicle .record-turn [data-sale-result]')
+      const bid = Number(event.before.legal[Number(choice)])
+      if (!drill || !node || !Number.isInteger(bid)) return
+      node.className = 'lesson-tip'
+      const pending = 'Testing bid ' + bid + '…'
+      node.textContent = pending
+      try {
+        const { bidLesson } = await import('./auction-review.js')
+        if (
+          node.textContent !== pending ||
+          !node.isConnected ||
+          historyOwner !== getData()?.me?.id ||
+          mode() !== 'history'
+        )
+          return
+        node.textContent =
+          bidLesson(event.before, event.seat, bid) || 'This record lacks the original balances or lots.'
+      } catch {
+        if (node.textContent === pending)
+          node.textContent = 'The drill could not load. Choose a bid to retry.'
+      }
+      return
+    }
     if (!hasChoices(event) || event.after?.answer === undefined) return
     drill = choice === undefined
     attempt = drill || choice === 'show' ? null : event.before.legal[Number(choice)]
