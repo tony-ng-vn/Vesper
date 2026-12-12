@@ -28,7 +28,8 @@ export function crownTable(
     (i === p ? 'mine-seat' : '') +
     '">' +
     (atChair ? '' : seatMask?.(m.portraits?.[p]) || '') +
-    '<span>' +
+    (group ? '<small class="seat-number" aria-label="Seat ' + (p + 1) + '">#' + (p + 1) + '</small>' : '') +
+    '<span title="' + who(p) + '">' +
     who(p) +
     '</span><strong>' +
     m.score[p] +
@@ -137,7 +138,7 @@ export function crownTable(
         : owner === i
           ? 'You'
           : group
-            ? who(owner)
+            ? '#' + (owner + 1)
             : 'Rival'
     const lit = v.lit && !m.over
     const detail = known

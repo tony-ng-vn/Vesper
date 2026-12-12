@@ -277,7 +277,7 @@
 }
 .regalia .ivory .mark {
   font:
-    400 min(23cqw, 18cqh)/1 Georgia,
+    400 max(12px, min(29cqw, 22cqh))/1 Georgia,
     serif;
 }
 /* The face grows around its original footprint. Even a pointer resting
@@ -4875,11 +4875,34 @@ body.still #modal > .panel {
   #modal .inlaid .score:not(.group) .rival:only-child {
     max-width: 100%;
   }
-  #modal .inlaid:not([data-game='bingo']) .score:not(.group) .rival + .rival {
-    max-width: 65%;
+  #modal .inlaid .score:not(.group) .rival + .rival {
+    max-width: 68%;
   }
-  #modal .inlaid:not([data-game='bingo']) .score:not(.group) .rival {
-    font-size: clamp(14px, 4.2vw, 18px);
+  #modal .inlaid .score:not(.group) .rival {
+    font-size: clamp(14px, 3.82vw, 17px);
+  }
+  #modal .inlaid .last-throw {
+    align-items: end;
+  }
+  #modal .inlaid .last-throw .throw-name {
+    font-size: clamp(13px, 3.7vw, 16px);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+}
+@media (max-width: 640px) and (orientation: portrait) and (min-height: 546px) and (max-height: 705px) {
+  #modal .inlaid[data-game='bingo'] .score:not(.group) .rival {
+    font-size: 12px;
+    max-width: 29%;
+  }
+}
+@media (min-width: 850px) and (min-height: 601px) {
+  #modal .inlaid.board-layout .score:not(.group) .rival.piece-score {
+    max-width: 22%;
+  }
+  #modal .inlaid[data-phase='result'] .score:not(.group) .rival {
+    max-width: 35%;
   }
 }
 @media (min-height: 650px) {
@@ -5603,5 +5626,69 @@ body.still #modal > .panel {
   }
   #modal .inlaid[data-game='doubt'] .hand {
     row-gap: 4px;
+  }
+}
+
+/* Names stay beside the scores. A visible prize caption uses the same
+   seat number at a large table, even when guests share their first name. */
+.regalia .seat-number {
+  display: none;
+  color: #d2b77c;
+  font: 500 clamp(11px, 1.72cqh, 16px)/1 VesperUI, sans-serif;
+  letter-spacing: -0.035em;
+}
+@container (min-height: 532px) {
+  .regalia:not(.from-chair) .seat-number {
+    display: inline-block;
+  }
+  .regalia:not(.from-chair) .royal-scores.many .royal-seat span {
+    margin-right: auto;
+  }
+}
+@media (max-width: 640px) and (max-aspect-ratio: 5/4) {
+  @container (min-height: 440px) {
+    .regalia .royal-scores.many {
+      top: 6.8%;
+      grid-template-columns: 1fr 1fr;
+      column-gap: 6%;
+    }
+    .regalia .royal-scores.many .royal-seat span {
+      font-size: clamp(12px, 1.98cqh, 16px);
+      line-height: 1.08;
+    }
+    .regalia .royal-scores.many .royal-seat strong {
+      font-size: 2.75cqh;
+      line-height: 1.1;
+    }
+    .regalia .royal-scores.many .seat-mask {
+      --head: 2.92cqh;
+    }
+  }
+}
+
+/* The position is a separate index from the suit and rank in Afterimage. */
+.inlaid[data-game='memory'] .hand.memorize .card-index {
+  font-size: min(46cqw, 47px);
+}
+.inlaid[data-game='memory'] .hand.memorize .card-index span {
+  font-size: 0.63em;
+  line-height: 1;
+}
+.inlaid[data-game='memory'] .hand.memorize .card small {
+  color: #5e3415;
+  font-size: clamp(11px, 22cqw, 19px);
+}
+@media (max-width: 374px) and (orientation: portrait) {
+  /* Four and three on the smallest phones, with room for a thumb. */
+  #modal .inlaid[data-game='weights'] .hand {
+    --load: min(16.4vw, 9dvh);
+    width: calc(4 * var(--load) + 24px);
+    gap: 8px;
+  }
+  #modal .inlaid[data-game='weights'] .hand .indexed {
+    width: var(--load);
+  }
+  #modal .inlaid[data-game='weights'] .hand:has(:nth-child(5)):not(:has(:nth-child(7))) {
+    width: calc(3 * var(--load) + 16px);
   }
 }
