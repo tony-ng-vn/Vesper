@@ -21,7 +21,8 @@ try {
   })
   page.setDefaultTimeout(90000)
   const errors = []
-  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('pageerror', (e) => { console.error(e.message); errors.push(e.message) })
+  page.on('requestfailed', (r) => console.error(r.url(),r.failure()))
   await page.addInitScript((t) => {
     window.houseTestTime = t
     localStorage.vesperPrefs = JSON.stringify({ muted: true, quality: 'fine' })
