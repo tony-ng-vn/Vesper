@@ -2,6 +2,7 @@
 // public play. No policy receives the engine state, a hidden answer key,
 // a pending rival move, an opponent's private cards, or the shuffle.
 import { crownPair } from '../public/crown-pair.js'
+import { seals } from '../public/seals.js'
 import { seenTiles } from '../public/patterns.js'
 import { choose, numbers, movementMemory } from './bots-common.js'
 import { duel } from './bots-duels.js'
@@ -27,6 +28,11 @@ export function recall(s, i, id, shown, reveal) {
   if (reveal && published.has(s.id)) {
     // Over / Under publishes the used card, not the guest's prediction.
     const row = reveal.map((k) => (s.id === 'small' ? +k >> 1 : +k))
+    if (s.id === 'veil') {
+      // The claim and true seal are both public after the two locks.
+      // The engine may already have dealt the next round.
+      row.push(shown.declaration ?? -1, seals.indexOf(s.log[0].split('  ·  ')[1]))
+    }
     if (s.id === 'bingo') row.push(shown.cells.findIndex((c) => c.lit))
     ;(s.recalled ??= []).push(row)
   } else if (s.id === 'doubt') {

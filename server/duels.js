@@ -1,3 +1,4 @@
+import { signalTruth, seals, claimLine } from '../public/seals.js'
 import { crownWinner, poker, trio } from '../public/scoring.js'
 import {
   register,
@@ -281,22 +282,21 @@ sealed(
       s.seal = dice(3) - 1
       // The claim is fixed at the deal, before either participant locks.
       // It may be true or false. Human Keepers speak for themselves.
-      s.declaration = (s.seal + (Math.random() < 0.46 ? 0 : dice(2))) % 3
+      s.declaration = (s.seal + (Math.random() < signalTruth ? 0 : dice(2))) % 3
     },
     show(s, i) {
       return {
         ...(s.botSeats?.[1 - (s.round % 2)] && s.declaration != null
           ? {
               declaration: s.declaration,
-              prompt:
-                'Keeper claims ' + ['Sun', 'Moon', 'Star'][s.declaration] + ' · They may be bluffing',
+              prompt: claimLine(s.declaration),
             }
           : {}),
         hint:
           s.round % 2 !== i
-            ? 'Keeper  ·  True seal ' + ['Sun', 'Moon', 'Star'][s.seal] + '  ·  Predict their guess'
+            ? 'Keeper  ·  True seal ' + seals[s.seal] + '  ·  Predict their guess'
             : 'Spy  ·  Guess the true seal',
-        actions: ['Sun', 'Moon', 'Star'].map((k, j) => act(j, k)),
+        actions: seals.map((k, j) => act(j, k)),
       }
     },
     result(s, m) {
@@ -305,11 +305,11 @@ sealed(
       else s.score[1 - i]++
       if (m[0] === m[1]) s.score[1 - i]++
       return (
-        ['Sun', 'Moon', 'Star'][s.seal] +
+        seals[s.seal] +
         '  ·  ' +
         versus(
           s,
-          m.map((v) => ['Sun', 'Moon', 'Star'][v]),
+          m.map((v) => seals[v]),
         )
       )
     },

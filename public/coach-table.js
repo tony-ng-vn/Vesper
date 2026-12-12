@@ -1,3 +1,4 @@
+import { signalTruth, seals, claimLine } from './seals.js'
 // Cards, bids and other head-to-head choices. Never estimate a rival's
 // private hand from an outcome that has not yet been exposed.
 import { cardNumber, poker, trio } from './scoring.js'
@@ -552,6 +553,38 @@ export function tableLesson(game, b, id, i, after, previous, complete, round) {
         keeper = 1 - spy
       const hit = after.score[spy] - b.score[spy] === 3
       const bonus = after.score[keeper] - b.score[keeper] - (hit ? 0 : 1)
+      const lead = b.score[spy] - b.score[keeper]
+      const signal = seals.findIndex((_, j) => b.prompt === claimLine(j))
+      if (b.round === 6) {
+        if (i === keeper) {
+          if (lead === -2 || lead === -3)
+            return (
+              'Only a hit could help the Spy. Predicting the true seal would turn a hit from ' +
+              (lead === -2 ? 'a loss into a draw.' : 'a draw into a win.')
+            )
+          if (lead === 1 || lead === 2)
+            return 'The Spy would win on any hit. A bonus could only help on a miss, so predict one of the other two symbols.'
+        } else {
+          if ((lead === 0 || lead === -1) && signal >= 0)
+            return (
+              'Any hit would win, even if predicted. A resident claim of ' +
+              seals[signal] +
+              ' is true ' +
+              Math.round(signalTruth * 100) +
+              ' times in 100 on average. Each alternative accounts for ' +
+              Math.round(50 * (1 - signalTruth)) +
+              '.'
+            )
+          if (lead === 2)
+            return 'Two ahead, even a miss wins unless the Keeper also predicts it. Giving away both points would let them draw.'
+        }
+      }
+      if (i === spy && signal >= 0 && b.round === 1)
+        return (
+          'A resident’s claim of ' +
+          seals[signal] +
+          ' was more likely than either alternative alone. Following every claim also makes your guess easy to predict.'
+        )
       if (i === keeper)
         return (
           (hit

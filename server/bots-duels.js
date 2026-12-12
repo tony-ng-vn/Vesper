@@ -1,3 +1,4 @@
+import { sealWeights } from './bots-veil.js'
 import { mixture, sample } from './bots-mix.js'
 import { openings, reply } from './bots-crown.js'
 import { stopping } from './bots-stopping.js'
@@ -645,15 +646,7 @@ export function duel(v, ctx) {
       return prices.slice(1).indexOf(ctx.relaxed && Math.random() < 0.26 ? '5' : '9')
     }
     case 'veil': {
-      if (expert) {
-        const spy = v.round % 2 === v.seat
-        const answers = prior.filter((_, j) => (j + 1) % 2 === v.round % 2).map((m) => m[1 - v.seat])
-        // We can use the public declaration, never chat or a hidden seal.
-        // As Keeper, anticipate trust. As Spy, a varied guess can deny
-        // the bonus to a rival who keeps predicting the same symbol.
-        if (v.declaration != null && Math.random() < 0.92) return v.declaration
-        return best([0, 1, 2], (k) => (spy ? -1 : 1) * answers.filter((x) => x === k).length, 1.35)
-      }
+      if (expert) return sample(sealWeights(v, prior))
       // With no chat evidence the Spy has no information about the seal.
       if (v.round % 2 === v.seat)
         return v.declaration != null && Math.random() < 0.52 ? v.declaration : choose([0, 1, 2])
