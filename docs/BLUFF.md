@@ -1,5 +1,13 @@
 # Two ways to win an argument
 
+## Play before reading the solution
+
+Open the field journal with **J**, find **Liar’s Dice** in the Death Room and walk to the table. Choose **Masterclass · The masked rival**. Test possible bids and rolls against both playbooks, then play a full first-to-two match. The first reveal asks who could have made those replies. Open **Read this bid** for a count of compatible rolls during play. Once you’ve identified the rival, compare your chance of winning a challenge with the odds if you had forgotten the earlier rounds. After the match, see a strong answer to the reply you faced. Change your opening to explore likely replies and test what happens if a fresh rival can sit down each round.
+
+Amber and Onyx are the two league champions below. Only your first roll is set. The server keeps the rival choice private and uses the usual practice table, legal bids, fresh dice and scoring. The client can infer the rival from public evidence. You can resume an interrupted lesson. The lesson awards no pieces and creates no career entry, saved review or training export.
+
+Try a first play without hints, then replay with the evidence open. Which decisions would you change? The [audit](../scripts/dice-study-audit.js) checks every legal exchange against both archives. When the first reveal identifies the rival, it changes the odds of challenging their next opening in **27,600 of 46,656** deals against Amber and **30,300** against Onyx. Whether a player learns to use that difference is a human playtest question.
+
 ## Try the opening that fooled a league rival
 
 You roll **1, 2, 3** in Liar’s Dice. One evolved player opens with **one six**. Across the table are **1, 6, 6**. The other player raises to three sixes. A challenge wins. Start by showing any face actually in your hand and the same rival bids two sixes. Now the same challenge loses.
@@ -24,7 +32,9 @@ Your first roll is **1, 1, 1**. A fair coin secretly picked one of two league ch
 | Two ones | 432/432 | 108/432 | 95.3561% | 96.8523% |
 | One two | 431/432 | 408/432 | 96.6508% | 96.7617% |
 
-The only loss on one two comes when the first champion also rolls triple ones. The last column holds play through round one fixed and gives away the missing information at the reveal. This reverses the choice.
+Those scores assume the best follow-up play. After one two, challenging immediately wins **326** of the 432 first rounds. Take just the coach’s first suggestion and challenge the next raise, if any, and the count reaches **415**. In 227 cases the rival answers two twos. Try raising to three ones. Your own dice cover that bid.
+
+The only loss on one two with best play comes when the first champion also rolls triple ones. The last column holds play through round one fixed and gives away the missing information at the reveal. This reverses the choice.
 
 The reader filters possible rolls and styles after each opposing bid. At a challenge it can finally use both revealed rolls. In [one replay](../tests/doubt-information.test.js), the bids go one two, two twos, three ones, challenge. The rival shows 1, 1, 2 in one version and 2, 2, 3 in another. Next round, with the same roll of 2, 3, 4 against the same bid of two ones, the reader challenges in the first version and raises to two fours in the second.
 
@@ -90,6 +100,10 @@ Use Node 24 and Python 3.9 or newer. The historical comparison imports JavaScrip
 
 ```sh
 node --test --test-concurrency=1 tests/witness*.test.js tests/doubt*.test.js
+node --test tests/dice-study.test.js
+node scripts/dice-study-audit.js
+# Disposable preview and Chromium in room view
+node --test tests/dice-study-browser.js
 python3 scripts/witness-proof.py
 node scripts/doubt-train.js --verify
 prior=$(mktemp -d)

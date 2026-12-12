@@ -1,0 +1,224 @@
+/* The masked rival. Loaded with the private study only. */
+#modal .study-intro {
+  width:min(96vw,540px);
+  gap:14px;
+  padding:clamp(20px,5vw,36px);
+}
+.study-intro .study-terms, .scout-dice p {
+  color:#e1ceb2;
+  font-size:13px;
+  line-height:1.4;
+}
+.scout-dice {
+  display:grid;
+  gap:12px;
+  padding-block:12px;
+  border-block:1px solid var(--line);
+}
+.scout-dice label, .compare-study label {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+}
+.scout-dice select, .compare-study select {
+  width:100px;
+  min-height:42px;
+  padding:6px;
+  color:#fff6da;
+  background:#261e17;
+  font:600 16px VesperUI,sans-serif;
+}
+.book-pair {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
+  text-align:center;
+}
+.book-pair div {
+  padding:12px 4px 16px;
+  border:1px solid #a37742;
+  border-radius:7px;
+  box-shadow:inset 0 0 0 3px #120b06a6;
+  background:radial-gradient(ellipse at 50% 20%,#93551b,#452317 68%);
+}
+.book-pair div+div {
+  border-color:#89755d;
+  background:radial-gradient(ellipse at 50% 20%,#46515b,#1c212a 68%);
+}
+.book-pair :is(b,strong) {
+  display:block;
+  font:600 22px/1.25 VesperSerif,serif;
+}
+.book-pair strong {
+  padding-block:5px;
+  font:600 clamp(21px,5vw,28px) VesperUI,sans-serif;
+  color:#ffe8b5;
+}
+.book-pair span {
+  color:#f1e0c9;
+  font-size:13px;
+}
+.book-pair img,.unmasked img,.study-pick img {
+  width:48px;
+  height:48px;
+  object-fit:contain;
+  filter:drop-shadow(0 4px 4px #120b0aad);
+}
+.study-pick img {
+  width:27px;
+  height:27px;
+}
+#modal .inlaid .felt:has(.reading-test,.study-result) {
+  gap:clamp(12px,2dvh,20px);
+  padding-block:clamp(28px,5dvh,60px);
+}
+#modal .inlaid .felt:has(.reading-test,.study-result) .score {
+  position:relative;
+  top:auto;
+}
+.reading-test,.study-result {
+  width:min(100%,600px);
+  display:grid;
+  gap:clamp(9px,1.8dvh,17px);
+  place-items:center;
+  text-align:center;
+  color:#fff1d6;
+  font:400 15px/1.4 VesperUI,sans-serif;
+}
+.reading-test h3,.study-result h3 {
+  margin:0;
+  font:600 clamp(21px,min(6vw,4dvh),33px)/1.1 VesperSerif,serif;
+  text-wrap:balance;
+  color:#fff1d6;
+}
+#modal .inlaid :is(.reading-test,.study-result) p {
+  margin:0 auto;
+  max-width:54ch;
+  font:inherit;
+  color:inherit;
+}
+.reading-test small,.study-result caption {
+  color:#ffdda2;
+  font:500 12px/1.45 VesperUI,sans-serif;
+  text-transform:none;
+  letter-spacing:.02em;
+}
+.study-result caption {padding-bottom:7px}
+.study-roll,.study-pick,.unmasked,.compare-study {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:10px;
+  flex-wrap:wrap;
+}
+.reading-test .study-roll .pip-die {
+  width:clamp(36px,6dvh,58px);
+  max-height:none;
+}
+.study-pick p {
+  width:100%;
+}
+#modal .study-pick .btn {
+  padding:7px 14px;
+  min-height:44px;
+}
+#modal .study-pick .btn:not(.primary){
+  background:#2c1520;
+}
+.study-odds {
+  display:grid;
+  gap:12px;
+  width:100%;
+}
+.reading-test table,.study-result table {
+  border-collapse:separate;
+  font-variant-numeric:tabular-nums;
+  width:100%;
+  padding:5px;
+  border:1px solid #f4c9848f;
+  border-radius:6px;
+  background:#160e0eb5;
+  border-spacing:0;
+}
+:is(.study-result,.reading-test) :is(td,th) {
+  width:25%;
+  font-size:clamp(12px,3.45vw,16px);
+  line-height:1.3;
+  font-family:VesperUI,sans-serif;
+  text-align:center;
+  padding:7px 1px;
+}
+:is(.study-result,.reading-test) th {
+  color:#f3cb8a;
+  font-weight:600;
+  border-bottom:1px solid #f4c98455;
+}
+.reading-test td:last-child,.study-result tr[aria-current] {
+  color:#fff2c0;
+  background:#8f672b4a;
+  font-weight:600;
+}
+.compare-study input {
+  accent-color:#eec875;
+  min-height:0;
+  width:18px;
+  height:18px;
+}
+.compare-study label {cursor:pointer;min-height:40px}
+.study-note summary {
+  color:#ffdfa4;
+  cursor:pointer;
+  padding-block:3px;
+}
+#modal .seatBottom .logs:has(.study-note[open]) {
+  max-height:none;
+  height:auto;
+}
+.study-note span {display:block;max-width:65ch;margin-bottom:5px}
+@media(max-width:520px),(max-height:610px) {
+  .reading-test,.study-result {font-size:14px; gap:9px}
+  .study-pick,.compare-study {gap:5px}
+  .compare-study select {width:79px}
+  .compare-study label {font-size:13px;gap:5px}
+  .compare-study input {margin:2px}
+  #modal .study-pick .btn {padding-inline:9px;gap:4px}
+  .study-pick img {width:19px;height:19px}
+  .book-pair img,.unmasked img {width:38px;height:38px}
+  .reading-test table,.study-result table {padding:2px}
+  .reading-test td {font-size:12px;overflow-wrap:anywhere}
+}
+#modal .inlaid .felt:has(.study-result) {
+  padding-block:clamp(22px,4dvh,48px);
+  gap:clamp(8px,1.2dvh,14px);
+}
+#modal .inlaid .felt:has(.study-result) .last-play {
+  max-width:100%;
+  font:400 clamp(12px,1.8dvh,17px)/1.3 VesperUI,sans-serif;
+  color:#f5dcad;
+}
+.study-result b {white-space:nowrap}
+.felt:has(.study-result) .last-play small {display:none}
+#modal .inlaid .study-result .counter-study {
+  color:#ffe0a7;
+  font-weight:600;
+}
+.study-probe {
+  display:flex;
+  gap:8px 18px;
+  justify-content:center;
+  flex-wrap:wrap;
+}
+.study-probe label {
+  flex-wrap:wrap;
+  gap:6px;
+  font-size:14px;
+}
+.study-probe select {width:119px}
+@media(max-width:520px) {
+  .study-probe {display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .study-probe label {flex-direction:column}
+  .study-probe select {max-width:100%}
+}
+/* The heading announces the question. Only the answers are actionable. */
+#studyQuestion:focus {outline:none}
