@@ -1,3 +1,4 @@
+import { formulaPlan, lightPlan } from '../public/deduction.js'
 // All arithmetic and memory tests start from the displayed problem, not the
 // engine's answer, solution bits, private number or randomized code.
 import { lineTotals, seenTiles, oracleTests, codeOptions, codeGroups } from '../public/patterns.js'
@@ -121,50 +122,6 @@ function hunt(v, { expert }) {
   return best(valid, (k) => success(valid, k))
 }
 
-function formula(v, { expert }) {
-  const h = v.strip.map((c) => +c.text)
-  const [_, t, total, op] = v.hint.match(/Target (\d+)\s+·\s+Total (—|-?\d+)\s*([+−×]?)/) || []
-  const target = +t
-  const operations = ['+', '−', '×']
-  const evaluate = (current, op, next) =>
-    op === '×' ? current * next : op === '−' ? current - next : current + next
-  // Iterative deepening prefers reaching the target with fewer steps.
-  const minLength = Math.max(0, h.length - 2)
-  const maxLength = expert ? h.length : Math.min(h.length, Math.max(2, minLength))
-  let first,
-    bestDist = Infinity
-  function visit(mask, remaining, value, action, initialOp) {
-    if (!remaining) {
-      const d = Math.abs(target - value)
-      if (d < bestDist) {
-        first = action ?? 'bank'
-        bestDist = d
-      }
-      return
-    }
-    let used = 0
-    for (let k = 0; k < h.length; k++)
-      if (mask & (1 << k) && !(used & (1 << h[k]))) {
-        used |= 1 << h[k]
-        for (const operation of initialOp ? [initialOp] : operations) {
-          visit(
-            mask ^ (1 << k),
-            remaining - 1,
-            evaluate(value, operation, h[k]),
-            action ?? (initialOp ? k : operation),
-            '',
-          )
-          if (!bestDist) return
-        }
-      }
-  }
-  const value = total === '—' ? 0 : +total,
-    pending = total === '—' ? '+' : op
-  for (let length = Math.max(minLength, pending ? 1 : 0); length <= maxLength && bestDist; length++)
-    visit((1 << h.length) - 1, length, value, undefined, pending)
-  return first
-}
-
 function code(v) {
   const order = v.id === 'order',
     current = v.strip.map((c) => +c.text).filter(Boolean)
@@ -180,25 +137,6 @@ function code(v) {
     return -freq.reduce((t, n) => t + n * n, 0)
   })
   return move[current.length]
-}
-const flips = range(9).map((k) =>
-  sum(
-    range(9)
-      .filter((j) => taxi(k, j, 3) <= 1)
-      .map((j) => 1 << j),
-  ),
-)
-const presses = new Map()
-for (let mask = 0; mask < 512; mask++) {
-  const moves = range(9).filter((k) => mask & (1 << k))
-  presses.set(
-    moves.reduce((lit, k) => lit ^ flips[k], 0),
-    moves,
-  )
-}
-function lights(v) {
-  const visible = sum(v.cells.map((c, k) => (c.text === '☀' ? 1 << k : 0)))
-  return choose(presses.get(visible) || [])
 }
 function pathToExit(v) {
   const board = tiles(v)
@@ -281,14 +219,18 @@ export function puzzle(v, ctx) {
       return 'q' + choose(available)
     }
     case 'formula':
-      return formula(v, ctx)
+      return formulaPlan(
+        v.hint,
+        v.strip.map((c) => +c.text),
+        ctx.expert,
+      )
     case 'cipher':
     case 'lock':
     case 'order':
       return code(v)
     case 'relay':
     case 'eclipse':
-      return lights(v)
+      return choose(lightPlan(tiles(v)))
     case 'maze':
     case 'route':
     case 'constellation':
