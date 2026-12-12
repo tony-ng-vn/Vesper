@@ -1,6 +1,7 @@
 // Spatial tactics and route proofs. A board tip receives no future
 // state or opposing hand, even for a masked or cooperative position.
 import { cellName as square } from './patterns.js'
+import { lanternPlan } from './lantern.js'
 import { fiveThreats, lightPlan, pathPairing } from './deduction.js'
 import { exchanges, nums, piece, squares, word, maxBy } from './counterplay.js'
 
@@ -844,36 +845,65 @@ export function boardLesson(game, b, k, i, after, previous, complete) {
     case 'eclipse':
       return lights(b, k, game === 'relay' ? 18 : 15)
     case 'hunt': {
-      const valid = squares(b).filter((j) => b.cells.every((c, t) => !c || distance(t, j, 6) === +c))
-      if (valid.includes(k) && valid.length > 2) {
-        // A public distance that points to one remaining square hands
-        // the other seat a winning reply, even though the miss was legal.
-        const singles = (j) => {
-          const counts = []
-          for (const t of valid)
-            if (t !== j) {
-              const d = distance(j, t, 6)
-              counts[d] = (counts[d] || 0) + 1
-            }
-          return counts.filter((n) => n === 1).length
-        }
-        const good = valid.find((j) => !singles(j))
-        if (singles(k) && good != null)
-          return (
-            'A miss at ' +
-            square(k, 6) +
-            ' could reveal the exact lantern. At ' +
-            square(good, 6) +
-            ' every miss leaves your rival at least two possible squares.'
-          )
+      const plan = lanternPlan(b.cells)
+      if (!plan || plan.wins[k] == null) return ''
+      const { possible, picks, wins, best, direct } = plan
+      const n = possible.length
+      const point = square(picks.includes(k) ? k : picks[0], 6)
+      if (best > direct) {
+        const reason =
+          n === 4
+            ? 'Either distance leaves your rival two possible squares.'
+            : 'All three targets give the same distance, so your rival faces the same choice.'
+        return (
+          point +
+          ' cannot hold the lantern. ' +
+          reason +
+          ' With best replies, this wins ' +
+          best +
+          ' of ' +
+          n +
+          ' possible locations. A direct guess wins only ' +
+          direct +
+          '.'
+        )
       }
-      return !valid.includes(k)
-        ? 'Earlier distances ruled out this square. ' +
-            word(valid.length, 'location') +
-            ' still fit the clues.'
-        : valid.length === 1
-          ? 'All known distances pointed to this square.'
-          : word(valid.length, 'square') + ' still fitted every reported distance.'
+      if (n === 1) return 'All known distances pointed to ' + point + '.'
+      if (wins[k] < best) {
+        const sizes = []
+        for (const t of possible)
+          if (t !== picks[0]) {
+            const d = distance(picks[0], t, 6)
+            sizes[d] = (sizes[d] || 0) + 1
+          }
+        const why = sizes.includes(1)
+          ? ''
+          : 'At ' + point + ' every miss leaves your rival at least two possible squares. '
+        return (
+          why +
+          'With best replies, ' +
+          point +
+          ' wins ' +
+          best +
+          ' of ' +
+          n +
+          ' possible locations. ' +
+          square(k, 6) +
+          ' wins ' +
+          wins[k] +
+          '.'
+        )
+      }
+      return (
+        (possible.includes(k) ? '' : 'This could only be a miss. ') +
+        'With best replies, ' +
+        square(k, 6) +
+        ' wins ' +
+        best +
+        ' of ' +
+        n +
+        ' possible locations. No other move wins more.'
+      )
     }
     case 'ledger': {
       const finish = ledgerFinish(b, k, i)
