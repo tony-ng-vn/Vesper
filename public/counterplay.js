@@ -30,16 +30,51 @@ function harvest(cells, k) {
   return { gain, remaining }
 }
 
+function highestNeighbour(cells, k) {
+  // Equal values keep the first tile in east, west, south, north order.
+  let closing
+  for (const j of orthogonal[k])
+    if (+cells[j] && (closing == null || +cells[j] > +cells[closing])) closing = j
+  return closing
+}
+
+// In the new Ramparts, taking 5 beside a 4 improves the margin by one.
+// Include what both sides receive on every possible answering claim.
+export function wallExchanges({ cells, legal }) {
+  function claim(board, k) {
+    const wall = highestNeighbour(board, k)
+    const gain = +board[k]
+    const credit = wall == null ? 0 : +board[wall]
+    return { wall, gain, credit, margin: gain - credit }
+  }
+  return legal.map((id) => {
+    const pick = +id
+    const move = claim(cells, pick)
+    const remaining = cells.slice()
+    remaining[pick] = '○'
+    if (move.wall != null) remaining[move.wall] = '×'
+    let cost = -Infinity,
+      reply
+    for (let j = 0; j < remaining.length; j++) {
+      if (!(remaining[j] > 0)) continue
+      const rival = claim(remaining, j)
+      if (rival.margin > cost) {
+        cost = rival.margin
+        reply = j
+      }
+    }
+    if (reply == null) cost = 0
+    return { pick, ...move, cost, reply, net: move.margin - cost }
+  })
+}
+
 function tile(game, cells, k, seat) {
   const remaining = cells.slice()
   remaining[k] = '○●'[seat]
   let gain = +cells[k]
   if (game === 'garden') gain += 2 * neighbours(cells, k, remaining[k])
   else {
-    // Ramparts breaks ties in east, west, south, north order.
-    let closing
-    for (const j of orthogonal[k])
-      if (+cells[j] && (closing == null || +cells[j] > +cells[closing])) closing = j
+    const closing = highestNeighbour(cells, k)
     if (closing != null) remaining[closing] = '×'
   }
   return { gain, remaining }

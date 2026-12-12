@@ -35,10 +35,10 @@ export const films = {
     'Eight turns each',
   ],
   walls: [
-    'Claim a tile and close a neighbor',
-    tile(3, { 1: '3', 3: '2', 4: '5', 5: '8', 7: '4' }, [4, 5], { after: { 5: 'R×' } }),
-    'Take 5   •   Close 8',
-    'The highest neighbor closes',
+    'The second player starts with 1 point',
+    tile(3, { 1: '3', 3: '2', 4: '5', 5: '4', 7: '1' }, [4, 5], { after: { 5: 'R×' } }),
+    'You score 5   •   Rival scores 4',
+    'The highest free neighbor becomes a wall',
   ],
   trail: [
     'Extend your own path',
