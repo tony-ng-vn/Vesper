@@ -2929,9 +2929,11 @@
     inset 0 0 0 2px #693209,
     0 0 9px #ffc05d91;
 }
-.inlaid .grid:not(.lights, .linked) .cell:enabled:hover {
-  background-color: #fff1b86b;
-  box-shadow: inset 0 0 0 2px #98480d;
+@media (hover: hover) {
+  .inlaid .grid:not(.lights, .linked) .cell:enabled:hover {
+    background-color: #fff1b86b;
+    box-shadow: inset 0 0 0 2px #98480d;
+  }
 }
 .inlaid .grid .cell:enabled:active {
   filter: brightness(0.91);
@@ -3019,10 +3021,13 @@
     0 0 0 1px #693d10,
     0 2px 3px #0006;
 }
-.inlaid .grid.lattice .cell.well:is(:hover, :focus-visible):enabled:after {
-  inset: 23%;
-  background: #fff0ae;
-  box-shadow: 0 0 0 2px #592d0c;
+/* A tap can leave :hover behind a closed dialog, like a piece on another well. */
+@media (hover: hover) {
+  .inlaid .grid.lattice .cell.well:is(:hover, :focus-visible):enabled:after {
+    inset: 23%;
+    background: #fff0ae;
+    box-shadow: 0 0 0 2px #592d0c;
+  }
 }
 .inlaid .grid.lattice .cell.lit {
   background: radial-gradient(circle, #fff0b1, #ffc055 53%, #992e10 58%, transparent 65%);
@@ -3094,10 +3099,12 @@
   color: #ffffdb;
   background-color: #285643;
 }
-.inlaid .grid.passage .cell.destination:is(:hover, :focus-visible),
-.inlaid .grid.country.restricted .cell:enabled:is(:hover, :focus-visible) {
-  background: #fff8ce;
-  box-shadow: inset 0 0 0 2px #a5510f;
+@media (hover: hover) {
+  .inlaid .grid.passage .cell.destination:is(:hover, :focus-visible),
+  .inlaid .grid.country.restricted .cell:enabled:is(:hover, :focus-visible) {
+    background: #fff8ce;
+    box-shadow: inset 0 0 0 2px #a5510f;
+  }
 }
 .inlaid .grid.starmap:not(.lights) {
   background:
@@ -3146,9 +3153,11 @@
   box-shadow: inset 0 1px 7px #0008;
   color: #fff0c0;
 }
-.inlaid .grid.starmap .cell:enabled:hover {
-  background: #66725873;
-  box-shadow: inset 0 0 0 2px #eabc71;
+@media (hover: hover) {
+  .inlaid .grid.starmap .cell:enabled:hover {
+    background: #66725873;
+    box-shadow: inset 0 0 0 2px #eabc71;
+  }
 }
 .inlaid .grid.lights .cell.affected {
   border-color: #c68b3f;
@@ -3460,8 +3469,10 @@
     0 -1px #5e3411;
   text-shadow: 0 2px 2px #1d0d00;
 }
-.inlaid[data-game='sow'] .seedbed:enabled:is(:hover, :focus-visible) {
-  outline: 2px solid #fff6ca;
+@media (hover: hover) {
+  .inlaid[data-game='sow'] .seedbed:enabled:is(:hover, :focus-visible) {
+    outline: 2px solid #fff6ca;
+  }
 }
 .inlaid[data-game='sow'] .seedbed:disabled {
   opacity: 0.67;
@@ -3541,9 +3552,11 @@
     0 1px #102d20,
     0 3px 2px #18080598;
 }
-.inlaid[data-game='fence'] .bar:enabled:is(:hover, :focus-visible):after {
-  background: #fff7c1;
-  box-shadow: 0 0 0 1px #662c0c;
+@media (hover: hover) {
+  .inlaid[data-game='fence'] .bar:enabled:is(:hover, :focus-visible):after {
+    background: #fff7c1;
+    box-shadow: 0 0 0 1px #662c0c;
+  }
 }
 .inlaid[data-game='pairs'] .grid .cell {
   border-radius: 8%;
@@ -3564,9 +3577,11 @@
     inset 0 0 0 3px #d4a261,
     0 1px 2px #2a0f04;
 }
-.inlaid[data-game='pairs'] .grid .cell.face-down:enabled:is(:hover, :focus-visible) {
-  background-color: #ffdd94;
-  filter: brightness(1.22);
+@media (hover: hover) {
+  .inlaid[data-game='pairs'] .grid .cell.face-down:enabled:is(:hover, :focus-visible) {
+    background-color: #ffdd94;
+    filter: brightness(1.22);
+  }
 }
 .inlaid .felt .aim {
   position: absolute;

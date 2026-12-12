@@ -195,7 +195,7 @@ export function reviews({
     version = 0,
     drill = false,
     attempt = null
-  let awaiting, historyOwner
+  let awaiting, historyOwner, candidates
   const unsaved = new Map()
   socket.on('reviewSaved', ({ owner, review }) => {
     const id = owner + '/' + review.id
@@ -609,6 +609,36 @@ export function reviews({
     if (mode() !== 'history' || key !== payload.key || payload.offset !== offset) return
     if (historyOwner !== getData().me.id) return
     awaiting = null
+    if (candidates) {
+      // A match can end before a player gets to choose. Try at most three
+      // recent records, using the same participant-only reads as History.
+      if (!key)
+        candidates = payload.rows
+          .filter((row) => row.moves !== 0)
+          .slice(0, 3)
+          .map((row) => row.id)
+      else {
+        current = payload.rows[0]
+        moves = current?.events?.filter((e) => e.type === 'move') || []
+        index = moves.findLastIndex((e) => e.source === 'human')
+        if (index >= 0) {
+          candidates = null
+          return step()
+        }
+      }
+      if (candidates.length) return open(candidates.shift(), 0, candidates)
+      candidates = current = moves = null
+      return render(
+        'A blank scroll',
+        '<p>No recent decision to read here. Play a round, then come back and see what you chose.</p>' +
+          actions(
+            button('Visit ' + esc(name('formula')), 'sit', 'formula', 'primary'),
+            button('Watch how to play', 'watch', 'formula'),
+            button('History', 'recordsPage', 0),
+          ),
+        'Scriptorium',
+      )
+    }
     if (!key) return showList(payload.rows)
     moves = null
     current = payload.rows[0]
@@ -621,7 +651,8 @@ export function reviews({
       )
   }
   socket.on('records', receive)
-  async function open(id = '', page = 0) {
+  async function open(id = '', page = 0, recent = null) {
+    candidates = recent
     key = id || null
     offset = key ? offset : page
     index = 0
@@ -700,5 +731,5 @@ export function reviews({
       if (mode() === 'history') open()
     } else if (resumed && awaiting && mode() === 'history') send('records', awaiting)
   }
-  return { open, step, download, swap, rehearse, connected }
+  return { open, recent: () => open('', 0, []), step, download, swap, rehearse, connected }
 }

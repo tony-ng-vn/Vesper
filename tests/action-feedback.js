@@ -169,7 +169,17 @@ try {
   await p.waitForSelector('.matchTitle [role=status]:text("Awaiting confirmation")')
   assert.equal(await p.locator(busy).count(), 1)
   assert.equal(await mate.locator('.cell[data-do=act],.cell[aria-busy=true]').count(), 0)
+  // Touch browsers can leave a synthetic :hover over the last modal's
+  // confirmation button, which looks like an unrelated placed stone.
+  const wells = await p.locator(grid + ' .well:enabled:not([aria-busy])').evaluateAll((cells) =>
+    cells.map((cell) => {
+      const mark = getComputedStyle(cell, ':after')
+      return [mark.backgroundImage, mark.backgroundColor, getComputedStyle(cell).backgroundColor].join()
+    }),
+  )
   await shot('board-pending')
+  assert.ok(wells.length > 1)
+  assert.equal(new Set(wells).size, 1, 'No ghost move after a touch action')
   await mate.click('[data-do=confirmResign]')
   await mate.click('[data-do=resign]')
   await p.waitForSelector(grid + '[data-phase=result] h2:text("Victory")')
