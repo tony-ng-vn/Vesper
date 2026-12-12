@@ -1,10 +1,13 @@
 // Same browser actions against any checkout, including the unmodified release.
 // No route interception. A new profile per sample keeps cold and repeat distinct.
-import { chromium } from 'playwright-core'
+import { chromium, firefox, webkit } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { chrome, withHouse, save, repeat, output } from './local.mjs'
 import { mkdir } from 'node:fs/promises'
 
+const engine = process.env.ENGINE || 'chromium'
+const driver = { chromium, firefox, webkit }[engine]
+assert.ok(driver, 'unknown ENGINE')
 const profiles = {
   desktop: { width: 1088, height: 680 },
   phone: { width: 390, height: 844, touch: true },
@@ -80,15 +83,23 @@ async function session(browser, conn, name, id) {
   const page = await browser.newPage({
     viewport: { width, height },
     hasTouch: !!touch,
-    isMobile: !!touch,
+    isMobile: !!touch && engine !== 'firefox',
     reducedMotion: 'reduce',
   })
-  const timeout = 120000
+  const timeout = Number(process.env.TIMEOUT || 120000)
   page.setDefaultTimeout(timeout)
   await page.addInitScript(observe, { rooms })
-  const cdp = await page.context().newCDPSession(page)
-  await cdp.send('Network.enable')
+  const cdp = engine === 'chromium' ? await page.context().newCDPSession(page) : null
+  if (noGL && !cdp)
+    await page.addInitScript(() => {
+      const original = HTMLCanvasElement.prototype.getContext
+      HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
+        return kind.includes('webgl') ? null : original.call(this, kind, ...args)
+      }
+    })
+  await cdp?.send('Network.enable')
   const profile = process.env.PROFILE === '1'
+  assert.ok(cdp || !(latency || mbps || profile), 'network emulation and CPU sampling require Chromium')
   if (profile) {
     await cdp.send('Profiler.enable')
     await cdp.send('Profiler.start')
@@ -105,7 +116,7 @@ async function session(browser, conn, name, id) {
     inflight = new Map(),
     errors = []
   let phase = 'cold'
-  cdp.on('Network.requestWillBeSent', ({ requestId, request, timestamp }) => {
+  cdp?.on('Network.requestWillBeSent', ({ requestId, request, timestamp }) => {
     const u = new URL(request.url)
     if (u.origin !== conn.url) return
     const entry = {
@@ -117,7 +128,7 @@ async function session(browser, conn, name, id) {
     requests.push(entry)
     inflight.set(requestId, entry)
   })
-  cdp.on('Network.responseReceived', ({ requestId, response }) => {
+  cdp?.on('Network.responseReceived', ({ requestId, response }) => {
     const row = inflight.get(requestId)
     if (!row) return
     row.status = response.status
@@ -127,7 +138,7 @@ async function session(browser, conn, name, id) {
     row.hit = !!response.fromDiskCache
     if (response.status >= 400) errors.push([row.path, response.status])
   })
-  cdp.on('Network.loadingFinished', ({ requestId, encodedDataLength, timestamp }) => {
+  cdp?.on('Network.loadingFinished', ({ requestId, encodedDataLength, timestamp }) => {
     const row = inflight.get(requestId)
     if (!row) return
     row.ms = Math.round(1000 * (timestamp - row.start))
@@ -146,9 +157,25 @@ async function session(browser, conn, name, id) {
       row.count++
       row.bytes += Buffer.byteLength(data, response.opcode === 2 ? 'base64' : 'utf8')
     }
-  cdp.on('Network.webSocketFrameReceived', packet('in'))
-  cdp.on('Network.webSocketFrameSent', packet('out'))
-  page.on('pageerror', (e) => errors.push(e.message))
+  cdp?.on('Network.webSocketFrameReceived', packet('in'))
+  cdp?.on('Network.webSocketFrameSent', packet('out'))
+  if (!cdp) {
+    // Only the TCP relay is used for byte comparisons between engines. The
+    // optional CDP record is a path-by-path breakdown specific to Chromium.
+    page.on('response', (r) => {
+      const u = new URL(r.url())
+      if (u.origin === conn.url)
+        requests.push({ phase, path: u.pathname, start: performance.now() / 1000, status: r.status() })
+    })
+  }
+  page.on('pageerror', (e) => {
+    errors.push(e.message)
+    if (process.env.DEBUG_VISIT) console.error(e.message)
+  })
+  if (process.env.DEBUG_VISIT)
+    page.on('console', (m) => {
+      if (m.type() === 'error') console.error(m.text().slice(0, 180))
+    })
   const metrics = {}
   const debug = process.env.DEBUG_VISIT === '1'
   const wait = async (s) => page.locator(s).first().waitFor({ state: 'visible' })
@@ -200,8 +227,8 @@ async function session(browser, conn, name, id) {
       const fp = performance.getEntriesByType('paint')
       return {
         ...traceVisit.paints,
-        response: Math.round(nav.responseStart),
-        dcl: Math.round(nav.domContentLoadedEventEnd),
+        response: nav ? Math.round(nav.responseStart) : null,
+        dcl: nav ? Math.round(nav.domContentLoadedEventEnd) : null,
         fcp: Math.round(fp.find((x) => x.name === 'first-contentful-paint')?.startTime || 0),
         width: document.querySelector('#view').width,
         height: document.querySelector('#view').height,
@@ -330,6 +357,7 @@ async function session(browser, conn, name, id) {
       name,
       id,
       version: browser.version(),
+      engine,
       latency,
       mbps,
       preview,
@@ -369,14 +397,17 @@ async function session(browser, conn, name, id) {
 for (const name of names) {
   const profile = profiles[name]
   assert.ok(profile, 'unknown profile ' + name)
-  const browser = await chromium.launch({
-    executablePath: chrome,
-    args: [
-      ...(profile.noGL
-        ? ['--disable-webgl']
-        : ['--enable-unsafe-swiftshader', '--use-angle=swiftshader']),
-    ],
-  })
+  const browser =
+    engine !== 'chromium'
+      ? await driver.launch({ executablePath: driver.executablePath() })
+      : await chromium.launch({
+          executablePath: chrome,
+          args: [
+            ...(profile.noGL
+              ? ['--disable-webgl']
+              : ['--enable-unsafe-swiftshader', '--use-angle=swiftshader']),
+          ],
+        })
   try {
     for (let id = 0; id < repeat; id++) {
       const sample = await withHouse((conn) => session(browser, conn, name, id), { preview })

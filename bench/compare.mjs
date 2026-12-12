@@ -36,7 +36,15 @@ function row(name, before, after) {
 function settings(s) {
   return s.n
     ? [s.n, s.steps, s.interval]
-    : [s.version, s.latency, s.mbps, s.preview, s.lights, Boolean(s.cold.sampledMs)]
+    : [
+        s.engine || 'chromium',
+        s.version,
+        s.latency,
+        s.mbps,
+        s.preview,
+        s.lights,
+        Boolean(s.cold.sampledMs),
+      ]
 }
 const control = read(a),
   candidate = read(b)
