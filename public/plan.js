@@ -110,6 +110,17 @@ export function seatsAt(id) {
   return gameSeats.get(id) || []
 }
 export const table = (id) => tables.find((t) => t.id === id)
+// The chair can face sideways from a standing guest's point of view.
+// Use the same direction when dismissing the match and reloading its save.
+export function standingYaw(position, id) {
+  const spot = table(id)
+  if (
+    spot &&
+    roomAt(position.x, position.z)?.id === spot.room &&
+    distance(spot, position) < spot.radius + 4.5
+  )
+    return Math.atan2(position.x - spot.x, position.z - spot.z)
+}
 // Direct invitations and tournament transfers need an actual standing
 // point. The long dining bench and the Council walls both narrow the aisle.
 // The caller still has to authorize arrival in a locked room.

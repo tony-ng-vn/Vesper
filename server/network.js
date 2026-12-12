@@ -18,7 +18,7 @@ import { catalogDelivery } from './catalog.js'
 import { hasSeat, twelveSheet, twelveBook } from './twelve.js'
 import { dealFor, leaveDesk, negotiate, prepareTable } from './accords.js'
 import { roster, configure, createSeason, stage, resolveStage, stageGame } from './survival.js'
-import { residents, table, tableArrival, roomAt, distance, clear } from '../public/plan.js'
+import { residents, table, tableArrival, standingYaw, roomAt, distance, clear } from '../public/plan.js'
 const code = () => randomBytes(4).toString('hex').toUpperCase()
 const publicGames = catalogDelivery(catalog())
 // JSONB rejects embedded NUL and unpaired UTF-16 surrogates. Clean text at
@@ -889,7 +889,10 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
     if (d.verb === 'dismiss' && m?.closed) {
       let k = p.match
       p.match = null
-      life.rise(id)
+      // Commit the return view with dismissal. A reload or a preview
+      // checkpoint can happen before the client's next animation frame.
+      const stood = life.rise(id)
+      if (stood && !t) p.yaw = standingYaw(p, m.s.id) ?? p.yaw
       cleanup(k)
       if (t) update(p)
       else refresh(m.ids)

@@ -1,7 +1,7 @@
 // One source of walking, route progress and seat state. Switching renderers
 // must not discard a pending arrival or move a seated guest onto the table.
 import { stickInput, strideGoal, followPath } from './locomotion.js'
-import { roomAt, traversable, route } from './plan.js'
+import { distance, roomAt, sight, traversable, route } from './plan.js'
 import { placeById } from './life.js'
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
@@ -59,16 +59,28 @@ export function stop() {
   then = null
   target = null
 }
-export function walk(o, callback, open = false) {
+export const tableReach = (t) => t.radius + (t.id === 'crown' ? 5.44 : 3.7)
+export function walk(o, callback, open = false, { takeSeat = false } = {}) {
   leaveSeat()
   stop()
   path = route(me, o, o.radius ? o.radius + 1.54 : 1.75, open)
   if (!path.length) return false
   target = o
   then = callback
-  if (!direct) prepareNext(roomAt(me.x, me.z))
+  const here = roomAt(me.x, me.z)
+  // Skip only a short, straight approach. A detour around a partition
+  // still needs a walk. arrive() rechecks the entire swept path.
+  if (
+    direct ||
+    (takeSeat &&
+      path.length === 1 &&
+      here.id === o.room &&
+      distance(me, o) < tableReach(o) &&
+      sight(me, o, here))
+  )
+    return arrive(open)
+  prepareNext(here)
   events.prepare?.(roomAt(o.x, o.z))
-  if (direct) arrive(open)
   return true
 }
 // Use only the final standing point of an existing path. Never accept a

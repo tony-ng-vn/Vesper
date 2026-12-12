@@ -30,6 +30,7 @@ import {
   me,
   walk,
   walkingTo,
+  tableReach,
   arrive,
   stop,
   placeMe,
@@ -47,6 +48,7 @@ import {
   rooms,
   table,
   tableArrival,
+  standingYaw,
   tables,
   distance,
   level,
@@ -558,11 +560,14 @@ function roomAccess(r) {
   near = current || (item ? null : table(seated()?.table || r.games[0]))
 }
 function frame(now, r, pose, heading = me.yaw, castMoved = false) {
+  if (!data.me) return
   if (soundscape && !settings.muted && !document.hidden && !film.open)
     soundscape.update(r.id, me, !mode, data.match, clockNow())
   if (!painted) {
     painted = true
-    ready()
+    const mask = $('#loading')
+    mask.style.opacity = 0
+    setTimeout(() => (mask.hidden = true), 490)
   }
   if (prevLoc !== r.id) {
     prevLoc = r.id
@@ -589,7 +594,6 @@ function frame(now, r, pose, heading = me.yaw, castMoved = false) {
       $('#markers').appendChild(e)
     }
   }
-  if (!data.me) return
   if (now - lastNet > 100) {
     lastNet = now
     sync()
@@ -709,7 +713,7 @@ function frame(now, r, pose, heading = me.yaw, castMoved = false) {
     const mid = Math.abs(p[0] / innerWidth - 0.5)
     const bias = t === lastNear ? 0.32 : 0
     const score = d + mid * 8 - bias
-    const closeEnough = d < t.radius + (t.id === 'crown' ? 5.44 : 3.7) + bias
+    const closeEnough = d < tableReach(t) + bias
     if (closeEnough && mid < 0.33 + bias * 0.09 && score < best) {
       near = t
       best = score
@@ -817,12 +821,6 @@ function frame(now, r, pose, heading = me.yaw, castMoved = false) {
 function sync() {
   if (socket.connected) lastSent = syncPosition(lastSent, me, send)
 }
-function ready() {
-  if (loaded && painted) {
-    $('#loading').style.opacity = 0
-    setTimeout(() => ($('#loading').hidden = true), 490)
-  }
-}
 function portraitSession() {
   close()
   if (roomsOnly || !standForPortrait(data.me, data.me.open)) {
@@ -903,8 +901,11 @@ function approach(id) {
     seat(id)
     return
   }
+  // The nearby "Take a seat" prompt is a local interaction. Map routes
+  // and the journal's "Walk to table" still use the chosen travel mode.
+  const takeSeat = !mode && !walkingTo() && near === t && id !== 'seal'
   close()
-  if (!walk(t, () => seat(id), data.me.open)) toast('The path is closed.')
+  if (!walk(t, () => seat(id), data.me.open, { takeSeat })) toast('The path is closed.')
 }
 const seats = (g) => (g.solo ? '1 player' : g.coop ? '2 players · Cooperative' : '2 players')
 const seating = (n, total) =>
@@ -2757,8 +2758,6 @@ function receiveState(s) {
     loaded = true
     if (!guest.saved) toast('Site storage unavailable. Keep this tab open to keep playing.')
     inspectLink()
-    placeMe(s.me.x, s.me.z, s.me.yaw)
-    if (s.me.z === 7.32) me.pitch = 0.039
     const entrances = new Map([
       ['#gardens', [0, 80.8, 0.19]],
       ['#season-1', [0, 57.2, 0.215]],
@@ -2770,22 +2769,22 @@ function receiveState(s) {
       placeMe(door[0], door[1])
       me.pitch = door[2]
       sync()
+    } else {
+      placeMe(s.me.x, s.me.z, s.me.yaw)
+      if (s.me.z === 7.32) me.pitch = 0.039
     }
-    ready()
   }
   if (!old.me || old.me.pieces !== s.me.pieces) $('#pieces').innerHTML = icon('pieces') + s.me.pieces
   $('#pieces').title = s.me.pieces + ' house pieces'
   if ((s.match && !old.match) || (s.lobby && !old.lobby)) dismissNotice('chair')
   life.changed(old.me, s.me, null, !!(s.match || s.lobby || mode === 'seat'))
   if (mode === 'seat' && s.me.rest !== old.me?.rest) updateChair()
-  // A game can borrow an offset chair without moving our standing position.
-  // At dismissal, aim from the position we actually return to. The yaw of
-  // the last chair can face an empty wall from the foot of a round table.
-  if (old.match && !s.match && !s.season && !s.me.rest && !walkingTo()) {
-    const spot = table(old.match.id)
-    if (spot && spot.room === roomAt(me.x, me.z)?.id && distance(spot, me) < spot.radius + 4.5) {
-      me.yaw = Math.atan2(me.x - spot.x, me.z - spot.z)
+  if (old.match && old.me.id === s.me.id && !s.match && !s.season && !s.me.rest && !walkingTo()) {
+    const yaw = standingYaw(me, old.match.id)
+    if (yaw != null) {
+      me.yaw = yaw
       me.pitch = -0.109
+      sync()
     }
   }
   if (old.me?.color !== s.me.color) {

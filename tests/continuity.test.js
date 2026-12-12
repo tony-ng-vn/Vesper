@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { emptyHouse, house } from '../server/network.js'
-import { table } from '../public/plan.js'
+import { seatsAt, table } from '../public/plan.js'
 import { catalog } from '../server/games.js'
 import { playerRecord, decisions } from '../server/records.js'
 import { receipts } from '../server/vault.js'
@@ -65,6 +65,31 @@ function run(t, preview = false) {
   }
   return { db, h, connect, sockets, advance, vault }
 }
+
+test('dismissing a match restores the standing view before a reload or preview checkpoint', (t) => {
+  const { connect, vault } = run(t, true)
+  const a = connect(),
+    b = connect()
+  const chair = seatsAt('crown').at(-1)
+  a.move(0, 3)
+  a.send('sit', { id: chair.id })
+  a.send('move', { x: 0, z: 3, yaw: chair.yaw })
+  a.send('create', { game: 'crown', mode: 'private' })
+  b.send('join', { code: a.state.lobby.key })
+  const key = a.state.match.key
+  assert.equal(a.state.me.rest, chair.id)
+  assert.equal(a.state.me.yaw, chair.yaw)
+  a.send('resign', { key })
+  a.send('dismiss', { key })
+  const standing = (p) => assert.deepEqual([p.x, p.z, p.yaw], [0, 3, 0])
+  assert.equal(a.state.me.rest, null)
+  assert.equal(b.state.match.key, key)
+  standing(a.state.me)
+  standing(b.people.find((p) => p.id === a.user))
+  standing(vault.recover(emptyHouse(), a.token, a.state.receipt))
+  a.disconnect()
+  standing(a.reconnect().state.me)
+})
 
 test('practice difficulty is validated, persisted, recorded and never inherited by a human duel', (t) => {
   const { connect, db, h } = run(t)
