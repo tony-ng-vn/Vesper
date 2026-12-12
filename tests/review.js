@@ -38,7 +38,20 @@ try {
   await click('.close')
   await click('#roomAccess [data-v=crown]')
   await page.waitForSelector('.players')
-  await shot('entry')
+  await page.waitForSelector('#seatPlace:visible')
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({width, height:width===320?568:800})
+    assert.match(await page.innerText('.seating .players'), /Chair [1-9]/)
+    assert.equal(await page.locator('#toast.visible').count(), 0)
+    const fits = await page.locator('.seating').evaluate((e) => {
+      const close = e.querySelector('.close')
+      const rect = close.getBoundingClientRect()
+      return e.scrollWidth <= e.clientWidth + 1 &&
+        close.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2))
+    })
+    assert.ok(fits, 'unobstructed close at ' + width)
+    await shot(width === 1280 ? 'entry' : 'entry-' + width)
+  }
   await click('[data-v=practice]')
   await page.waitForSelector('.hand button')
   await shot('table')

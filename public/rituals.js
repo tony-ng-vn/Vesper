@@ -443,7 +443,7 @@ export function createHouseLife({
     }
     return true
   }
-  function changed(before, after, peer, playing = false) {
+  function changed(before, after, peer, seatShown = false) {
     if (!after) return
     if (!peer && (after.rest !== before?.rest || (!after.rest && seated()))) {
       const s = placeById(after.rest)
@@ -460,9 +460,9 @@ export function createHouseLife({
       })
     if (after.rest !== before.rest) {
       localSound(after.rest ? 'sit' : 'rise')
-      // The match header already identifies the table. A chair notice covers it on phones.
-      if (!peer && !playing && after.rest && seated())
-        toast(houseName(seated()) + ' · ' + seated().label)
+      // The seating panel, lobby and game already identify the table.
+      if (!peer && !seatShown && after.rest && seated())
+        toast(houseName(seated()) + ' · ' + seated().label, 'chair')
     }
     if (after.holding !== before.holding && !gesture) {
       localSound(after.holding ? 'serve' : 'returnCup')
