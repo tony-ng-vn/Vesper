@@ -1,6 +1,7 @@
 // Spatial tactics and route proofs. A board tip receives no future
 // state or opposing hand, even for a masked or cooperative position.
 import { cellName as square } from './patterns.js'
+import { fenceMoves } from './fence.js'
 import { lanternPlan } from './lantern.js'
 import { fiveThreats, lightPlan, pathPairing } from './deduction.js'
 import { exchanges, nums, piece, squares, word, maxBy } from './counterplay.js'
@@ -429,7 +430,53 @@ function mover(id, b, k, seat) {
   return ''
 }
 
-function edge(b, k) {
+function edge(b, k, seat) {
+  const legal = squares(b)
+  if (legal.length <= 13) {
+    const choices = fenceMoves(legal)
+    const chosen = choices.find((a) => a.id === k)
+    if (chosen?.net == null || !Number.isInteger(b.score[1 - seat])) return ''
+    const best = maxBy(choices, (a) => a.net)
+    const immediate = Math.max(...choices.map((a) => a.gain))
+    const greedy = maxBy(
+      choices.filter((a) => a.gain === immediate),
+      (a) => a.net,
+    )
+    function result(move) {
+      const margin = b.score[seat] - b.score[1 - seat] + move.net
+      return (9 + margin) / 2 + '–' + (9 - margin) / 2
+    }
+    const describe = (a) =>
+      square(a.id, 7) + (a.gain ? ' closes ' + word(a.gain, 'square') + ' now' : ' scores nothing now')
+    if (chosen.net < best.net)
+      return (
+        describe(chosen) +
+        '. With best play from there, you finish ' +
+        result(chosen) +
+        '. Playing ' +
+        square(best.id, 7) +
+        ' instead gives you ' +
+        result(best) +
+        '.'
+      )
+    if (greedy.gain > chosen.gain && greedy.net < chosen.net)
+      return (
+        describe(greedy) +
+        ' but leaves you ' +
+        result(greedy) +
+        ' with best play. By choosing ' +
+        square(k, 7) +
+        ' you can finish ' +
+        result(chosen) +
+        '.'
+      )
+    return (
+      describe(chosen) +
+      '. With best play you finish ' +
+      result(chosen) +
+      '. No other edge gives you a better score.'
+    )
+  }
   const boxes = (j) => adjacent(j, 7).filter((t) => b.cells[t] === ' ')
   const openings = (x) => adjacent(x, 7).filter((j) => b.cells[j] === '').length
   const closes = (j) => boxes(j).filter((t) => openings(t) === 1).length
@@ -832,7 +879,7 @@ export function boardLesson(game, b, k, i, after, previous, complete) {
     case 'goats':
       return mover(game, b, k, i)
     case 'fence':
-      return edge(b, k)
+      return edge(b, k, i)
     case 'cube':
       return roll(b, k)
     case 'maze':
