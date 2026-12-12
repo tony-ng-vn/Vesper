@@ -187,3 +187,20 @@ test('membership edits preserve simultaneous motion on both sides of a gap and n
   p.send('state', changed)
   assert.deepEqual(p.state, changed)
 })
+test('one hundred disjoint middle departures and returning owners do not retransmit bystanders', () => {
+  const clientA = client(createDelivery())
+  let list = Array.from({ length: 100 }, (_, i) => guest(i))
+  clientA.send('people', list)
+  const full = clientA.bytes
+  for (let i = 0; i < 100; i++) {
+    const [a, b, ...rest] = list
+    const q = rest.splice(37, 1)[0]
+    const updated = { ...rest[12], holding: 'tea', motion: { id: 'toast', at: 999 + i }, z: -9.66 }
+    rest[12] = updated
+    list = [b, ...rest, { ...q, busy: true }, { ...a, rest: 'seat-' + i }]
+    clientA.send('people', list)
+    assert.deepEqual(clientA.people, list)
+  }
+  // Two moves to the back plus a gesture should cost far less than 100 rosters.
+  assert.ok(clientA.bytes < full * 6)
+})
