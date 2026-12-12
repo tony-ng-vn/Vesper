@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { start } from '../server/games.js'
 import { beginRecord, recordMove, completeRecord, playerRecord } from '../server/records.js'
 import { coach } from '../public/coach.js'
+import { lesson } from '../public/patterns.js'
 import { poker, trio } from '../public/scoring.js'
 function record(id, setup, moves) {
   const users = { one: {}, two: {} }
@@ -39,6 +40,18 @@ test('Board tips respect turn order, masked ownership, board edges and stack hei
     [[0, 0]],
   )
   assert.match(note(a), /E2.*blocked/)
+  const [fork] = record('five', (s) => s.b.fill(0, 1, 4), [[0, 13]])
+  assert.match(note(fork), /^E1 would have opened winning lines at A1 and F1/)
+  const [orbit] = record(
+    'orbit',
+    (s) => {
+      s.b[0] = 1
+      s.value[1] = 5
+    },
+    [[0, 1]],
+  )
+  assert.match(note(orbit), /flank this tile from C1.*5 points/)
+
   const [b] = record(
     'five',
     (s) => {
@@ -99,6 +112,24 @@ test('Nonterminal maze endpoints, taking a goat, and full-set arithmetic use the
     [[0, 0]],
   )
   assert.match(note(ledger), /27.*25/)
+  const [last] = record(
+    'ledger',
+    (s) => {
+      s.b = Array.from({ length: 25 }, (_, j) => 1 + (j % 9))
+    },
+    [8, 7, 17, 15, 5, 0, 1].map((k, i) => [i % 2, k]),
+  )
+  assert.match(note(last, 2), /A1 would force.*A5/)
+  assert.match(note(last, 3), /smallest legal pick reached 26/)
+  const [lock] = record(
+    'lock',
+    (s) => {
+      s.secret = [4, 5, 6]
+    },
+    [1, 2, 3, 1, 2, 3].map((n) => [0, n]),
+  )
+  assert.match(note(lock, 2), /216 possible codes to 27.*at most/)
+  assert.match(note(lock, 5), /27 codes still fit.*no new information/)
 })
 test('The coach evaluates the shown dice and cards without the unshown hand', () => {
   const [dice] = record(
@@ -131,6 +162,18 @@ test('The coach evaluates the shown dice and cards without the unshown hand', ()
     [[0, 8]],
   )
   assert.match(note(claim), /your own dice/i)
+  const [keeper, spy] = record(
+    'veil',
+    (s) => {
+      s.seal = 0
+    },
+    [
+      [0, 1],
+      [1, 1],
+    ],
+  )
+  assert.match(note(keeper), /Spy missed.*one more/)
+  assert.match(note(spy), /miss.*predicted your guess/)
 })
 test('Shared ranks order ace-low straights, kickers and triples consistently', () => {
   const hand = (cards) =>
@@ -157,4 +200,63 @@ test('Shared ranks order ace-low straights, kickers and triples consistently', (
   assert.ok(trio([1, 2, 3]) > trio([6, 6, 5]))
   assert.ok(trio([1, 1, 2]) > trio([6, 5, 3]))
   assert.equal(trio([1, 1, 4]), trio([1, 2, 2]) + 1)
+})
+
+test('An incomplete archived hand or board cannot invent advice or block the next review', () => {
+  for (const [id, moves, fields] of [
+    [
+      'dice',
+      [
+        [0, 0],
+        [1, 0],
+      ],
+      ['labels'],
+    ],
+    [
+      'memory',
+      [
+        [0, 1],
+        [1, 1],
+      ],
+      ['strip', 'memorize'],
+    ],
+    [
+      'bound',
+      [
+        [0, 1],
+        [1, 0],
+      ],
+      ['strip', 'score'],
+    ],
+    [
+      'weights',
+      [
+        [0, 1],
+        [1, 2],
+      ],
+      ['hint'],
+    ],
+    [
+      'mill',
+      [
+        [0, 0],
+        [1, 48],
+        [0, 3],
+      ],
+      ['cells', 'cols', 'lit', 'lines'],
+    ],
+  ]) {
+    const [r] = record(id, () => {}, moves)
+    const e = r.events.at(-1)
+    assert.ok(coach(r, e), id)
+    for (const key of fields) {
+      const before = { ...e.before }
+      delete before[key]
+      assert.equal(coach(r, { ...e, before }), '', id + ' ' + key)
+    }
+    assert.ok(coach(r, e), id)
+  }
+  const after = { answer: '3' }
+  assert.equal(lesson('tower', { before: { hint: 'Evaluate' }, after }), '')
+  assert.equal(lesson('sum', { before: { cells: [] }, after }), '')
 })

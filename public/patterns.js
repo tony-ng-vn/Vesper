@@ -23,6 +23,64 @@ export function oracleTests(n) {
   ]
 }
 
+// A clue partitions possible codes using only the guess and its public marks.
+// The partner policy and private review must agree even with repeated digits.
+function* sequences(length, range, repeat, chosen = []) {
+  if (chosen.length === length) {
+    yield chosen
+    return
+  }
+  for (const digit of range)
+    if (repeat || !chosen.includes(digit)) yield* sequences(length, range, repeat, [...chosen, digit])
+}
+const codeBooks = new Map()
+function codeFeedback(a, b, strict) {
+  let exact = 0,
+    matches = 0,
+    used = 0
+  for (let k = 0; k < a.length; k++) {
+    if (a[k] === b[k]) exact++
+    if (strict) continue
+    // Match each target digit at most once, including repeated digits in
+    // Three Locks. Subtract the exact matches to get the displaced count.
+    for (let j = 0; j < b.length; j++) {
+      if (a[k] !== b[j] || used & (1 << j)) continue
+      used |= 1 << j
+      matches++
+      break
+    }
+  }
+  return 10 * exact + (strict ? 0 : matches - exact)
+}
+export function codeGroups(guess, possible, order) {
+  const groups = new Uint16Array(55)
+  for (const code of possible) groups[codeFeedback(guess, code, order)]++
+  return groups
+}
+export function codeOptions(id, lines) {
+  if (!['order', 'lock', 'cipher'].includes(id)) return []
+  const order = id === 'order'
+  const size = order ? 5 : id === 'lock' ? 3 : 4
+  if (!codeBooks.has(id)) {
+    const digits = order ? [1, 2, 3, 4, 5] : [1, 2, 3, 4, 5, 6]
+    codeBooks.set(id, [...sequences(size, digits, id === 'lock')])
+  }
+  const clues = []
+  for (const line of lines) {
+    if (typeof line !== 'string') return []
+    const guess = line.match(/\d+/g)?.map(Number) || []
+    const result = order
+      ? 10 * guess.pop()
+      : 10 * (line.match(/●/g)?.length || 0) + (line.match(/○/g)?.length || 0)
+    if (guess.length !== size || (!order && !/[●○—]/.test(line))) return []
+    clues.push([guess, result])
+  }
+  return codeBooks
+    .get(id)
+    .filter((code) => clues.every(([guess, result]) => codeFeedback(guess, code, order) === result))
+    .map((code) => code.slice())
+}
+
 // Four forward directions count every undirected segment once. Check x and
 // y before flattening. A numeric stride alone can jump a left or right edge.
 export const triples = []
@@ -71,9 +129,9 @@ export function signal(value) {
     : null
 }
 export function lesson(game, event) {
-  const { cells: b, hint } = event.before
-  const answer = event.after?.answer
-  if (answer === undefined) return ''
+  const { cells: b, hint } = event?.before || {}
+  const answer = event?.after?.answer
+  if (answer === undefined || !Array.isArray(b) || typeof hint !== 'string') return ''
   switch (game) {
     case 'scale':
       return (

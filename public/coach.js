@@ -1,6 +1,13 @@
 // One coaching point, computed locally from a participant's own decision.
 // Do not use a later position or a hidden simulator state to judge a move.
-import { cellName as square, signal, seenTiles, oracleTests } from './patterns.js'
+import {
+  cellName as square,
+  signal,
+  seenTiles,
+  oracleTests,
+  codeOptions,
+  codeGroups,
+} from './patterns.js'
 import { cardNumber, poker, trio } from './scoring.js'
 
 const range = (n) => Array.from({ length: n }, (_, k) => k)
@@ -55,6 +62,7 @@ function cards(id, b, k) {
   ]
   const legal = squares(b)
   if (id === 'dice') {
+    if (b.labels?.length !== 4) return ''
     const dice = b.labels.map((s) => '⚀⚁⚂⚃⚄⚅'.indexOf(s) + 1)
     const score = (i) => trio(dice.filter((_, j) => j !== i))
     const best = maxBy(legal, score),
@@ -72,6 +80,8 @@ function cards(id, b, k) {
       ? 'This kept the strongest trio, ' + type + ' totalling ' + total + '.'
       : 'Discarding ' + dice[best] + ' would have kept ' + type + ' totalling ' + total + '.'
   }
+  if (b.strip?.length !== 3 || (id === 'river' ? b.labels?.length !== 3 : b.memorize?.length !== 6))
+    return ''
   const shared = marks(b).map(cardNumber)
   const hand = (id === 'river' ? b.labels : b.memorize).map(cardNumber)
   const score = (i) =>
@@ -90,6 +100,41 @@ function cards(id, b, k) {
       : 'Pairing positions ' + (Math.floor(best / 10) + 1) + ' and ' + ((best % 10) + 1)
   return action + ' would have made a stronger hand with ' + type + '.'
 }
+// No immediate win or forced block remains. In a five-cell window with three
+// friendly stones, filling either open cell threatens the other. A fork
+// needs two *different* targets for the same first move.
+function forkMove(board, n, seat) {
+  const next = new Map()
+  for (const [dx, dy] of [
+    [1, 0],
+    [0, 1],
+    [1, 1],
+    [-1, 1],
+  ]) {
+    const stride = dx + n * dy
+    for (let k = 0; k < board.length; k++) {
+      if (step(k, n, 4 * dx, 4 * dy) < 0) continue
+      let a = -1,
+        b = -1
+      for (let j = 0; j < 5; j++) {
+        const p = k + j * stride
+        if (board[p] === seat) continue
+        if (board[p] !== -1 || b !== -1) {
+          b = -1
+          break
+        }
+        if (a < 0) a = p
+        else b = p
+      }
+      if (b < 0) continue
+      if (next.has(a) && next.get(a) !== b) return [a, next.get(a), b]
+      if (next.has(b) && next.get(b) !== a) return [b, next.get(b), a]
+      next.set(a, b)
+      next.set(b, a)
+    }
+  }
+}
+
 function lines(id, b, k, seat, history, complete) {
   const n = b.cols,
     goal = id === 'stack' ? 4 : 5
@@ -151,11 +196,19 @@ function lines(id, b, k, seat, history, complete) {
       square(threatsNext[1], n) +
       '. One reply cannot cover both.'
     )
+  board[k] = -1
+  const fork = forkMove(board, n, seat)
+  if (fork) {
+    const [j, a, z] = fork.map((q) => square(q, n))
+    return (
+      j + ' would have opened winning lines at ' + a + ' and ' + z + '. One reply cannot block both.'
+    )
+  }
   if (threatsNext.length)
     return square(threatsNext[0], n) + ' would complete your line next turn. Watch for a block there.'
   return ''
 }
-function territory(id, b, k, i) {
+function territory(id, b, k, i, after) {
   const n = b.cols,
     c = b.cells,
     a = adjacent(k, n),
@@ -191,25 +244,80 @@ function territory(id, b, k, i) {
     return free.length
       ? 'After this step, ' + word(free.length, 'exit') + ' remained before the next move.'
       : 'This was a dead end. With no free neighbour, the path cannot grow.'
-  const stolen = a.filter(
-    (j) => c[j] === piece(1 - i) && adjacent(j, n).includes(2 * j - k) && c[2 * j - k] === piece(i),
-  )
-  if (stolen.length)
+  const target = (p, j, side) =>
+    c[j] === piece(1 - side) && adjacent(j, n).includes(2 * j - p) && c[2 * j - p] === piece(side)
+  const stolen = a.filter((j) => target(k, j, i))
+  if (stolen.length) {
+    const transfer = b.score[1 - i] - after.score[1 - i]
+    if (!(transfer > 0)) return ''
     return (
       'Flanking ' +
       stolen.map((j) => square(j, n)).join(' and ') +
-      ' transfers the captured value from the other score to yours.'
+      ' transferred ' +
+      word(transfer, 'point') +
+      '. Including the tile, the score gap moved ' +
+      word(+c[k] + 2 * transfer, 'point') +
+      ' in your favour.'
     )
-  const capture = squares(b).find((p) =>
-    adjacent(p, n).some(
-      (j) => c[j] === piece(1 - i) && adjacent(j, n).includes(2 * j - p) && c[2 * j - p] === piece(i),
-    ),
-  )
+  }
+  const danger = a.find((j) => c[j] === piece(1 - i) && a.includes(2 * k - j) && +c[2 * k - j] > 0)
+  if (danger != null)
+    return (
+      'Your rival could flank this tile from ' +
+      square(2 * k - danger, n) +
+      '. Losing its ' +
+      word(+c[k], 'point') +
+      ' would also add the same amount to their score.'
+    )
+  const blocked = a.find((j) => target(k, j, 1 - i))
+  if (blocked != null)
+    return (
+      'Taking ' +
+      square(k, n) +
+      ' first stopped the rival from flanking your tile at ' +
+      square(blocked, n) +
+      '.'
+    )
+  const capture = squares(b).find((p) => adjacent(p, n).some((j) => target(p, j, i)))
   return capture != null
     ? square(capture, n) + ' offered an immediate flank. A capture changes both scores.'
     : ''
 }
+// Compare the four tigers' legal exits before and after a placement or
+// move, using the actual connections drawn on the recorded board.
+function trap(b, k, from) {
+  const neighbours = b.cells.map(() => [])
+  for (const [a, z] of b.lines) {
+    neighbours[a].push(z)
+    neighbours[z].push(a)
+  }
+  const free = (cells, tiger) =>
+    neighbours[tiger].some((q) => {
+      if (cells[q] === '·') return true
+      const beyond = 2 * q - tiger
+      return cells[q] === '♙' && cells[beyond] === '·' && neighbours[q].includes(beyond)
+    })
+  const next = b.cells.slice()
+  if (from != null) next[from] = '·'
+  next[k] = '♙'
+  const tigers = b.cells.flatMap((v, j) => (v === '♜' ? [j] : []))
+  if (tigers.length !== 4) return ''
+  const moving = tigers.filter((j) => free(next, j))
+  if (!moving.length) return 'This closed the last exit. None of the four tigers can move or jump.'
+  const released = moving.find((j) => !free(b.cells, j))
+  if (released != null)
+    return 'The tiger on ' + square(released, 5) + ' was trapped. Moving this goat gave it a way out.'
+  const trapped = tigers.find((j) => !moving.includes(j) && free(b.cells, j))
+  return trapped != null
+    ? 'This trapped the tiger on ' +
+        square(trapped, 5) +
+        '. ' +
+        word(moving.length, 'tiger') +
+        ' could still move.'
+    : ''
+}
 function mover(id, b, k, seat) {
+  if (!Array.isArray(b.lines)) return ''
   if (!Number.isInteger(k)) return ''
   const from = b.lit?.[0]
   if (id === 'goats') {
@@ -261,8 +369,24 @@ function mover(id, b, k, seat) {
                 '.'
         }
       }
+      return trap(b, k, from)
     }
     return ''
+  }
+  if (b.cells[k] === piece(1 - seat)) {
+    const removable = squares(b)
+    let alternative = ''
+    for (const [a, z] of b.lines) {
+      const line = [a, (a + z) / 2, z]
+      const pair = line.filter((j) => b.cells[j] === piece(1 - seat))
+      if (pair.length !== 2 || !line.some((j) => b.cells[j] === '·')) continue
+      const where = ' the opposing pair on ' + square(pair[0], 7) + ' and ' + square(pair[1], 7) + '.'
+      if (pair.includes(k)) return 'This removal split' + where
+      const choice = pair.find((j) => removable.includes(j))
+      if (!alternative && choice != null)
+        alternative = 'Removing ' + square(choice, 7) + ' would have split' + where
+    }
+    return alternative
   }
   if (b.cells[k] !== '·') return ''
   const makes = (j, who) =>
@@ -404,6 +528,7 @@ function bid(game, b, k, seat, after) {
       ' could have been kept.'
     )
   if (k > max) return 'This was the smallest bid guaranteed to beat the rival’s maximum of ' + max + '.'
+  if ((game === 'bound' || game === 'gems') && !b.strip?.[b.round - 1]) return ''
   if (game === 'bound') {
     const gem = marks(b)[b.round - 1],
       counts = nums(b.hint),
@@ -597,7 +722,63 @@ function lights(b, k) {
         '. Pressing the same square twice cancels.'
     : 'This press extinguished the last lights.'
 }
+// The third pick leaves one personal turn. A reply can force every tile
+// above the remaining budget, even when affordable tiles exist elsewhere.
+function ledgerFinish(b, k, seat) {
+  const score = b.score[seat]
+  const legal = squares(b)
+  const total = (p) => score + Number(b.cells[p])
+  if (b.round >= 7) {
+    const safe = legal.filter((p) => total(p) <= 25)
+    if (!safe.length)
+      return (
+        'Even the smallest legal pick reached ' +
+        Math.min(...legal.map(total)) +
+        '. The limit is 25. Revisit your third pick.'
+      )
+    const best = maxBy(safe, total)
+    if (total(best) !== total(k))
+      return (
+        'This finished at ' +
+        total(k) +
+        '. ' +
+        square(best, 5) +
+        ' would have reached ' +
+        total(best) +
+        ' without exceeding 25.'
+      )
+    return 'This was the closest legal finish to 25. You reached ' + total(k) + '.'
+  }
+  if (b.round < 5 || total(k) > 25) return ''
+  const free = b.cells.flatMap((x, j) => (+x > 0 ? [j] : []))
+  function next(last, first) {
+    const remaining = free.filter((p) => p !== first && p !== last)
+    const line = remaining.filter(
+      (p) => p % 5 === last % 5 || Math.floor(p / 5) === Math.floor(last / 5),
+    )
+    return line.length ? line : remaining
+  }
+  function trap(first) {
+    return next(first).find((reply) =>
+      next(reply, first).every((last) => total(first) + Number(b.cells[last]) > 25),
+    )
+  }
+  const reply = trap(k)
+  if (reply == null) return ''
+  const safe = legal.filter((p) => total(p) <= 25 && trap(p) == null)
+  const safer = safe.length ? maxBy(safe, total) : undefined
+  return (
+    'A reply at ' +
+    square(reply, 5) +
+    ' would force you over 25 on your last pick.' +
+    (safer != null
+      ? ' Choosing ' + square(safer, 5) + ' here would keep a safe finish against every reply.'
+      : '')
+  )
+}
+
 function study(game, b, k, id, i, after) {
+  if (['claim', 'doubt', 'formula'].includes(game) && !b.strip?.length) return ''
   switch (game) {
     case 'stairs': {
       const trap = k > 1 ? k - 1 : null
@@ -644,10 +825,27 @@ function study(game, b, k, id, i, after) {
         ? 'Your partner shared. Betrayal gave you all five points, but they can remember that choice.'
         : 'Your partner betrayed. A second betrayal would have kept the score gap unchanged.'
     }
-    case 'veil':
-      return b.hint.startsWith('Keeper')
-        ? 'The bonus depends on predicting the spy’s guess, even when that guess is wrong.'
-        : 'A correct guess earns three. A wrong guess awards the Keeper one before the prediction bonus.'
+    case 'veil': {
+      const spy = b.round % 2,
+        keeper = 1 - spy
+      const hit = after.score[spy] - b.score[spy] === 3
+      const bonus = after.score[keeper] - b.score[keeper] - (hit ? 0 : 1)
+      if (i === keeper)
+        return (
+          (hit
+            ? 'The Spy found the seal and scored three. '
+            : 'You earned one because the Spy missed. ') +
+          (bonus
+            ? 'Predicting their guess earned you one more.'
+            : 'Your prediction missed their guess.')
+        )
+      return (
+        (hit ? 'Finding the seal earned you three. ' : 'Your miss gave the Keeper one. ') +
+        (bonus
+          ? 'They also predicted your guess for one point.'
+          : 'Your guess escaped their prediction.')
+      )
+    }
     case 'claim':
       if (id === 'trust' || id === 'check') {
         const claim = nums(b.hint)[0]
@@ -710,14 +908,16 @@ function study(game, b, k, id, i, after) {
           : word(valid.length, 'square') + ' still fitted every reported distance.'
     }
     case 'ledger': {
+      const finish = ledgerFinish(b, k, i)
+      if (finish) return finish
       const score = b.score[i] + Number(b.cells[k]),
         left = 4 - Math.ceil(b.round / 2)
       if (score > 25) return 'This pick brought the total to ' + score + ', above the limit of 25.'
       if (left && score + left > 25)
         return 'Even ' + word(left, 'more pick') + ' at one point each would exceed 25.'
-      return left
-        ? 'This left ' + word(25 - score, 'point') + ' of headroom for ' + word(left, 'more pick') + '.'
-        : 'The last pick finished ' + (25 - score) + ' below 25.'
+      return (
+        'This left ' + word(25 - score, 'point') + ' of headroom for ' + word(left, 'more pick') + '.'
+      )
     }
     case 'sow': {
       const ring = [0, 1, 2, 3, 7, 11, 15, 14, 13, 12, 8, 4]
@@ -770,17 +970,59 @@ function study(game, b, k, id, i, after) {
             after.score[0] +
             ' out of 16. Check both affected rows and columns.'
         : ''
-    case 'lock':
-    case 'cipher':
-    case 'order': {
-      if (!Number.isInteger(k) || marks(b).filter((c) => c === '·').length !== 1) return ''
-      return game === 'order'
-        ? 'Compare guesses that differ at just two positions to narrow down the exact matches.'
-        : 'Filled circles fix a digit and position together. Open circles count matching digits in another position.'
-    }
   }
   return ''
 }
+function deduction(game, b, after, past) {
+  if (!after.note) return ''
+  // The display only holds six clues. Earlier completed attempts in this
+  // same player's history still constrain the seventh and eighth guesses.
+  const clues = [...new Set([...(b.log || []), ...past.map((e) => e.after?.note).filter(Boolean)])]
+  const before = codeOptions(game, clues)
+  const left = codeOptions(game, [after.note, ...clues])
+  if (!left.length) return ''
+  const plural = game === 'order' ? 'orders' : 'codes'
+  if (left.length === 1) {
+    const solved =
+      game === 'order' ? /5 exact$/.test(after.note) : after.note.endsWith('●'.repeat(left[0].length))
+    if (solved) return 'All ' + left[0].length + ' positions matched on attempt ' + b.round + '.'
+    return (
+      'Only one arrangement fits the recorded clues. Its first two digits are ' +
+      left[0].slice(0, 2).join(' and ') +
+      '.'
+    )
+  }
+  const progress =
+    left.length === before.length
+      ? 'All ' + left.length + ' ' + plural + ' still fit. This guess gave no new information.'
+      : 'This clue narrowed ' + before.length + ' possible ' + plural + ' to ' + left.length + '.'
+  const fixed = left[0].findIndex((v, i) => left.every((row) => row[i] === v))
+  if (fixed >= 0)
+    return (
+      progress + ' Every remaining option has ' + left[0][fixed] + ' in position ' + (fixed + 1) + '.'
+    )
+  if (b.round >= 8) return progress
+  // Minimize the largest group that any answer could leave. Only prior
+  // visible clues and the current reveal are available here.
+  let probe,
+    limit = left.length
+  for (const guess of left) {
+    const worst = Math.max(...codeGroups(guess, left, game === 'order'))
+    if (worst < limit) {
+      probe = guess
+      limit = worst
+    }
+  }
+  return probe
+    ? progress +
+        ' Trying ' +
+        probe.join(' ') +
+        ' next would leave at most ' +
+        word(limit, 'possibility', 'possibilities') +
+        '.'
+    : progress
+}
+
 export function coach(record, event, moveIndex) {
   const b = event?.before,
     i = event?.seat,
@@ -798,6 +1040,19 @@ export function coach(record, event, moveIndex) {
     game === 'crown'
   )
     return ''
+  // A partially restored decision can still be read without a hint.
+  // Never infer an empty board or hand from a missing observation.
+  if (
+    typeof b.hint !== 'string' ||
+    !Number.isFinite(b.score?.[i]) ||
+    !Number.isFinite(after.score?.[i])
+  )
+    return ''
+  if (
+    (b.cells || b.cols != null || b.lit) &&
+    (!Number.isInteger(b.cols) || !Array.isArray(b.cells) || !Array.isArray(b.lit))
+  )
+    return ''
   if (after.answer != null) return quiz(game, b, after)
   function previous() {
     // The review cursor can include controls, and a caller may not provide
@@ -809,6 +1064,11 @@ export function coach(record, event, moveIndex) {
   }
   const k = Number(id)
   switch (game) {
+    case 'lock':
+    case 'cipher':
+    case 'order':
+      if (!Number.isInteger(k) || marks(b).filter((c) => c === '·').length !== 1) return ''
+      return deduction(game, b, after, previous())
     case 'stock': {
       const rows = previous()
       const earlier = rows.find((e) => e.round === event.round - 3)
@@ -899,7 +1159,7 @@ export function coach(record, event, moveIndex) {
     case 'walls':
     case 'trail':
     case 'orbit':
-      return territory(game, b, k, i)
+      return territory(game, b, k, i, after)
     case 'mill':
     case 'goats':
       return mover(game, b, k, i)
