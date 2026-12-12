@@ -18,6 +18,8 @@ test('a public module survives negotiation, concurrent readers, ranges, revalida
   const body = 'export const title = "Vesper • the living house"\\n'.repeat(64)
   await writeFile(join(path, 'game.js'), body)
   await writeFile(join(path, 'index.html'), '<title>Vesper</title>')
+  await mkdir(join(path, 'lessons'))
+  await writeFile(join(path, 'lessons', 'index.html'), '<title>Rule films</title>')
   const app = express()
   app.use(encoding(root))
   app.get('/save', (_, res) => res.send('private'))
@@ -49,6 +51,12 @@ test('a public module survives negotiation, concurrent readers, ranges, revalida
   const html = await read('/', 'br')
   assert.match(html.headers['content-type'], /^text\/html/)
   assert.equal(brotliDecompressSync(html.bytes).toString(), '<title>Vesper</title>')
+  const gallery = await read('/lessons/', 'br')
+  assert.match(gallery.headers['content-type'], /^text\/html/)
+  assert.equal(brotliDecompressSync(gallery.bytes).toString(), '<title>Rule films</title>')
+  const samePage = { 'If-None-Match': gallery.headers.etag }
+  assert.equal((await read('/lessons/index.html', 'br', samePage)).status, 304)
+  assert.equal((await read('/lessons/', 'br', { Range: 'bytes=0-6' })).status, 206)
   const url = '/game.js?one'
   const group = await Promise.all(Array.from({ length: 16 }, () => read(url, 'br, gzip')))
   const { bytes, headers } = group[0]

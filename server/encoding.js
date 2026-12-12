@@ -16,6 +16,7 @@ const compress = {
 
 function source(path) {
   if (path === '/') return 'public/index.html'
+  if (path === '/lessons/') return 'public/lessons/index.html'
   if (/^\/(?:lessons\/)?[a-z][a-z0-9.-]*\.(js|css|html|svg|json|vtt)$/.test(path))
     return 'public' + path
   if (/^\/lib\/three\.(module|core)\.min\.js$/.test(path))
