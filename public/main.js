@@ -245,6 +245,7 @@ function toast(msg, source) {
   const el = $('#toast')
   el.toggleAttribute('data-reconnecting', source === 'connection')
   el.toggleAttribute('data-proposal', source === 'proposal')
+  el.toggleAttribute('data-chair', source === 'chair')
   el.textContent = msg
   el.classList.add('visible')
   clearTimeout(toastTime)
@@ -965,7 +966,17 @@ function portrait(id) {
     return 'stakes'
   return 'ivories'
 }
+// The seat request can arrive either side of the entry panel. Acknowledge
+// the actual chair in the player row, away from the close and join buttons.
+function updateChair() {
+  const place = seated()
+  const label = $('#seatPlace')
+  if (!label) return
+  label.textContent = place?.table === chosen ? place.label : ''
+  label.hidden = !label.textContent
+}
 function seat(id) {
+  dismissNotice('chair')
   chosen = id
   const spot = table(id)
   me.yaw = seated()?.table === id ? seated().yaw : Math.atan2(me.x - spot.x, me.z - spot.z)
@@ -997,7 +1008,7 @@ function seat(id) {
     seats(g) +
     '</b><span>' +
     (g.solo ? 'Solo challenge' : g.coop ? 'Partner bot available' : 'Bot available') +
-    '</span></div><p>' +
+    '</span><span id="seatPlace" aria-live="polite" hidden></span></div><p>' +
     esc(
       id === 'crown'
         ? 'Play each rank once. Highest wins crowns, lowest wins ash. Ties burn the prize. Score the most points over seven rounds.'
@@ -1047,6 +1058,7 @@ function seat(id) {
           ? ' station-entry chapter-' + g.setting.season
           : ''),
   )
+  updateChair()
   skillReadout()
 }
 function joinRow() {
@@ -2689,9 +2701,9 @@ function receiveState(s) {
   }
   if (!old.me || old.me.pieces !== s.me.pieces) $('#pieces').innerHTML = icon('pieces') + s.me.pieces
   $('#pieces').title = s.me.pieces + ' house pieces'
-  if (s.match && !old.match && / · Chair [0-9]+$/.test($('#toast').textContent))
-    $('#toast').classList.remove('visible')
-  life.changed(old.me, s.me, null, !!s.match)
+  if ((s.match && !old.match) || (s.lobby && !old.lobby)) dismissNotice('chair')
+  life.changed(old.me, s.me, null, !!(s.match || s.lobby || mode === 'seat'))
+  if (mode === 'seat' && s.me.rest !== old.me?.rest) updateChair()
   // A game can borrow an offset chair without moving our standing position.
   // At dismissal, aim from the position we actually return to. The yaw of
   // the last chair can face an empty wall from the foot of a round table.
