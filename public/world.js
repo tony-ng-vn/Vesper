@@ -836,7 +836,19 @@ let heroDetail = false,
   compact = false,
   software = false,
   quality = 'auto'
-function decal(texture, x, y, z, w, h, rot = 0, shade = 0xffffff, opacity = 1, halo = false) {
+function decal(
+  texture,
+  x,
+  y,
+  z,
+  w,
+  h,
+  rot = 0,
+  shade = 0xffffff,
+  opacity = 1,
+  halo = false,
+  clip = null,
+) {
   if (compact) return
   const dst = (layers[texture.uuid + halo] ??= {
     texture,
@@ -858,7 +870,8 @@ function decal(texture, x, y, z, w, h, rot = 0, shade = 0xffffff, opacity = 1, h
     dst.p.push(pt.x, pt.y, pt.z)
     dst.shift.push(halo ? dx : 0, halo ? dy : 0)
     dst.rgba.push(color.r, color.g, color.b, opacity)
-    dst.uv.push(j % 2, 1 - Math.floor(j / 2))
+    if (clip) dst.uv.push(clip[0] + (j % 2) * clip[2], 1 - clip[1] - Math.floor(j / 2) * clip[3])
+    else dst.uv.push(j % 2, 1 - Math.floor(j / 2))
   }
   for (let j of [0, 2, 1, 2, 3, 1]) dst.i.push(start + j)
   if (texture.userData?.enamel) mountPlate(dst, x, y, z, w, h)
@@ -1094,12 +1107,6 @@ function balcony(side) {
         0,
         12,
       )
-    for (const dx of [-1, 1]) {
-      box(x + dx * 0.63, 3.88, -11.05, 0.055, 1.47, 0.092, brass, 1, dx * 0.7)
-      cyl(x + dx * 0.77, 2.16, -11.031, 0.054, 3.6, brass, 1, 8)
-    }
-    ring(x, 3.274, -11.05, 0.477, 0.041, brass)
-    for (const h of [1.08, 1.24, 2.66]) box(x, h, -11.141, 2.46, 0.052, 0.108, brass, 1)
   }
 }
 function pier(x, z) {
@@ -1282,9 +1289,8 @@ function wall(k) {
         box(j * side, 2.27, -11.65, 2.54, 4.36, 0.18, 0x282226)
         arch(j * side, 2.91, -11.46, 1.31, 0.18, 0.32, stone, 12)
         for (let b of [-1, 1]) box(j * side + b * 1.31, 1.51, -11.46, 0.17, 2.85, 0.32, stone)
-        for (let l = 0; l < 5; l++)
-          box(j * side + (l - 2) * 0.44, 2.03, -11.51, 0.048, 3.5, 0.07, iron, 1)
       }
+      if (!quick) furnish('cabinets', interiorKit(), side, k)
       decal(tex.banner, side * 6.28, 8.98, -9.22, 2.14, 6.78)
       for (let dx of [-1.16, 1.16]) {
         cyl(side * 6.28 + dx, 13.2, -9.19, 0.029, 1.6, brass, 1, 6)
@@ -3084,6 +3090,7 @@ function extras() {
   specialInterior()
   reset()
   if (high) {
+    if (!quick) furnish('lantern', interiorKit())
     for (let i of [-1, 1])
       for (let j of [-1, 1]) {
         pier(i * 8.7, j * 8.7)
@@ -4597,7 +4604,11 @@ export function init(canvas, hooks, device = {}) {
   let handFrame = ''
   let castDirty = false
   nowInHouse = hooks.clock || Date.now
-  tex = textures()
+  tex = textures(hooks.catalog)
+  hooks.readyTitles?.then(() => {
+    tex?.relabel()
+    renderVersion++
+  })
   renderer.info.autoReset = false
   materials()
   scene = new T.Scene()

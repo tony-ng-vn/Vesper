@@ -71,7 +71,77 @@ export function sun(c, r, n) {
   c.stroke()
   c.restore()
 }
-export function textures() {
+// Radial opal and amber glazing. This single surface sits inside actual
+// rolled ribs. Each pane has an independent gradient biased to the west.
+function roofGlass() {
+  return canvas(1024, 1024, (c, w) => {
+    const centre = w / 2
+    c.translate(centre, centre)
+    const px = w / 10.88
+    c.scale(px, px)
+    c.fillStyle = '#40271f'
+    c.beginPath()
+    c.arc(0, 0, 5.28, 0, tau)
+    c.fill()
+    const step = tau / 24
+    for (let i = 0; i < 24; i++) {
+      c.rotate(step)
+      const sunlight = 0.46 + 0.4 * Math.sin((i + 1.5) * step) + 0.09 * Math.cos(19 * i)
+      // Lead muntins divide each section into cuttable strips of glass.
+      for (const [r, R, mid] of [
+        [0.15, 1.08, 0],
+        [1.08, 2.47, 1],
+        [2.47, 3.31, 2],
+        [3.31, 4.05, 2],
+        [4.05, 4.72, 2],
+        [4.72, 5.235, 3],
+      ]) {
+        const count = mid < 2 ? 1 : 2
+        for (let j = 0; j < count; j++) {
+          const a = (j * step) / count,
+            b = a + step / count
+          const g = c.createRadialGradient(0, 0, r, 0, 0, R)
+          const l = 56 + sunlight * 26 + Math.cos(i * 31 + R * 4 + j) * 3
+          const glass = (shift) =>
+            mid === 0 || mid === 3
+              ? 'hsl(35 63% ' + (l - 18 + shift) + '%)'
+              : 'hsl(' + (197 - sunlight * 19) + ' ' + (24 + sunlight * 16) + '% ' + (l + shift) + '%)'
+          g.addColorStop(0, glass(-21))
+          g.addColorStop(0.12, glass(-2))
+          g.addColorStop(0.67, glass(0))
+          g.addColorStop(1, glass(-17))
+          c.fillStyle = g
+          c.beginPath()
+          c.arc(0, 0, R, a, b)
+          c.arc(0, 0, r, b, a, true)
+          c.closePath()
+          c.fill()
+          c.strokeStyle = '#392e2a'
+          c.lineWidth = 0.018
+          c.stroke()
+        }
+      }
+      c.save()
+      c.rotate(step / 2)
+      c.strokeStyle = '#785533'
+      c.lineWidth = 0.022
+      c.beginPath()
+      c.moveTo(1.1, 0)
+      c.bezierCurveTo(1.75, -0.19, 2.03, -0.42, 2.35, 0)
+      c.bezierCurveTo(2.03, 0.42, 1.75, 0.19, 1.1, 0)
+      c.stroke()
+      c.beginPath()
+      c.ellipse(4.967, 0, 0.152, 0.326, 0, 0, tau)
+      c.fillStyle = i % 3 ? '#744d30' : '#12413b'
+      c.fill()
+      c.stroke()
+      c.restore()
+    }
+  })
+}
+
+export function textures(catalog = {}) {
+  let lantern, transom, tooling
   const noise = canvas(512, 512, (c, w, h) => {
     c.fillStyle = '#808080'
     c.fillRect(0, 0, w, h)
@@ -339,6 +409,18 @@ export function textures() {
     banner: banner('#a91d1a'),
     blue: banner('#234753'),
     clock,
+    get fanlight() {
+      return (transom ??= fanlight())
+    },
+    bindings(collection) {
+      return (tooling ??= bookTooling(collection, catalog))
+    },
+    relabel() {
+      tooling?.relabel()
+    },
+    get lantern() {
+      return (lantern ??= roofGlass())
+    },
     window: windowTex(false),
     ice: windowTex(true),
     spot,
@@ -664,4 +746,179 @@ function firmament() {
       if (i % 4 === 0) poly(c, 342, 3)
     }
   })
+}
+
+// Leaded fanlight over the ground-floor archive. The glasswork stays neutral
+// so a single draw and texture can carry four room-specific tints.
+function fanlight() {
+  return canvas(768, 384, (c, w, h) => {
+    c.translate(w / 2, h)
+    const g = c.createRadialGradient(0, 0, 19, 0, -12, 374)
+    for (const [u, v] of [
+      [0, '#ffdda3'],
+      [0.28, '#e4cc9d'],
+      [0.67, '#9f9890'],
+      [0.93, '#c9aa73'],
+      [1, '#453021'],
+    ])
+      g.addColorStop(u, v)
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(0, 0, 384, Math.PI, tau)
+    c.fill()
+    c.clip()
+    for (let j = 0; j < 8; j++) {
+      c.save()
+      c.rotate(((j - 3.5) * tau) / 16)
+      c.strokeStyle = '#251f1c'
+      c.lineWidth = 4
+      c.fillStyle = j % 2 ? '#231c1729' : '#fff5dd30'
+      c.beginPath()
+      c.moveTo(0, -70)
+      c.bezierCurveTo(-42, -173, -57, -263, 0, -312)
+      c.bezierCurveTo(57, -263, 42, -173, 0, -70)
+      c.closePath()
+      c.fill()
+      c.stroke()
+      c.fillStyle = '#26202ac5'
+      c.beginPath()
+      c.moveTo(0, -185)
+      c.lineTo(13, -225)
+      c.lineTo(0, -264)
+      c.lineTo(-13, -225)
+      c.closePath()
+      c.fill()
+      for (const dir of [-1, 1]) {
+        line(c, dir * 28, -322, dir * 51, -358)
+        line(c, 0, -324, dir * 26, -353)
+      }
+      c.restore()
+    }
+    for (const r of [78, 91, 315, 323, 361, 367, 378]) {
+      c.strokeStyle = '#312421'
+      c.lineWidth = r === 378 ? 14 : 5
+      circle(c, r)
+    }
+  })
+}
+// One sheet of decorative bindings and inventory plates. The left-to-right
+// volumes match the physical shelves. Case labels use the live catalogue
+// where available and retain their room and volume number while offline.
+function bookTooling(collection, catalog) {
+  let state = 651
+  const next = () => (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296
+  const albums = [
+    'I',
+    'II',
+    'III',
+    'IV',
+    'V',
+    'VI',
+    'VII',
+    'VIII',
+    'IX',
+    'X',
+    'XI',
+    'XII',
+    'XIII',
+    'XIV',
+    'XV',
+    'XVI',
+  ]
+  const sheet = canvas(1024, 1024, (c, w, h) => {
+    for (let i = 0; i < 16; i++) {
+      c.save()
+      c.translate((i % 8) * 128, Math.floor(i / 8) * 320)
+      c.beginPath()
+      c.rect(0, 0, 128, 320)
+      c.clip()
+      // Glazed calfskin, rubbed edges and a rounded shoulder.
+      const edge = c.createLinearGradient(0, 0, 128, 0)
+      for (const [u, v] of [
+        [0, '#100804e1'],
+        [0.06, '#2f0f0678'],
+        [0.16, '#f4af642e'],
+        [0.29, '#ffeabe12'],
+        [0.62, '#1e121000'],
+        [0.88, '#16080045'],
+        [1, '#180906cf'],
+      ])
+        edge.addColorStop(u, v)
+      c.fillStyle = edge
+      c.fillRect(0, 0, 128, 320)
+      const shadow = c.createLinearGradient(0, 0, 0, 320)
+      shadow.addColorStop(0, '#190d086b')
+      shadow.addColorStop(0.2, '#270a0405')
+      shadow.addColorStop(0.77, '#130b1000')
+      shadow.addColorStop(1, '#0a050491')
+      c.fillStyle = shadow
+      c.fillRect(0, 0, 128, 320)
+      const foil = c.createLinearGradient(4, 64, 124, 144)
+      for (const [p, v] of [
+        [0, '#845431'],
+        [0.27, '#dbc080'],
+        [0.52, '#f4d29a'],
+        [1, '#976434'],
+      ])
+        foil.addColorStop(p, v)
+      c.lineWidth = 1.7
+      c.strokeStyle = foil
+      const mount = i % 3 === 0 ? 62 : 79
+      c.fillStyle = '#160a086b'
+      c.fillRect(12, mount, 104, 99)
+      c.strokeRect(15, mount + 3, 98, 93)
+      c.strokeRect(20, mount + 8, 88, 83)
+      for (const y of [22, mount - 9, mount + 108, 269, 294]) {
+        c.fillStyle = '#1d0f094c'
+        c.fillRect(4, y, 120, 9)
+        line(c, 5, y, 123, y)
+        line(c, 5, y - 5, 123, y - 5)
+      }
+      c.textAlign = 'center'
+      c.font = 'bold 28px Georgia,serif'
+      c.fillStyle = foil
+      c.fillText(albums[i], 64, mount + 56, 68)
+      c.lineWidth = 1.2
+      for (const y of [mount + 24, mount + 73]) line(c, 48, y, 80, y)
+      c.save()
+      c.translate(64, 224)
+      c.lineWidth = 2.4
+      poly(c, 22, [4, 6, 8, 5][i % 4], Math.PI / 4)
+      poly(c, 12, [4, 5, 8, 6][i % 4])
+      c.restore()
+      // Vary the edge wear by binding. This local generator must not
+      // advance the seed used by procedural geometry and the paintings.
+      for (let p = 0; p < 410; p++) {
+        c.fillStyle = p % 3 ? '#32160539' : '#edc28433'
+        c.fillRect(4 + next() * 120, next() * 320, next() * 2.3 + 0.5, next() * 4)
+      }
+      c.restore()
+    }
+  })
+  const c = sheet.image.getContext('2d')
+  function labels() {
+    c.clearRect(0, 640, 1024, 384)
+    c.textAlign = 'center'
+    for (const [wall, r] of collection.entries()) {
+      for (let j = 0; j < r.games.length; j++) {
+        c.save()
+        c.translate((j % 2) * 512, 640 + wall * 96 + Math.floor(j / 2) * 32)
+        c.font = 'bold 25px Georgia,serif'
+        c.fillStyle = '#f2d59c'
+        const game = catalog[r.games[j]]?.name || r.name
+        c.fillText(
+          r.roman + ' · ' + String(j + 1).padStart(2, '0') + '    ' + game.toUpperCase(),
+          256,
+          25,
+          474,
+        )
+        c.restore()
+      }
+    }
+    sheet.needsUpdate = true
+  }
+  labels()
+  sheet.relabel = labels
+  sheet.anisotropy = 4
+  return sheet
 }
