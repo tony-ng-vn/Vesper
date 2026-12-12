@@ -9,6 +9,7 @@ import {
   codeGroups,
 } from './patterns.js'
 import { marks, nums, squares, word } from './counterplay.js'
+import { twinRisk } from './twins.js'
 import { formulaPlan } from './deduction.js'
 import { boardLesson } from './coach-board.js'
 import { tableLesson } from './coach-table.js'
@@ -250,6 +251,21 @@ export function coach(record, event, moveIndex) {
           square(first, 4) +
           '.'
         )
+      const risk = !record.partial && twinRisk(legal, seen, first, glyph, b.score, i, b.round)
+      if (risk) {
+        const repeat = seen.has(k) ? k : risk.known[0]
+        return (
+          'Of ' +
+          risk.hidden +
+          ' unseen tiles, one matched ' +
+          glyph +
+          '. ' +
+          risk.known.length +
+          ' would reveal a pair your rival could take. A deliberate miss at ' +
+          square(repeat, 4) +
+          ' would leave them that risk.'
+        )
+      }
       if (seen.has(k) && legal.some((j) => !seen.has(j)))
         return (
           square(k, 4) +
