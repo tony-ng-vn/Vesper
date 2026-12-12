@@ -1,55 +1,23 @@
 // Check every actual enamel face and wall bracket against the built room.
 import assert from 'node:assert/strict'
+import { makeRoomModel } from './room-model.js'
 import { readFileSync } from 'node:fs'
 import * as T from 'three'
 import * as plan from '../public/plan.js'
-import { seatsAt } from '../public/life.js'
-import { furnish } from '../public/furnish.js'
 import { basinWater } from '../public/basin.js'
-const palaceKit = new Function(
-  'basinWater',
-  readFileSync(process.env.PALACE || 'public/palace.js', 'utf8')
-    .replace(/^import .*$/gm, '')
-    .replace(/^export /gm, '') + ';return {palace,envelope,fountains}',
-)(basinWater)
-const source = readFileSync(process.env.WORLD || 'public/world.js', 'utf8')
-  .replace(/^export const workshopReady = loadWorkshop\(\)$/m, '')
-  .replace(/^export /gm, '')
-  .replace(/^import .*$/gm, '')
-const roomModel = new Function(
-  'T',
-  'plan',
-  'seatsAt',
-  'furnish',
-  'palaceKit',
-  'files',
-  `
-   const { roomAt, rooms, tables, level, distance } = plan
-   const { palace, envelope, fountains } = palaceKit
-   const matchMedia=()=>({matches:true}),sign=(name,target)=>Object.assign(new T.Texture(),{userData: {enamel:!!target,name}})
-   ${source}
-   for (const file of files) decodeKit(file)
-   scene = new T.Scene()
-   cast = new T.Scene()
-   tex = new Proxy({}, {get:(textures,name)=>textures[name]??=new T.Texture()})
-   sampler = {load:()=>new T.Texture()}
-   bouncedLight=async()=>{}
-   illuminate=async()=>{}
-   return r=>{
-     build(r)
-     return built[r.id]
-   }
-`,
-)(
-  T,
-  plan,
-  seatsAt,
-  furnish,
+// An external control palace can live outside the public module tree.
+const palaceKit = process.env.PALACE
+  ? new Function(
+      'basinWater',
+      readFileSync(process.env.PALACE, 'utf8')
+        .replace(/^import .*$/gm, '')
+        .replace(/^export /gm, '') + ';return {palace,envelope,fountains}',
+    )(basinWater)
+  : undefined
+const roomModel = makeRoomModel({
   palaceKit,
-  ['atelier', 'watch'].map(
-    (name) => Uint8Array.from(readFileSync('public/materials/' + name + '.bin')).buffer,
-  ),
-)
+  sign: (name, target) => Object.assign(new T.Texture(), { userData: { enamel: !!target, name } }),
+})
 
 let count = 0,
   obstructed = 0,

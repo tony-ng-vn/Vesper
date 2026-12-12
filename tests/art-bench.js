@@ -26,6 +26,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 256, height: 256 } })
   for (let run = 0; run < Number(process.env.RUNS || 4); run++) {
     for (const file of run % 2 ? Object.keys(files).reverse() : Object.keys(files)) {
+      const verify = run === 0 || !!process.env.VERIFY
       const result = await page.evaluate(
         ({ code, verify, off }) => {
           const canvases = [],
@@ -68,9 +69,9 @@ try {
           for (const a of canvases) a.width = 1
           return { generated, all, timings, hashes, cursor: lib.rand() }
         },
-        { code: files[file], verify: run === 0 || !!process.env.VERIFY, off: !!process.env.OFFSCREEN },
+        { code: files[file], verify, off: !!process.env.OFFSCREEN },
       )
-      if (!run) assert.deepEqual(result.hashes, results[0]?.hashes ?? result.hashes, 'pixel mismatch')
+      if (verify) assert.deepEqual(result.hashes, results[0]?.hashes ?? result.hashes, 'pixel mismatch')
       assert.equal(result.cursor, results[0]?.cursor ?? result.cursor, 'random stream changed')
       results.push({ file, run, ...result })
       console.log(file, run, result.generated.toFixed(1), result.all.toFixed(1))

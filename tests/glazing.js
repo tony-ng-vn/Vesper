@@ -1,12 +1,9 @@
 // Cross-check the live openings against their wall depth and the shader's
 // projected source. Dimensions are metres. Every wall uses local -Z.
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { worldSource } from '../studio/world-source.js'
 import * as T from 'three'
-const source = readFileSync(process.env.WORLD || 'public/world.js', 'utf8')
-  .replace(/^import .*$/gm, '')
-  .replace(/^export const workshopReady = loadWorkshop\(\)$/m, '')
-  .replace(/^export /gm, '')
+const source = worldSource(process.env.WORLD || 'public/world.js')
 const build = new Function(
   'T',
   `
