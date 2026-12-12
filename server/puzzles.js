@@ -437,6 +437,7 @@ register(
     },
   },
 )
+const lanterns = seq(36)
 register(
   'hunt',
   'Lantern Hunt',
@@ -453,7 +454,7 @@ register(
         ...grid(
           6,
           s.b,
-          seq(36).filter((i) => s.b[i] === ''),
+          lanterns.filter((i) => s.b[i] === ''),
         ),
       }
     },

@@ -57,7 +57,12 @@ export function note(s, text) {
   s.log.unshift(text)
   s.log.length = Math.min(6, s.log.length)
 }
-export const active = (s, i) => !s.over && ((s.turn === -1 && s.pending[i] === null) || s.turn === i)
+export const active = (s, i) =>
+  !s.over &&
+  Number.isInteger(i) &&
+  i >= 0 &&
+  i < s.names.length &&
+  (s.turn === -1 ? s.pending[i] === null : s.turn === i)
 export const act = (id, label, kind) => ({ id: String(id), label: String(label), kind })
 export function view(s, i) {
   let g = games[s.id],
@@ -84,11 +89,31 @@ export function view(s, i) {
     actions: play ? out.actions || [] : [],
   }
 }
-export function play(s, i, id) {
-  if (!active(s, i) || typeof id !== 'string') return false
+function botChoice(s, v, skill) {
+  if (!v.actions.length) return
+  const id = decide(v, skill, s.recalled, s.id === 'pact' ? s.history : undefined)
+  return v.actions.find((a) => a.id === id) ?? pick(v.actions)
+}
+export function bot(s, i, skill = s.skill) {
+  return botChoice(s, view(s, i), skill)?.id
+}
+export function play(s, i, id, capture) {
+  return typeof id === 'string' && perform(s, i, id, capture)
+}
+export function playBot(s, i, capture) {
+  return perform(s, i, undefined, capture)
+}
+// Build one fresh seat projection for decision, legality and recording.
+// Sealed choices can change between revisions, so never reuse a past view.
+function perform(s, i, id, capture) {
+  if (!active(s, i)) return false
   const g = games[s.id]
-  const shown = g.view(s, i)
-  if (!shown.actions?.some((a) => a.id === id)) return false
+  const shown = capture || id === undefined ? view(s, i) : g.view(s, i)
+  const choice =
+    id === undefined ? botChoice(s, shown, s.skill) : shown.actions?.find((a) => a.id === id)
+  if (!choice) return false
+  id = choice.id
+  capture?.(shown, choice)
   let moves
   if (s.turn === -1) {
     s.pending[i] = id
@@ -100,12 +125,6 @@ export function play(s, i, id) {
   recall(s, i, id, shown, moves)
   s.rev++
   return true
-}
-export function bot(s, i, skill = s.skill) {
-  const v = view(s, i)
-  if (!v.actions.length) return
-  const choice = decide(v, skill, s.recalled, s.id === 'pact' ? s.history : undefined)
-  return v.actions.find((a) => a.id === choice)?.id ?? pick(v.actions).id
 }
 export const grid = (n, values, legal, decor = {}) => ({
   cols: n,
