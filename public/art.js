@@ -306,7 +306,127 @@ export function textures() {
     spot,
   }
 }
-export function sign(name) {
+// Directions in the house are set like enamel station plates. Keep each
+// symbol on the same 64-unit die so thin strokes survive minification.
+const roomDies = {
+  arena: 'M8 20L16 45H48L56 20L41 30L32 10L23 30Z M18 52H46 M32 30L36 35L32 40L28 35Z',
+  library:
+    'M7 14Q20 8 32 18Q44 8 57 14V48Q44 42 32 52Q20 42 7 48Z M32 18V52 M15 24L24 26 M40 26L49 24 M15 34L24 36 M40 36L49 34',
+  home: 'M9 53H55 M12 50V22H52V50 M7 15H57V22H7Z M32 46C15 44 29 30 29 30L33 36L39 28Q49 44 32 46Z',
+  dorm: 'M32 8C-8 19 11 68 46 52Q53 49 56 41C33 52 17 26 32 8Z M45 9L48 18L57 21L48 24L45 33L42 24L33 21L42 18Z',
+  kitchen: 'M10 43H54 M16 43C17 18 47 18 48 43 M27 18Q32 9 37 18 M13 51H51 M32 17V23',
+  council:
+    'M32 11V51 M18 52H46 M9 21Q32 14 55 21 M15 20L6 37H24L15 20 M6 37Q15 48 24 37 M49 20L40 37H58L49 20 M40 37Q49 48 58 37',
+  cards: 'M32 8C22 19 3 31 14 43Q21 49 31 40L24 53H40L33 40Q43 49 50 43C61 31 42 19 32 8Z',
+  bids: 'M10 50H54 M17 40V23H31V40 M31 40V14H46V40 M10 40H54 M20 9H25 M39 53V57',
+  garden:
+    'M32 55V27 M32 37Q10 41 8 17Q30 14 32 37Z M32 30Q32 8 55 10Q53 31 32 30Z M32 48Q36 33 52 36Q47 52 32 48Z',
+  prison: 'M12 10V54 M25 10V54 M39 10V54 M52 10V54 M8 18H56 M8 46H56',
+  death:
+    'M14 10H50 M14 54H50 M19 10C19 31 29 24 32 32C35 40 45 33 45 54 M45 10C45 31 35 24 32 32C29 40 19 33 19 54 M25 20H39 M26 46H38',
+  workshop:
+    'M16 14L28 26 M42 40L54 52L49 57L37 45 M39 24L26 37C12 34 8 44 10 54L19 45L23 49L15 57C25 59 32 54 30 42L44 28C57 30 60 20 56 9L48 19L43 15L51 7Q36 6 39 24Z M9 11L12 8L21 14L15 20Z',
+  tunnel:
+    'M7 52V32A25 25 0 0 1 57 32V52 M16 52V32A16 16 0 0 1 48 32V52 M25 52V32A7 7 0 0 1 39 32V52 M7 52H57',
+  exile: 'M10 45Q17 41 24 45T38 45T52 45 M20 53Q25 50 30 53T40 53 M32 8L13 37H32Z M38 15L51 37H38Z',
+  vault: 'M36 23A13 13 0 1 1 10 23A13 13 0 1 1 36 23Z M32 32L53 53 M48 48L54 42 M41 41L47 35',
+  scribe: 'M9 55L41 23 M16 46C17 16 41 8 56 8L52 24L40 27L47 31Q33 47 16 46Z M35 53H54',
+  sky: 'M32 5L37 25L55 15L41 31L59 39L38 38L44 58L32 42L20 58L26 38L5 39L23 31L9 15L27 25Z',
+  orangery: 'M8 51H56 M10 51V31L32 10L54 31V51 M8 31H56 M19 51V31L32 10L45 31V51 M28 51V31 M36 51V31',
+  horology: 'M54 32A22 22 0 1 1 10 32A22 22 0 1 1 54 32Z M32 14V32L43 40 M23 5H41',
+  mint: 'M11 20A21 9 0 1 1 53 20A21 9 0 1 1 11 20Z M11 20V43A21 9 0 0 0 53 43V20 M11 32A21 9 0 0 0 53 32',
+  promenade:
+    'M13 40Q32 57 51 40Z M32 40C32 14 13 13 10 28 M32 40C32 14 51 13 54 28 M32 35V10 M24 55H40 M32 48V55',
+}
+function enamel(room) {
+  const cool = ['sky', 'death', 'tunnel', 'prison', 'exile', 'vault', 'scribe', 'horology'].includes(
+    room.id,
+  )
+  const wine = ['arena', 'cards', 'bids', 'home', 'council'].includes(room.id)
+  const face = cool ? '#233443' : wine ? '#452123' : '#183837'
+  const t = canvas(832, 136, (c, w, h) => {
+    const brass = c.createLinearGradient(0, 0, 0, h)
+    for (const [at, tone] of [
+      [0, '#ffdf96'],
+      [0.18, '#c2904c'],
+      [0.45, '#ffdc91'],
+      [0.85, '#a06130'],
+      [1, '#e3bb73'],
+    ])
+      brass.addColorStop(at, tone)
+    c.fillStyle = brass
+    c.fillRect(0, 0, w, h)
+    const ground = c.createLinearGradient(0, 0, 0, h)
+    ground.addColorStop(0, '#130f10')
+    ground.addColorStop(0.2, face)
+    ground.addColorStop(1, '#120f10')
+    c.fillStyle = ground
+    c.fillRect(5, 5, w - 10, h - 10)
+    c.lineWidth = 2
+    c.strokeStyle = brass
+    c.strokeRect(11, 11, w - 22, h - 22)
+    const stamp = (x) => {
+      c.save()
+      c.translate(x, h / 2)
+      c.fillStyle = brass
+      for (const r of [56, 50]) {
+        c.lineWidth = r === 56 ? 5 : 2
+        c.beginPath()
+        c.arc(0, 0, r, 0, tau)
+        c.fillStyle = ground
+        c.fill()
+        c.stroke()
+      }
+      c.restore()
+    }
+    stamp(76)
+    stamp(w - 76)
+    c.save()
+    c.lineJoin = 'round'
+    c.lineCap = 'round'
+    c.lineWidth = 4.8
+    c.translate(76 - 32 * 1.32, h / 2 - 32 * 1.32)
+    c.scale(1.32, 1.32)
+    c.strokeStyle = '#f3cb80'
+    if (typeof Path2D !== 'undefined' && roomDies[room.id]) c.stroke(new Path2D(roomDies[room.id]))
+    else c.strokeRect(12, 12, 40, 40)
+    c.restore()
+    c.textAlign = 'center'
+    c.textBaseline = 'alphabetic'
+    function lettering(text, x, size, limit, ink) {
+      c.font = '700 ' + size + 'px Cinzel, Georgia, serif'
+      const measure = c.measureText(text)
+      const baseline =
+        h / 2 +
+        ((measure.actualBoundingBoxAscent || 0.72 * size) - (measure.actualBoundingBoxDescent || 0)) *
+          0.5
+      c.fillStyle = '#100807'
+      c.fillText(text, x + 1.4, baseline + 3, limit)
+      c.fillStyle = ink
+      c.fillText(text, x, baseline, limit)
+    }
+    lettering(room.roman, w - 76, room.roman.length > 3 ? 36 : 45, 76, '#f3cb80')
+    c.letterSpacing = '1.4px'
+    lettering(room.name.toUpperCase(), w / 2, 67, w - 302, '#fff0c8')
+    // Domed screws retain their highlight in the gilded corners.
+    for (const x of [22, w - 22])
+      for (const y of [22, h - 22]) {
+        c.fillStyle = '#61432d'
+        c.beginPath()
+        c.arc(x, y + 1.5, 5, 0, tau)
+        c.fill()
+        c.fillStyle = '#d9ae6d'
+        c.beginPath()
+        c.arc(x, y - 1.5, 4.2, 0, tau)
+        c.fill()
+      }
+  })
+  t.userData.enamel = true
+  return t
+}
+
+export function sign(name, room) {
+  if (room) return enamel(room)
   return canvas(512, 80, (c, w, h) => {
     c.fillStyle = '#161418'
     c.fillRect(0, 0, w, h)
