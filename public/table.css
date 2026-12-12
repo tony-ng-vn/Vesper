@@ -2,7 +2,13 @@
    stays in normal DOM coordinates for keyboard focus and finger targets. */
 #modal:has(.regalia) {
   background: #0c0906c9;
-  backdrop-filter: blur(9px);
+  backdrop-filter: none;
+}
+/* In overhead play the room is paused. Blur that image directly so a
+   moving card need not sample the viewport again. The seated perspective
+   stays clear. Room view already blurs its own static backplate. */
+body:not(.still):has(#modal .regalia:not(.from-chair)) #view {
+  filter: blur(9px);
 }
 #modal .regalia {
   --rail: clamp(60px, 9dvh, 92px);
@@ -31,7 +37,6 @@
 }
 .royal-bar .btn {
   background: #342e2366;
-  backdrop-filter: blur(12px);
   border: 1px solid #edcf9145;
   min-height: 42px;
   border-radius: 24px;
@@ -41,6 +46,9 @@
     400 14px VesperUI,
     sans-serif;
   color: #f5e2c1;
+}
+.from-chair .royal-bar .btn {
+  backdrop-filter: blur(12px);
 }
 .royal-bar .btn:not(:has(span)) {
   padding: 0;
@@ -1355,7 +1363,6 @@
   --corner: min(17.2vw, 19.5dvh, 228px);
   --edge: calc(var(--corner) * .195);
   --lip: calc(var(--corner) * .33);
-  --rails: #000 var(--edge), transparent var(--lip) calc(100% - var(--lip)), #000 calc(100% - var(--edge));
 }
 #modal .tabletop:not(.from-chair) .felt::before {
   inset: 0;
@@ -1363,14 +1370,26 @@
   z-index: -2;
   border-image: url(/materials/royal.webp) 26.5% 16.6% / var(--corner) stretch;
   background: none;
+  /* Keep each mask local to its corner or rail. The transparent
+     centre of the cloth needs no gradient passes. */
+  --square: var(--corner) var(--corner);
+  --rail-fade: #000 var(--edge), transparent var(--lip);
   mask-image:
     radial-gradient(circle var(--corner) at 0 0, #000 72%, transparent 95%),
     radial-gradient(circle var(--corner) at 0 100%, #000 64%, transparent 86%),
     radial-gradient(circle var(--corner) at 100% 100%, #000 64%, transparent 86%),
     radial-gradient(circle var(--corner) at 100% 0, #000 54%, transparent 71%),
     var(--tips),
-    linear-gradient(var(--rails)),
-    linear-gradient(90deg, var(--rails));
+    linear-gradient(to bottom, var(--rail-fade)),
+    linear-gradient(to top, var(--rail-fade)),
+    linear-gradient(to right, var(--rail-fade)),
+    linear-gradient(to left, var(--rail-fade));
+  mask-size:
+    var(--square), var(--square), var(--square), var(--square),
+    calc(var(--corner) * 1.1) var(--corner),
+    100% var(--lip), 100% var(--lip), var(--lip) 100%, var(--lip) 100%;
+  mask-position: top left, bottom left, bottom right, top right, top right, top, bottom, left, right;
+  mask-repeat: no-repeat;
 }
 #modal .inlaid .felt {
   --tips: none;
@@ -1386,6 +1405,12 @@
   opacity: .055;
   mix-blend-mode: normal;
   background: url(/materials/astrolabe.svg) center/min(76%, 60dvh) auto no-repeat;
+}
+/* A hover, acknowledgement or seal can change only the cards. Keep
+   their movement separate from the painted cloth and its brass frame. */
+.regalia:not(.from-chair) .royal-felt::before,
+.regalia:not(.from-chair) .royal-felt > .hand {
+  will-change: transform;
 }
 #modal .regalia:not(.from-chair) .royal-felt {
   --tips: radial-gradient(circle var(--corner) at calc(100% - var(--corner) * .72) calc(var(--corner) * .56), #000 28%, transparent 36%);
