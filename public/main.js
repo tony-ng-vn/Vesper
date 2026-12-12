@@ -599,12 +599,16 @@ function frame(now, r, pose, heading = me.yaw, castMoved = false) {
     sync()
   }
   let deadline = data.match?.deadline || data.match?.expires
-  if (deadline && !data.match.over && mode === 'match') {
+  if (deadline && !data.match.over && (mode === 'match' || film.open)) {
     const timer = $('#timer'),
       left = Math.max(0, Math.ceil((deadline - clockNow()) / 1000))
     const label = Math.floor(left / 60) + '∶' + String(left % 60).padStart(2, '0')
     if (timer && timer.textContent !== label) timer.textContent = label
-    if (film.open && $('.filmhead p')) $('.filmhead p').textContent = 'Turn clock · ' + label
+    if (film.open) {
+      const clock = film.querySelector('.filmhead p')
+      const text = 'Turn clock · ' + label
+      if (clock && clock.textContent !== text) clock.textContent = text
+    }
   }
   if (mode === 'map') {
     const clock = $('#house-time')
@@ -2686,6 +2690,11 @@ const historyView = reviews({
   name,
   toast,
 })
+// A failed first handshake never fires the normal disconnect event.
+// Keep the loading screen truthful while Socket.IO retries on its own.
+socket.on('connect_error', () => {
+  if (!loaded) $('#loading small').textContent = 'Trouble connecting. Retrying…'
+})
 socket.on('welcome', (welcome) => {
   const { token, feed } = welcome
   clearTimeout(reconnectNotice)
@@ -2762,6 +2771,7 @@ function receiveState(s) {
     if (film.open) film.close()
   }
   if (!loaded) {
+    $('#loading small').textContent = 'Entering the house'
     loaded = true
     if (!guest.saved) toast('Site storage unavailable. Keep this tab open to keep playing.')
     inspectLink()
