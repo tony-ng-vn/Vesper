@@ -283,10 +283,13 @@ body:not(.still):has(#modal .regalia:not(.from-chair)) #view {
     0 2px 0 #c2985f,
     0 4px 0 #76532e,
     0 8px 12px #070401aa;
+  --tilt: calc(var(--place) * 1.35deg);
+  --rise: calc(var(--place) * var(--place) * 0.7%);
   --fan: var(--tilt);
   transform: translateY(var(--rise)) rotate(var(--fan));
   transition:
     transform 0.17s ease-out,
+    rotate 0.17s ease-out,
     filter 0.17s,
     box-shadow 0.17s;
   container-type: size;
@@ -312,7 +315,7 @@ body:not(.still):has(#modal .regalia:not(.from-chair)) #view {
 /* The face grows around its original footprint. Even a pointer resting
    on the bottom edge stays over the same legal move throughout the lift. */
 @media (hover: hover) and (pointer: fine) {
-  .regalia .hand button.ivory:hover {
+  .regalia .hand:not(.arranging) button.ivory:hover {
     transform: translateY(calc(var(--rise) - 2%)) rotate(var(--fan)) scale(1.055);
     filter: brightness(1.08);
     box-shadow:
@@ -327,8 +330,41 @@ body:not(.still):has(#modal .regalia:not(.from-chair)) #view {
   outline-offset: 4px;
   transform: translateY(calc(var(--rise) - 2%)) rotate(var(--fan)) scale(1.055);
 }
-.regalia .hand button.ivory:active {
-  transform: translateY(var(--rise)) rotate(var(--fan));
+.regalia .hand:not(.arranging) button.ivory:active {
+  transform: translateY(calc(var(--rise) + 1.4%)) rotate(var(--fan)) scale(.986);
+  transition-duration: 65ms;
+  filter: none;
+  box-shadow: inset 0 0 0 1px #fdd797, 0 2px #81562f, 1px 4px 5px #120900a6;
+}
+/* Hold the real face. Translation follows the finger directly while the
+   pitch and the shadow settle independently of the finger's position. */
+.regalia .hand button.ivory {
+  touch-action: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+}
+.regalia .hand.arranging button.ivory {
+  cursor: grabbing;
+  transition: translate 145ms cubic-bezier(.22,.77,.28,1), transform 165ms ease-out;
+}
+.regalia .hand.arranging button.ivory.raised {
+  z-index: 2;
+  rotate: var(--bank);
+  transform: rotate(calc(var(--fan) * .35 - 1deg)) skewX(-1deg) scale(var(--enlarge));
+  outline-offset: 0;
+  transition: transform 180ms cubic-bezier(.21,.8,.32,1), rotate 115ms ease-out, box-shadow 160ms;
+  filter: none;
+  box-shadow:
+    inset 0 0 0 1px #ffefa9,
+    0 0 0 1px #f6ca78,
+    0 1px #e8bc6b,
+    0 2px #8c5529,
+    1px 3px #693d1c,
+    5px 14px 12px #1409013d,
+    9px 26px 23px #08040298;
+}
+.regalia .hand.arranging button.ivory.raised.keyed {
+  transition: translate 125ms ease-out, transform 180ms ease-out, rotate 115ms ease-out, box-shadow 160ms;
 }
 .committed .ivory:not(.sealed) {
   filter: brightness(0.49) saturate(0.45);
@@ -4059,6 +4095,9 @@ body:not(.still):has(#modal .regalia:not(.from-chair)) #view {
   .tabletop.advanced .royal-focus :is(.diadem, .brazier) {
     animation: put-down 0.27s ease-out;
   }
+  .tabletop .hand.committed .ivory.sealed {
+    animation: slide-home 195ms cubic-bezier(.19,.71,.22,1);
+  }
   .tabletop .hand.committed .ivory.sealed:after,
   .tabletop .hand.sealed-rack > * {
     animation: press-seal 0.24s ease-out;
@@ -4112,6 +4151,10 @@ body:not(.still):has(#modal .regalia:not(.from-chair)) #view {
     scale: 1;
     translate: 0 0;
   }
+}
+@keyframes slide-home {
+  from { transform: translateY(calc(var(--rise) + 1.4%)) rotate(var(--fan)) scale(.986) }
+  74% { transform: translateY(-9.4%) rotate(.5deg) }
 }
 @keyframes press-seal {
   0% {
@@ -4874,6 +4917,7 @@ body:not(.still):has(#modal .regalia:not(.from-chair)) #view {
 }
 #modal .tabletop .ivory[aria-busy='true'] {
   outline-color: #8e4b0c;
+  transform: translateY(calc(var(--rise) + 1.4%)) rotate(var(--fan)) scale(.986);
 }
 /* Room view has a static backplate. Blur it once beneath the modal rather
    than resampling the entire viewport every time a button or score changes. */

@@ -13,6 +13,7 @@ import { cellName, signal } from './patterns.js'
 import { seatResult } from './scoring.js'
 import { houseAudio } from './acoustics.js'
 import { reviews } from './review.js'
+import { cardHand } from './card-hand.js'
 import { crownTable } from './crown.js'
 import {
   headFor,
@@ -1960,6 +1961,7 @@ function seatMask(index) {
     '.webp)"></i>'
   )
 }
+const fan = cardHand(awaken)
 function matchView() {
   let m = data.match,
     g = games[m.id],
@@ -2261,6 +2263,7 @@ function present(m, markup) {
   // Complete all board and piece mutations in one pass before focus or a
   // nonzero scroll restoration needs the finished layout.
   dressTable(root, m, actionFace)
+  if (m.id === 'crown') fan.deal(root, m)
   if (proposed) showProposal()
   if (scroll) root.scrollTop = scroll
   if (activeMove != null)
@@ -2387,7 +2390,7 @@ function resident(id) {
 }
 function dispatch(verb, val) {
   if (verb === 'act') {
-    if (data.match) awaken()?.playAction?.(data.match, val)
+    if (data.match) awaken()?.playAction?.(data.match, val, fan.index(val))
   } else if (verb !== 'sound') tone('click')
   if (life.dispatch(verb, val)) return
   if (verb === 'twelveSetup') return programmeFor((ui) => ui.setup())

@@ -197,13 +197,11 @@ export function crownTable(
         (sealed ? 'sealed' : '') +
         '" ' +
         (m.play
-          ? 'data-do="act" data-v="' + esc(value) + '" aria-label="Seal ' + esc(value) + '"'
+          ? 'aria-describedby="handling" data-do="act" data-v="' + esc(value) + '" aria-label="Seal ' + esc(value) + '"'
           : '') +
-        ' style="--tilt:' +
-        offset * 1.35 +
-        'deg;--rise:' +
-        Math.pow(offset, 2) * 0.7 +
-        '%">' +
+        ' style="--place:' +
+        offset +
+        '">' +
         '<span class="value">' +
         esc(value) +
         '</span><span class="mark">' +
@@ -220,6 +218,7 @@ export function crownTable(
       '<div class="rules royal-rules"><small>How to play</small><h3>Crown &amp; Ash</h3>' +
       '<p>Seal one of your cards each round. The highest rank wins a crown and the lowest wins ash. A tie at the winning rank burns the prize.</p>' +
       '<p>Each rank can be used once. The prize order is visible. Most points after seven rounds wins.</p>' +
+      '<p>Hold a card to inspect it. Slide it sideways to rearrange your hand. With the keyboard, lift with ↑, move with ← or →, and put it down with ↓. Click, tap or press Enter to seal.</p>' +
       actions(learn(m.id), button('Back to game', 'rules', '', 'primary')) +
       '<b id="timer"></b></div>'
   } else if (m.over) {
@@ -245,7 +244,8 @@ export function crownTable(
       status +
       '<b id="timer"></b>' +
       '</div>' +
-      '<div class="hand ' +
+      '<span hidden id="handling">Hold to inspect or drag to arrange. Up arrow lifts, left and right move, down puts back. Escape cancels.</span>' +
+      '<div role="group" aria-label="Your hand" class="hand ' +
       (!m.play ? 'committed' : '') +
       '">' +
       cards +
