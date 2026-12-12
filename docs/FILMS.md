@@ -10,13 +10,23 @@ Every lesson has three beats. Introduce the position, show a legal action and ex
 | Game information | `server/games.js`, `public/plan.js` | Official names, rules, rooms and seating. |
 | Animation data | `studio/scenes.js`, `studio/sequence.js` | Three example positions, legends, moves, comparisons and mobile framing. |
 | Narration | `studio/lessons.txt`, `studio/timings.json`, `studio/track.js` | Spoken script, timing and digest per lesson. Visual changes reuse the original audio stream. |
-| Rendering | `studio/paint.js`, `studio/films.js` | Typography, card dealing, reward links, tile paths, flags, captions and H.264/AAC encoding. |
+| Rendering | `studio/timeline.js`, `studio/paint.js`, `studio/films.js` | Typography, card dealing, reward links, tile paths, flags, captions and H.264/AAC encoding. |
 | Playback | `public/lessons/player.js`, `player.css` | One accessible dialog for tables, the journal, active matches and the gallery. The host supplies a game, mute preference and optional running clock. |
 | Library | `studio/chapters.js`, `posters.js`, `gallery.html`, `gallery.js` | Lightweight previews, search, deep links and a shared timeline. |
 
 The 1516 × 930 video carries the entire lesson, so a standalone MP4 includes its title, example and captions. Browser controls remain live outside the frame. Portrait phones display the center animation with native text above and below. Short landscape screens put text on the right. All modes use media time, including after a seek. Chapter boundaries round forward to the first displayed frame. On a metadata failure the full self-captioned movie remains visible.
 
 Source Serif 4 and Inter are bundled locally under the SIL Open Font License. Phosphor Icons supply the controls and the small crown under the MIT license. License files sit in `public/lessons/art`. The films use the system DejaVu Sans font for board marks and special symbols. Voice synthesis details are in [STUDIO.md](STUDIO.md).
+
+## How time is stored
+
+The source clock runs at 12 ticks per second. The 38 moving lessons retain every frame. The 23 board lessons hold each image until its next distinct cue. The final tick is explicit, and disabling B-frame reordering on these sparse streams keeps the last duration exact. New scenes use the full timeline unless every shot is a board and the lesson has at most 32 distinct cue changes.
+
+Across the 61 films, 10,945 encoded H.264 samples cover 17,280 original ticks. The original release occupied 58,801,537 bytes. The current files use 44,087,172 bytes. The existing AAC narration is copied when the script digest matches. Render from the source art to avoid transcoding the old video.
+
+Run `npm run films` to decode every clip, verify cue timing and check that MP4 metadata precedes the media data. For a visual-only release, set `REFERENCE_LESSONS` to the directory containing the previous MP4s. This adds comparisons of AAC format, timestamps, packet durations, flags and SHA-256 hashes. Leave that variable unset for newly recorded narration.
+
+With a local server running, `node tests/film-holds.js` checks mobile seeks at the opening, middle and end of the first held image, just after the cut and back into the hold. It checks pixels and captions independently.
 
 ## Authoring another game
 
