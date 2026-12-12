@@ -1,6 +1,7 @@
 // Cards, bids and other head-to-head choices. Never estimate a rival's
 // private hand from an outcome that has not yet been exposed.
 import { cardNumber, poker, trio } from './scoring.js'
+import { witness } from './witness.js'
 import { unspent, swing, nums, piece, squares, word, maxBy, marks } from './counterplay.js'
 const sum = (a) => a.reduce((x, y) => x + y, 0)
 const nine = [
@@ -567,7 +568,8 @@ export function tableLesson(game, b, id, i, after, previous, complete, round) {
           : 'Your guess escaped their prediction.')
       )
     }
-    case 'claim':
+    case 'claim': {
+      const lead = b.score[i] - b.score[1 - i]
       if (id === 'trust' || id === 'check') {
         const claim = nums(b.hint)[0]
         if (!claim) return ''
@@ -579,6 +581,27 @@ export function tableLesson(game, b, id, i, after, previous, complete, round) {
             claim +
             '. A challenge gives them at most eight and earns you six if they lied.'
           )
+        if (b.round === 6) {
+          if (lead > claim && lead <= 8)
+            return (
+              'Trusting ' +
+              claim +
+              ' guaranteed a win. A mistaken challenge would give away eight and erase your lead.'
+            )
+          if (lead === claim)
+            return (
+              'Trusting ' +
+              claim +
+              ' guaranteed a draw. A challenge would win on a bluff and lose on the truth.'
+            )
+          if (lead < claim && lead >= -6)
+            return (
+              'Trusting ' +
+              claim +
+              ' would have lost the match. Catching a bluff was the only way to ' +
+              (lead === -6 ? 'draw.' : 'win.')
+            )
+        }
         // Challenge changes the score gap by +6 on a bluff or −8 on
         // truth. Trust changes it by −claim. This is a threshold, not
         // an estimate of the rival’s behaviour.
@@ -590,9 +613,25 @@ export function tableLesson(game, b, id, i, after, previous, complete, round) {
           ' in 14 such claims are bluffs.'
         )
       }
-      return k === +marks(b)[0]
+      const number = +marks(b)[0]
+      const row = witness(b.round, lead)?.say[number]
+      if (!row || !Number.isInteger(k) || k < number || k > 9) return ''
+      if (b.round === 6 && k !== number && lead + Math.min(number, 8) > 0 && lead <= 6)
+        return (
+          'Claiming your ' +
+          number +
+          ' would have won whether they trusted it or challenged. A caught bluff gives your rival six.'
+        )
+      const choices = row.flatMap((p, j) => (p > 1e-12 ? [j] : []))
+      if (choices.length > 1) {
+        const mode = row.indexOf(Math.max(...row))
+        const list = choices.slice(0, -1).join(', ') + ' or ' + choices.at(-1)
+        return `With your ${number}, one optimal mix claims ${list}. It uses ${mode} about ${Math.round(row[mode] * 100)}% of the time, counting a draw as half a win.`
+      }
+      return k === number
         ? 'A challenge to this truthful claim would earn eight.'
         : 'This claim exceeded the private number. A challenge would award six to the other player.'
+    }
     case 'doubt': {
       const [amount, face] = id === 'check' ? nums(b.hint) : [Math.ceil(k / 6), 1 + ((k - 1) % 6)]
       const need = Math.max(0, amount - marks(b).filter((x) => +x === face).length)
