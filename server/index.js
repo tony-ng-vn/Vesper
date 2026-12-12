@@ -1,3 +1,4 @@
+import { encoding } from './encoding.js'
 import { openStore } from './sqlite.js'
 import { receipts } from './vault.js'
 import express from 'express'
@@ -8,6 +9,7 @@ import { attach } from './network.js'
 const app = express()
 const http = createServer(app)
 const dir = fileURLToPath(new URL('../', import.meta.url))
+app.use(encoding(dir))
 app.use('/lib', express.static(dir + 'node_modules/three/build'))
 app.use('/fonts', express.static(dir + 'node_modules/@fontsource'))
 app.use(express.static(dir + 'public'))
