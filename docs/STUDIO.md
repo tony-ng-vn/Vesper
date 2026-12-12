@@ -20,6 +20,7 @@ node studio/materials.js
 node studio/geometry.js
 python studio/light.py
 python studio/felt.py
+node studio/pack-felt.js
 python studio/ambient.py
 python studio/sunlight.py
 ```

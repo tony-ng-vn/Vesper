@@ -172,7 +172,7 @@ function scan(name, baked = false, owner = null) {
 }
 function materials() {
   sampler = new T.TextureLoader()
-  scans.feltLight = { value: scan('felt.png', true) }
+  scans.feltLight = { value: scan('felt.webp', true) }
   for (const name of [
     'ashlar',
     'ashlarNR',
@@ -183,7 +183,7 @@ function materials() {
     'oak',
     'velvetNR',
   ])
-    scans[name] = { value: scan(name + '.webp') }
+    scans[name] = { value: scan(name === 'ashlarNR' ? 'ashlarNR2.webp' : name + '.webp') }
 }
 function reflectedWorld(detailed) {
   clarity.value = 0
@@ -459,7 +459,9 @@ const worldShader = {
       col*=pow(mix(vec3(stoneValue),blocks,.35)*3.69,vec3(1.77))*1.72;
       if(abs(n.y)<.7&&d<11.5)col*=vec3(1.16,1.235,1.37);
       slope=(relief.xy-.5)*1.58;
-      rough=.32+relief.z*.54;
+      // WebP's chroma planes are shared over a 2x2 footprint. Subtract
+      // the normal contribution to recover the scan's narrow gloss range.
+      rough=.32+.54*(225./255.+dot(relief,vec3(-.1685,-.3315,.5)));
       col*=.82+noise*.38;
    }else if(kind<1.5){
       vec3 patina=texture2D(bronzeNR,uv*.78).rgb;
