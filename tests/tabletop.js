@@ -157,6 +157,28 @@ for (const id of ['oracle', 'relay', 'mill']) {
   const s = start(id, ['Alexandra', 'Montgomery'])
   add(s, 'waiting', 1)
 }
+{
+  const s = start('crown', ['Alexandra', 'Montgomery'])
+  s.pots = [3, -4, 5, -2, 2, 1, 4]
+  for (let round = 0; round < 4; round++) {
+    assert.ok(play(s, 0, String([7, 3, 1, 2][round])))
+    assert.ok(play(s, 1, String([5, 3, 6, 7][round])))
+  }
+  add(s, 'played', 1)
+  add(s, 'legacy', 1, { awards: undefined })
+}
+for (const ties of [true, false]) {
+  const s = start('dice', ['The Lord Chancellor', 'Montgomery'])
+  for (let i = 0; i < 5; i++) {
+    s.d = [[4, 5, 6, 1], ties ? [6, 5, 4, 1] : [6, 5, 5, 1]]
+    assert.ok(play(s, 0, '3'))
+    if (i === 4 && !ties) add(s, 'legacy-seal', 0, { kept: undefined })
+    assert.ok(play(s, 1, '3'))
+  }
+  assert.ok(s.over)
+  add(s, ties ? 'tied' : 'opponent', 1)
+  if (!ties) add(s, 'legacy', 1, { key: 'restored-dice', trios: undefined })
+}
 if (process.env.NO_MATERIALS) await page.route('**/materials/**', (r) => r.abort())
 page.on('pageerror', (e) => errors.push(e.message))
 page.setDefaultTimeout(90000)
@@ -192,7 +214,32 @@ await page.route('**/main.js', async (route) => {
     if(note && (m.log.length||!m.play||m.over))record('stale dealer note')
     if(step==='start'&&m.id==='lock'&&!note?.textContent.includes('Repeats are allowed'))record('lock guidance')
     if(step==='start'&&m.id==='cipher'&&!note?.textContent.includes('No repeats'))record('cipher guidance')
-    if(step==='sealed'&&m.id==='dice'&&root.querySelector('.hint')?.textContent!=='Discarded die')record('stale discard')
+    if (m.id === 'crown') {
+      for (const [i, prize] of all('.prize').entries()) {
+        const winner = m.awards?.[i+1] ?? (m.reveal?.round === i+1 ? m.reveal.winner : undefined)
+        const expected = winner === -1 ? 'burned' : winner === m.seat ? 'own' : winner != null ? 'other' : ''
+        if (expected ? !prize.classList.contains(expected) : prize.querySelector('em')) record('prize owner', i+1)
+        if (winner != null && !prize.getAttribute('aria-label')?.includes(winner === -1 ? 'burned' : 'won')) record('prize label', i+1)
+      }
+      if (step === 'legacy' && all('.prize em').length !== 1) record('legacy prize history')
+    }
+    if (m.reserve && ['mill', 'goats'].includes(m.id)) {
+      for (const [i, seat] of [m.seat,1-m.seat].entries()) {
+        const count = m.id === 'goats' && seat ? m.score[seat] : m.reserve[seat]
+        const player = all('.piece-score')[i]
+        if (all('.stock-tray')[i]?.querySelectorAll('.stock-well > *').length !== count) record('reserve count',seat)
+        if (!player?.classList.contains(seat ? 'ebony' : 'ivory')) record('stone colour',seat)
+      }
+    }
+    if (m.id === 'dice') {
+      const pips = all('.throw-dice .diceFace').map(el=>el.childElementCount)
+      const expected = m.trios ? [...m.trios[m.seat],...m.trios[1-m.seat]] : m.kept || []
+      if (pips.join() !== expected.join()) record('private dice',pips,expected)
+      if (step === 'legacy' && root.querySelector('.last-play > div')?.textContent !== m.log[0]) record('legacy throw')
+      if (step === 'tied' && (root.querySelector('.throw-earned') || !root.querySelector('.last-play')?.textContent.includes('Tie'))) record('tie')
+      if (step === 'opponent' && !all('.last-throw .throw-row')[1]?.querySelector('.throw-earned')) record('final throw winner')
+    }
+    if(step==='legacy-seal'&&m.id==='dice'&&root.querySelector('.hint')?.textContent!=='Discarded die')record('stale discard')
     if(step==='waiting'&&m.id==='oracle'&&(root.querySelector('.reverse')||root.textContent.includes('Guess or ask')))record('stale guess')
     if(step==='duplicates'&&new Set(acts.map(a=>a.getAttribute('aria-label'))).size!==5)record('ambiguous digits')
     if(m.id==='relay'||m.id==='eclipse') {
@@ -275,7 +322,7 @@ await page.route('**/main.js', async (route) => {
       }
     }
     for(const left of all('.score>.rival,.royal-seat')){
-       for(const right of all('.hint,.instrument,.royal-focus h3,.royal-condition,.hand,.cell:not(.void),.chip,.grid .axis,.grid .sum-mark,.strip .shared-card')){
+       for(const right of all('.hint,.instrument,.royal-focus h3,.royal-condition,.hand,.cell:not(.void),.chip,.grid .axis,.grid .sum-mark,.strip .shared-card,.throw-row,.stock-tray')){
          const a=r(left),b=r(right)
          if(Math.min(a.right,b.right)>Math.max(a.left,b.left)+1 && Math.min(a.bottom,b.bottom)>Math.max(a.top,b.top)+1){
            record('overlap score',right.className)

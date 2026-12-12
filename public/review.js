@@ -103,7 +103,14 @@ async function readReviews(owner, key, offset, extra = 0) {
 }
 const edition = (r) => (r.setting ? r.setting.world + ' · S' + r.setting.season + ' · ' : '')
 const result = (r) => (r.winner < 0 ? 'Draw' : r.winner === (r.coop ? 0 : r.seat) ? 'Win' : 'Loss')
-const scores = (r, score) => (r.mode === 'solo' || r.coop ? score[0] : score.join(' – '))
+// Live duels put the current player on the left. Preserve seat order for
+// groups and never reorder a record used by export, swaps or coaching.
+export function scores(r, score) {
+  if (r.mode === 'solo' || r.coop) return score[0]
+  if (score.length === 2 && r.seat === 1) return score[1] + ' – ' + score[0]
+  return score.join(' – ')
+}
+const dieValue = (glyph) => (/^[⚀-⚅]$/.test(glyph) ? '⚀⚁⚂⚃⚄⚅'.indexOf(glyph) + 1 : 0)
 const when = (ms) =>
   new Date(ms).toLocaleString(undefined, {
     month: 'short',
@@ -183,6 +190,7 @@ export function reviews({
   esc,
   button,
   actions,
+  actionFace,
   icon,
   name,
   toast,
@@ -290,6 +298,33 @@ export function reviews({
   }
   function options(e) {
     const b = e.before
+    if (
+      current.game === 'dice' &&
+      actionFace &&
+      b.labels?.length === 4 &&
+      b.labels.every(dieValue) &&
+      b.labels[b.legal.indexOf(e.id)] === e.label
+    ) {
+      return (
+        '<div class="record-dice" role="group" aria-label="Your original roll">' +
+        b.labels
+          .map((label, i) => {
+            const dropped = e.id === b.legal[i]
+            return (
+              '<span class="pip-die' +
+              (dropped ? ' dropped' : '') +
+              '" role="img" aria-label="' +
+              (dropped ? 'Discarded ' : 'Kept ') +
+              dieValue(label) +
+              '">' +
+              actionFace({ kind: 'die', label }) +
+              '</span>'
+            )
+          })
+          .join('') +
+        '</div>'
+      )
+    }
     const picture = current.game === 'flags' ? signal(b.cells?.[0]) : null
     const squares = new Set(b.cellActions || (!b.labels ? b.legal : []))
     let board = ''
@@ -466,8 +501,13 @@ export function reviews({
         '</b>' +
         (index + 1 < moves.length ? next : '<span></span>') +
         '</div>'
-      const source =
-        { human: 'You played', timeout: 'Timer played', auto: 'Auto-play chose' }[e.source] || 'Played'
+      const discarded = r.game === 'dice' && dieValue(e.label)
+      const source = discarded
+        ? { human: 'You discarded', timeout: 'Timer discarded', auto: 'Auto-play discarded' }[
+            e.source
+          ] || 'Discarded'
+        : { human: 'You played', timeout: 'Timer played', auto: 'Auto-play chose' }[e.source] ||
+          'Played'
       const strip = (b.strip || [])
         .map((x) => {
           const ash = String(x.text).startsWith('♨')
@@ -503,7 +543,7 @@ export function reviews({
           : '') +
         (drill
           ? '<p>Try the original question. Your score stays the same.</p>'
-          : '<h3>' + source + ' ' + esc(e.label) + '</h3>') +
+          : '<h3>' + source + ' ' + esc(discarded || e.label) + '</h3>') +
         options(e)
       if (answer !== undefined) {
         if (drill) {

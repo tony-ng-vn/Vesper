@@ -1,6 +1,7 @@
 // Live table finishing pass. The legal buttons, HUD, clock and actions all come
 // from matchView's private server projection. Artwork can fail independently.
 import { cellName } from './patterns.js'
+import { trio } from './scoring.js'
 
 const faces = '⚀⚁⚂⚃⚄⚅'
 const symbols = { '☀': 'amber', '♦': 'jade', '●': 'onyx' }
@@ -570,6 +571,52 @@ function indexCard(el, label) {
   el.append(index)
 }
 
+function validThrow(values) {
+  return (
+    Array.isArray(values) &&
+    values.length === 3 &&
+    values.every((d) => Number.isInteger(d) && d >= 1 && d <= 6)
+  )
+}
+function throwClass(values) {
+  const score = trio(values)
+  const type = score >= 90 ? 'Triple' : score >= 60 ? 'Straight' : score >= 30 ? 'Pair' : 'High'
+  return type + ' · ' + values.reduce((sum, d) => sum + d, 0)
+}
+// Discarded dice never enter the other seat’s projection. The same physical
+// trio shows a committed hand while waiting and the last public showdown.
+function throwRow(values, caption, actionFace) {
+  const group = part('div', 'throw-row')
+  const rack = part('div', 'throw-dice')
+  for (const value of values) {
+    const place = part('div', 'throw-place')
+    die(place, value, actionFace)
+    rack.append(place)
+  }
+  const label = part('div', 'throw-caption')
+  label.append(part('div', 'throw-name', caption))
+  group.append(label, rack, part('div', 'throw-class', throwClass(values)))
+  return group
+}
+function lastThrow(closing, m, actionFace) {
+  if (m.id !== 'dice' || m.trios?.length !== 2 || !m.trios.every(validThrow)) return false
+  const round = part('div', 'last-throw')
+  const scores = m.trios.map(trio)
+  for (const p of [m.seat, 1 - m.seat]) {
+    const name = p === m.seat ? 'You' : m.names[p]
+    const row = throwRow(m.trios[p], name, actionFace)
+    if (scores[p] > scores[1 - p]) {
+      row.classList.add('took-point')
+      const badge = part('b', 'throw-earned', '+1')
+      badge.setAttribute('aria-label', 'One point')
+      row.querySelector('.throw-caption').append(badge)
+    }
+    round.append(row)
+  }
+  const title = scores[0] === scores[1] ? 'Last throw · Tie' : 'Last throw'
+  closing.append(part('small', '', title), round)
+  return true
+}
 function waiting(felt, m, actionFace) {
   const back = felt.querySelector('.hand .reverse')
   if (!back) return
@@ -584,6 +631,14 @@ function waiting(felt, m, actionFace) {
   if (m.id === 'dice' && label.length === 1 && faces.includes(label)) {
     back.className = 'kept-face'
     die(back, faces.indexOf(label) + 1, actionFace)
+    if (validThrow(m.kept)) {
+      rack.classList.add('keep-throw')
+      const held = throwRow(m.kept, 'Kept', actionFace)
+      held.querySelector('.throw-class').remove()
+      const dropped = part('div', 'throw-row')
+      dropped.append(part('div', 'throw-name', 'Discarded'), back)
+      rack.replaceChildren(held, dropped)
+    }
   } else if (['stairs', 'river', 'weights'].includes(m.id)) {
     back.className = 'card' + (/[♦♥]/.test(label) ? ' red' : '')
     indexCard(back, label)
@@ -826,7 +881,7 @@ const guidance = {
   constellation: 'Link both pairs without crossing paths.',
 }
 
-function dealer(root, felt, m) {
+function dealer(root, felt, m, actionFace) {
   const ledger = root.querySelector('.seatBottom .logs')
   if (!ledger) return
   if (m.over) {
@@ -841,7 +896,8 @@ function dealer(root, felt, m) {
     const controls = felt.querySelector('[data-do=dismiss]')?.parentElement
     if (!m.cols && line && controls) {
       const closing = part('div', 'last-play')
-      closing.append(part('small', '', 'Last play'), line)
+      if (lastThrow(closing, m, actionFace)) line.remove()
+      else closing.append(part('small', '', 'Last play'), line)
       controls.before(closing)
     }
     return
@@ -873,7 +929,7 @@ function dealer(root, felt, m) {
     const split = m.hint?.lastIndexOf('·')
     if (split > 0 && hint.lastChild?.nodeType === Node.TEXT_NODE)
       hint.lastChild.data = m.hint.slice(0, split).trim()
-  } else if (id === 'dice') hint.textContent = 'Discarded die'
+  } else if (id === 'dice') hint.textContent = validThrow(m.kept) ? throwClass(m.kept) : 'Discarded die'
   else if (id === 'stock') hint.textContent = 'Your investment'
   else if (id === 'pact') hint.textContent = 'Your decision'
   else if (id === 'memory') hint.textContent = 'Flop'
@@ -948,7 +1004,7 @@ export function dressTable(root, m, actionFace) {
     if (grid) board(grid, m, actionFace, prev)
     strips(felt, m, actionFace)
     hand(felt, m, actionFace)
-    dealer(root, felt, m)
+    dealer(root, felt, m, actionFace)
   }
   root.addEventListener('keydown', navigate)
   last = {

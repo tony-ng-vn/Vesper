@@ -121,3 +121,26 @@ for (const id of ['goats', 'mill']) {
     assert.deepEqual(first.reserve, expected)
   })
 }
+
+test('Only the player who discarded sees the three kept dice while waiting', () => {
+  for (let seat = 0; seat < 2; seat++) {
+    for (let index = 0; index < 4; index++) {
+      const s = start('dice')
+      s.d = [
+        [5, 3, 5, 4],
+        [2, 6, 1, 3],
+      ]
+      assert.equal(view(s, seat).kept, undefined)
+      const other = view(s, 1 - seat)
+      assert.ok(play(s, seat, String(index)))
+      const expected = s.d[seat].filter((_, k) => k !== index)
+      const result = view(s, seat)
+      assert.deepEqual(result.kept, expected)
+      result.kept[0] = 0
+      assert.deepEqual(view(s, seat).kept, expected)
+      assert.deepEqual(view(s, 1 - seat), other)
+      assert.ok(play(s, 1 - seat, '2'))
+      for (let i = 0; i < 2; i++) assert.equal(view(s, i).kept, undefined)
+    }
+  }
+})

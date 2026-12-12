@@ -378,6 +378,10 @@ sealed(
       return {
         hint: 'Discard one die',
         actions: s.d[i].map((v, k) => act(k, '⚀⚁⚂⚃⚄⚅'[v - 1], 'die')),
+        // A seated player can still inspect their retained dice after sealing.
+        ...(!s.over && s.pending[i] != null
+          ? { kept: s.d[i].filter((_, k) => k !== Number(s.pending[i])) }
+          : {}),
         ...(s.over && s.trios ? { trios: s.trios.map((hand) => [...hand]) } : {}),
       }
     },
