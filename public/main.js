@@ -1,3 +1,4 @@
+import { practiceRoles } from './practice.js'
 import { residentVoice } from './resident-voice.js'
 import { nameplates } from './nameplates.js'
 import { onStream, wire, bookFormat, installCatalog } from './stream.js'
@@ -371,7 +372,26 @@ const difficulty = [
   ['house', 'House', 'Reads the table and plans ahead.'],
   ['expert', 'Expert', 'Plays for the endgame and learns from reveals.'],
 ]
-function skillSelector() {
+function skillSelector(id, practiceSeat) {
+  const roles = practiceRoles(id)
+  if (roles) {
+    const [label, first, second] = roles
+    return (
+      '<div class="bot-level practice-order"><label for="skill">Bot level' +
+      select('skill', difficulty, settings.skill) +
+      '</label><label for="practiceSeat">' +
+      label +
+      select(
+        'practiceSeat',
+        [
+          [0, first],
+          [1, second],
+        ],
+        practiceSeat,
+      ) +
+      '</label><span id="description"></span></div>'
+    )
+  }
   return (
     '<div class="bot-level"><label for="skill">Bot level</label>' +
     select('skill', difficulty, settings.skill) +
@@ -887,9 +907,9 @@ function panel(id, tag, title, html, cls = '') {
   // force synchronous layout before the journal or review is populated.
   if (offset) modal.firstElementChild.scrollTop = offset
 }
-function approach(id) {
+function approach(id, practiceSeat = 0) {
   if (data.match || data.lobby || data.season) return resume()
-  if (seated()?.table === id) return seat(id)
+  if (seated()?.table === id) return seat(id, practiceSeat)
   if (id === 'eclipse' && !data.me.open) return toast('Find the locked gate in the Undercroft.')
   let t = table(id)
   if (!t) return
@@ -898,14 +918,14 @@ function approach(id) {
     roomAt(me.x, me.z).id === t.room &&
     sight(me, t, room(t.room))
   ) {
-    seat(id)
+    seat(id, practiceSeat)
     return
   }
   // The nearby "Take a seat" prompt is a local interaction. Map routes
   // and the journal's "Walk to table" still use the chosen travel mode.
   const takeSeat = !mode && !walkingTo() && near === t && id !== 'seal'
   close()
-  if (!walk(t, () => seat(id), data.me.open, { takeSeat })) toast('The path is closed.')
+  if (!walk(t, () => seat(id, practiceSeat), data.me.open, { takeSeat })) toast('The path is closed.')
 }
 const seats = (g) => (g.solo ? '1 player' : g.coop ? '2 players · Cooperative' : '2 players')
 const seating = (n, total) =>
@@ -982,7 +1002,7 @@ function updateChair() {
   label.textContent = place?.table === chosen ? place.label : ''
   label.hidden = !label.textContent
 }
-function seat(id) {
+function seat(id, practiceSeat) {
   dismissNotice('chair')
   chosen = id
   const spot = table(id)
@@ -1023,7 +1043,7 @@ function seat(id) {
     ) +
     '</p>' +
     learn(id) +
-    (g.solo || g.coop ? '' : skillSelector()) +
+    (g.solo || g.coop ? '' : skillSelector(id, practiceSeat)) +
     '<div class="stack">' +
     button(
       (partner ? cameo(partner) : icon('diamond')) +
@@ -2563,6 +2583,7 @@ function dispatch(verb, val) {
         mode: val,
         game: chosen,
         ...(val === 'practice' && $('#skill') ? { skill: $('#skill').value } : {}),
+        ...(val === 'practice' && $('#practiceSeat')?.value === '1' ? { practiceSeat: 1 } : {}),
       })
       break
     case 'join':
@@ -2608,10 +2629,10 @@ function dispatch(verb, val) {
       break
     }
     case 'again': {
-      let id = data.match.id
+      const { id, seat, partnerId } = data.match
       send('dismiss')
       close()
-      setTimeout(() => approach(id), 180)
+      setTimeout(() => approach(id, partnerId ? seat : 0), 180)
       break
     }
     case 'confirmEnd':
