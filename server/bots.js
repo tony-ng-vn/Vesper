@@ -1,0 +1,87 @@
+// Deliberate boundary: a table policy accepts a seat view and remembered
+// public play. No policy receives the engine state, a hidden answer key,
+// a pending rival move, an opponent's private cards, or the shuffle.
+import { choose, numbers, movementMemory } from './bots-common.js'
+import { duel } from './bots-duels.js'
+import { board } from './bots-boards.js'
+import { puzzle } from './bots-puzzles.js'
+
+const published = new Set([
+  'crown',
+  'stairs',
+  'weights',
+  'veil',
+  'gems',
+  'bound',
+  'bid',
+  'bells',
+  'bingo',
+  'small',
+])
+
+// Capture only events that a player could remember from the table. For
+// simultaneous commitments this is called only after the whole round resolves.
+export function recall(s, i, id, shown, reveal) {
+  if (reveal && published.has(s.id)) {
+    // Over / Under publishes the used card, not the guest's prediction.
+    const row = reveal.map((k) => (s.id === 'small' ? +k >> 1 : +k))
+    if (s.id === 'bingo') row.push(shown.cells.findIndex((c) => c.lit))
+    ;(s.recalled ??= []).push(row)
+  } else if ((s.id === 'mill' || s.id === 'goats') && id !== 'back') {
+    // A movement is public only after choosing its destination. Cancelling,
+    // placing a piece, or choosing an enemy for removal records nothing.
+    const move = movementMemory(shown, i, id)
+    if (move) {
+      const prior = (s.recalled ??= [])
+      prior.push(move)
+      if (prior.length > 12) prior.shift()
+    }
+  } else if (s.id === 'blind' || s.id === 'orbit') {
+    ;(s.recalled ??= []).push([+id, s.id === 'blind' ? i : +shown.cells[+id].text])
+  } else if (s.id === 'claim' && (id === 'check' || id === 'trust')) {
+    ;(s.recalled ??= []).push([1 - i, numbers(shown.hint)[0], numbers(s.log[0])[0], id === 'check'])
+  }
+}
+
+// Residents have slight preferences for bluffing and banking. These
+// affect risk, not access to information or the rules of the table.
+const profile = new Map([
+  ['Silas', 0.65],
+  ['Sable', 0.95],
+  ['Mercer', -0.55],
+  ['Mara', 0.15],
+  ['Rook', 0.35],
+  ['Noor', -0.35],
+  ['Iris', -0.85],
+  ['Sol', 0],
+  ['Perrin', 0.8],
+  ['Edda', -0.6],
+  ['Juno', 0.55],
+  ['Iona', -0.4],
+  ['The Keeper', 0.12],
+])
+const partners = new Set([
+  'relay',
+  'constellation',
+  'cipher',
+  'lock',
+  'tour',
+  'seven',
+  'order',
+  'route',
+  'maze',
+  'eclipse',
+])
+export function decide(v, skill, prior = [], pact) {
+  if (!v.play || !v.actions.length) return
+  if (v.actions.length === 1) return v.actions[0].id
+  const expert = skill === 'expert' || partners.has(v.id)
+  const relaxed = !expert && skill === 'relaxed'
+  const ctx = { prior, pact, expert, relaxed, nerve: profile.get(v.names[v.seat]) ?? 0 }
+  if (relaxed && !(v.of === 5 && v.cells) && Math.random() < 0.4) {
+    const moves = v.actions.filter((a) => a.id !== 'back')
+    if (moves.length) return choose(moves).id
+  }
+  const choice = duel(v, ctx) ?? board(v, ctx) ?? puzzle(v, ctx)
+  return choice == null ? undefined : String(choice)
+}

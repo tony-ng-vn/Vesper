@@ -1,0 +1,8 @@
+Endurance passed {
+  minutes: 54.11,
+  matches: 155,
+  moves: 2079,
+  rounds: 1036,
+  restarts: 50,
+  timeouts: 7
+}

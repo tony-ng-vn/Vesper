@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Vesper · Grand Arena</title>
+    <link rel="icon" href="/crest.svg" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <link rel="preload" href="/materials/atelier.bin" as="fetch" crossorigin />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="/lessons/player.css" />
+    <link rel="stylesheet" href="/table.css" />
+    <link rel="stylesheet" href="/house.css" />
+  </head>
+  <body>
+    <canvas id="view" aria-label="Explore Vesper in first person"></canvas>
+    <div id="backplate" hidden></div>
+    <div id="shade"></div>
+    <div id="hud">
+      <header>
+        <button id="location" data-do="map">
+          <img src="crest.svg" alt="" />
+          <div>
+            <small>Vesper</small>
+            <h1 id="room">Grand Arena</h1>
+          </div>
+        </button>
+        <div id="compass"><div></div></div>
+        <div id="tools">
+          <button id="pieces" data-do="profile"></button
+          ><button data-do="sound" title="Toggle sound"></button
+          ><button data-do="settings" title="Settings"></button>
+        </div>
+      </header>
+      <div id="roomAccess" hidden></div>
+      <div id="markers"></div>
+      <div id="focus"></div>
+      <footer>
+        <button id="profile" data-do="profile">
+          <img src="mask.svg" alt="" />
+          <div><b id="player">Guest</b><span id="status">Exploring</span></div>
+        </button>
+        <div id="controls">
+          <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</span><span id="drag"></span
+          ><span><kbd>E</kbd> Interact</span>
+        </div>
+        <div id="nav"></div>
+      </footer>
+      <div id="joystick"><i></i></div>
+    </div>
+    <div id="modal" hidden role="dialog" aria-modal="true" aria-label="Vesper"></div>
+    <div id="talk" hidden></div>
+    <div id="toast" role="status"></div>
+    <div id="loading">
+      <img src="crest.svg" alt="" />
+      <h2>Vesper</h2>
+      <small>Entering the house</small>
+    </div>
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="/lessons/player.js"></script>
+    <script type="module" src="main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,2792 @@
+import { guestStyles } from './wardrobe.js'
+import { createHouseLife, mark } from './rituals.js'
+import { placeById } from './life.js'
+import { openFolio } from './folio.js'
+import { dressTable } from './tabletop.js'
+import { cellName, signal } from './patterns.js'
+import { seatResult } from './scoring.js'
+import { houseAudio } from './acoustics.js'
+import { reviews } from './review.js'
+import { crownTable } from './crown.js'
+import {
+  headFor,
+  seated,
+  captureRoom,
+  standForPortrait,
+  leavePortrait,
+  changeLens,
+  greet,
+  preferences,
+  init,
+  keys,
+  look,
+  me,
+  walk,
+  walkingTo,
+  arrive,
+  stop,
+  placeMe,
+  people,
+  project,
+} from './world.js'
+import {
+  address,
+  setting,
+  sight,
+  residents,
+  roomAt,
+  room,
+  rooms,
+  table,
+  tableArrival,
+  tables,
+  distance,
+  level,
+} from './plan.js'
+const $ = (s) => document.querySelector(s)
+const icons = {
+  eye: 'M2 12Q12-3 22 12Q12 27 2 12ZM16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
+  board: 'M3 4h18v16H3ZM7 8h10v8H7Z',
+  play: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM10 8l6 4-6 4Z',
+  sound: 'M3 9h4l5-5v16l-5-5H3ZM16 8q4 4 0 8m3-11q7 7 0 14',
+  mute: 'M3 9h4l5-5v16l-5-5H3ZM16 9l6 6m-6 0 6-6',
+  mouse: 'M6 8a6 6 0 0 1 12 0v8a6 6 0 0 1-12 0Zm6-2v4',
+  pieces: 'M12 2 22 8 12 14 2 8Zm0 3 5 3-5 3-5-3Zm-10 7 10 6 10-6M2 16l10 6 10-6',
+  map: 'M2 5 9 2l6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17m6-14v17',
+  book: 'M12 6Q7 2 2 4v15q5-2 10 2 5-4 10-2V4q-5-2-10 2v15',
+  chat: 'M21 14a4 4 0 0 1-4 4H9l-6 4v-5q-1-1-1-3V7a4 4 0 0 1 4-4h11a4 4 0 0 1 4 4ZM7 9h10M7 13h6',
+  social:
+    'M14 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM2 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2M17 4q6 4 0 8m2 3q4 1 3 6',
+  settings:
+    'M9.5 2h5l.7 2.6 2 .9 2.6-1 2.2 4-2 2v3l2 2-2.2 4-2.6-1-2 .9-.7 2.6h-5l-.7-2.6-2-.9-2.6 1-2.2-4 2-2v-3l-2-2 2.2-4 2.6 1 2-.9ZM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0Z',
+  ash: 'M13 2c1 6-5 6-3 11-3-1-3-4-3-4-7 9 1 13 5 13 6 0 10-6 6-13 0 2-1 3-2 3 2-4-1-8-3-10ZM12 16q-4 5 0 6 4-1 0-6',
+  crown: 'M2 6l5.5 5L12 4l4.5 7L22 6l-3 11H5Zm3 14h14',
+  close: 'm5 5 14 14M19 5 5 19',
+  diamond: 'M12 2 22 12 12 22 2 12Zm0 6 3 4-3 4-3-4Z',
+  back: 'M19 12H4m8-8-8 8 8 8',
+  trophy: 'M6 3h12v6a6 6 0 1 1-12 0ZM6 5H2q0 7 6 7m10-7h4q0 7-6 7m-4 3v5m-5 1h10',
+  enter: 'M20 4v11H4m6-6-6 6 6 6',
+}
+function icon(id) {
+  return (
+    '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' +
+    icons[id] +
+    '"/></svg>'
+  )
+}
+function esc(x) {
+  return String(x ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';')
+}
+const button = (label, verb, value = '', cl = '') =>
+  '<button class="btn ' +
+  cl +
+  '" data-do="' +
+  verb +
+  '" data-v="' +
+  esc(value) +
+  '">' +
+  label +
+  '</button>'
+const closeBtn =
+  '<button class="icon close" data-do="close" title="Close">' + icon('close') + '</button>'
+const actions = (...a) => '<div class="row wrap">' + a.join('') + '</div>'
+const select = (id, opts, v) =>
+  '<select id="' +
+  id +
+  '">' +
+  opts
+    .map(
+      ([k, t]) =>
+        '<option value="' +
+        k +
+        '" ' +
+        (String(v) === String(k) ? 'selected' : '') +
+        '>' +
+        esc(t) +
+        '</option>',
+    )
+    .join('') +
+  '</select>'
+// Browsers with restricted storage can still play for this tab's lifetime.
+let storageUnavailable = false
+function storage(kind) {
+  try {
+    const store = window[kind]
+    store.setItem('vesper.storageProbe', '1')
+    store.removeItem('vesper.storageProbe')
+    return store
+  } catch {
+    storageUnavailable = true
+    return {
+      removeItem(key) {
+        delete this[key]
+      },
+    }
+  }
+}
+const local = storage('localStorage'),
+  session = storage('sessionStorage')
+function readSettings() {
+  try {
+    const stored = JSON.parse(local.vesperPrefs || '{}')
+    return stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {}
+  } catch {
+    return {}
+  }
+}
+function storePreferences() {
+  try {
+    local.vesperPrefs = JSON.stringify(settings)
+  } catch {
+    storageUnavailable = true
+  }
+}
+let data = {},
+  list = [],
+  near,
+  mode = '',
+  chosen = '',
+  prevLoc = '',
+  toastTime,
+  compass = '',
+  nearKey = '',
+  lastSent = '',
+  lastNet = 0,
+  painted = false,
+  loaded = false,
+  chat = [],
+  chatTo = '',
+  memoryKey = '',
+  guideOpen = false,
+  settings = { effects: 80, ambience: 65, music: 0, skill: 'house', ...readSettings() },
+  ac
+const games = {},
+  markers = {},
+  modal = $('#modal'),
+  talk = $('#talk'),
+  canvas = $('#view')
+const hosted = document.documentElement.dataset.host === 'vercel'
+const socket = io({
+  auth: {
+    token: session.vesper || local.vesper,
+    receipt: session.vesper ? session.vesperReceipt : local.vesperReceipt,
+  },
+  ...(hosted
+    ? { path: '/api/house', addTrailingSlash: false, transports: ['websocket'], reconnectionDelay: 180 }
+    : { transports: ['polling', 'websocket'] }),
+})
+let proposed,
+  resuming = false,
+  renewal,
+  reconnectNotice
+if (hosted) {
+  // Leave time for the next handshake before a temporary function's 60 s limit.
+  socket.on('connect', () => {
+    clearTimeout(renewal)
+    renewal = setTimeout(() => socket.io.engine?.close(), 43000)
+  })
+}
+// A seat has at most one unconfirmed move. Recheck its owner, match,
+// revision and legal options against the first fresh state before resending.
+let synchronized = false,
+  serverOffset = 0,
+  chatScope
+const clockNow = () => Date.now() + serverOffset
+const currentScope = () => data.match?.key || data.lobby?.key || data.season?.key || 'room'
+function submitPending(s) {
+  if (!proposed) return
+  const m = s.match
+  if (
+    !m ||
+    s.me.id !== proposed.owner ||
+    m.key !== proposed.key ||
+    m.rev !== proposed.rev ||
+    m.seat !== proposed.seat ||
+    !m.play ||
+    !m.actions.some((a) => a.id === proposed.id)
+  ) {
+    proposed = null
+    return
+  }
+  if (resuming) socket.emit('do', proposed)
+}
+const send = (verb, opts = {}) => {
+  const command = { owner: data.me?.id, verb, ...opts }
+  if (verb === 'act') {
+    if (!data.match?.play || !data.match.actions.some((a) => a.id === opts.id)) return false
+    if (proposed && proposed.key === opts.key && proposed.rev === opts.rev) {
+      if (proposed.id !== opts.id) toast('Your first choice is awaiting confirmation.')
+      else if (synchronized && socket.connected) socket.emit('do', proposed)
+      return false
+    }
+    command.seat = data.match.seat
+    proposed = command
+    if (!synchronized || !socket.connected) {
+      toast('Reconnecting. Your move will be checked when the table returns.')
+      return true
+    }
+  } else if (!synchronized || !socket.connected) {
+    if (verb !== 'move' && verb !== 'reviewAck') toast('Reconnecting. Please try again once connected.')
+    return false
+  }
+  if (['resign', 'dismiss', 'autoplay'].includes(verb)) command.key = data.match?.key
+  if (['leaveLobby', 'launch', 'invite', 'withdraw'].includes(verb)) command.key = data.lobby?.key
+  if (['end', 'ready'].includes(verb) && data.season) {
+    command.key = data.season.key
+    command.day = data.season.day
+    command.phase = data.season.phase
+  }
+  socket.emit('do', command)
+  return true
+}
+const name = (id) => games[id]?.name || 'Sealed Gate'
+const mySeason = () => data.season?.members.find((m) => m.id === data.me.id)
+const isFree = () => !mode && talk.hidden && !film.open
+function toast(msg) {
+  $('#toast').textContent = msg
+  $('#toast').classList.add('visible')
+  clearTimeout(toastTime)
+  toastTime = setTimeout(() => $('#toast').classList.remove('visible'), 3300)
+}
+let soundscape
+function acousticState() {
+  if (document.hidden && film.open) film.querySelector('video')?.pause()
+  soundscape?.setEnabled(!settings.muted && !document.hidden && !film.open)
+}
+document.addEventListener('visibilitychange', acousticState)
+function sounds() {
+  const soundButton = $('#tools [data-do="sound"]')
+  soundButton.innerHTML = icon(settings.muted ? 'mute' : 'sound')
+  soundButton.setAttribute('aria-label', settings.muted ? 'Unmute' : 'Mute')
+  soundButton.setAttribute('aria-pressed', String(!settings.muted))
+  storePreferences()
+}
+// One graph handles effects, music and ambience. Audio is optional even
+// when the browser blocks activation or loses its output device.
+function awaken() {
+  if (
+    settings.muted ||
+    !window.AudioContext ||
+    document.hidden ||
+    film.open ||
+    navigator.userActivation?.hasBeenActive === false
+  )
+    return
+  try {
+    ac ??= new AudioContext()
+    if (ac.state === 'suspended' || ac.state === 'interrupted') ac.resume().catch(() => {})
+    soundscape ??= houseAudio(ac, settings)
+    return soundscape
+  } catch {
+    return null
+  }
+}
+for (const action of ['pointerdown', 'keydown', 'touchend'])
+  document.addEventListener(action, awaken, { passive: true })
+function tone(kind = 'click') {
+  awaken()?.impact(kind)
+}
+function mixer() {
+  return (
+    '<div class="sound-mix">' +
+    [
+      ['effects', 'Game sounds'],
+      ['ambience', 'Room ambience'],
+      ['music', 'Music'],
+    ]
+      .map(([id, label]) => {
+        const value = Math.max(0, Math.min(100, Number(settings[id]) || 0))
+        return (
+          '<label><span>' +
+          label +
+          '</span><input type="range" min="0" max="100" step="1" data-mix="' +
+          id +
+          '" value="' +
+          value +
+          '" aria-label="' +
+          label +
+          '"><output>' +
+          value +
+          '%</output></label>'
+        )
+      })
+      .join('') +
+    '</div>'
+  )
+}
+modal.addEventListener('input', (e) => {
+  const key = e.target.dataset.mix
+  if (mode !== 'settings' || !['effects', 'ambience', 'music'].includes(key)) return
+  settings[key] = e.target.valueAsNumber
+  e.target.nextElementSibling.textContent = settings[key] + '%'
+  storePreferences()
+  awaken()?.setMix?.(settings)
+})
+modal.addEventListener('change', (e) => {
+  if (e.target.dataset.mix === 'effects') tone('card')
+  if (e.target.id === 'skill') {
+    settings.skill = e.target.value
+    storePreferences()
+    skillReadout()
+  }
+})
+const difficulty = [
+  ['relaxed', 'Relaxed', 'A forgiving rival who leaves openings.'],
+  ['house', 'House', 'Reads the table and plans ahead.'],
+  ['expert', 'Expert', 'Plays for the endgame and learns from reveals.'],
+]
+function skillSelector() {
+  return (
+    '<div class="bot-level"><label for="skill">Bot level</label>' +
+    select('skill', difficulty, settings.skill) +
+    '<span id="description"></span></div>'
+  )
+}
+function skillReadout() {
+  const control = $('#skill')
+  if (!control) return
+  const hint = difficulty.find(([id]) => id === control.value) || difficulty[1]
+  control.setAttribute('aria-describedby', 'description')
+  $('#description').textContent = hint[2]
+}
+sounds()
+$('[data-do="settings"]').innerHTML = icon('settings')
+$('#drag').innerHTML = icon('mouse') + ' Drag to look'
+$('#nav').innerHTML = [
+  ['map', 'M', 'Map'],
+  ['book', 'J', 'Game journal'],
+  ['social', 'P', 'Players & tables'],
+  ['life', 'G', 'House actions'],
+  ['chat', '↵', 'Chat'],
+]
+  .map(
+    ([a, k, t]) =>
+      '<button title="' +
+      t +
+      '" aria-label="' +
+      t +
+      '" data-do="' +
+      a +
+      '">' +
+      (a === 'life' ? mark('chair') : icon(a)) +
+      '<em>' +
+      k +
+      '</em></button>',
+  )
+  .join('')
+const life = createHouseLife({
+  self: () => data.me,
+  guests: () => list,
+  panel,
+  close,
+  btn: button,
+  name,
+  send,
+  sync,
+  toast,
+  audio: () => soundscape,
+  now: clockNow,
+  escape: esc,
+  settings,
+  graphics: () => !roomsOnly,
+  photo: saveCamera,
+})
+function saveCamera() {
+  const title = roomAt(me.x, me.z).name
+  captureRoom((blob) => {
+    if (!blob) return toast('Camera unavailable. Try again from the 3D house.')
+    const file = document.createElement('a')
+    file.href = URL.createObjectURL(blob)
+    file.download = 'Vesper - ' + title + ' - ' + Date.now() + '.jpg'
+    document.body.appendChild(file)
+    file.click()
+    file.remove()
+    setTimeout(() => URL.revokeObjectURL(file.href), 60000)
+    toast('Photograph · ' + title)
+  })
+}
+
+let lastRest, lastHolding
+let hudKey = '',
+  socialStamp = ''
+let roomsOnly = false,
+  unavailable = false,
+  accessKey = ''
+function roomMode(enabled, noGL, loadingModels) {
+  roomsOnly = enabled
+  unavailable = noGL
+  document.body.classList.toggle('still', enabled)
+  $('#backplate').hidden = $('#roomAccess').hidden = !enabled
+  $('#view').hidden = enabled
+  if (enabled && !loadingModels && !noGL && settings.quality !== 'rooms')
+    toast('Graphics paused. Room view is available during recovery.')
+  if (enabled) document.body.classList.remove('clean')
+  if (!walkingTo()) stop()
+  accessKey = hudKey = prevLoc = ''
+  if (mode === 'match' && data.match?.id === 'crown') matchView()
+  if (enabled && mode === 'pose') close()
+}
+function escapeLabel(p) {
+  if (!p) return ''
+  return esc((p.table ? name(p.table) + ' · ' : '') + p.label)
+}
+function roomAccess(r) {
+  const current = walkingTo()
+  const key = [
+    r.id,
+    seated()?.id,
+    data.me.holding,
+    current?.id,
+    current?.x,
+    data.match?.key,
+    data.lobby?.key,
+    data.season?.day,
+    data.me.open,
+  ].join('/')
+  if (key === accessKey) return
+  accessKey = key
+  const busy = data.match || data.lobby || data.season
+  $('#backplate').style.backgroundImage = 'url(/materials/rooms/' + r.id + '.webp)'
+  const list = r.games
+    .map((id) =>
+      button(
+        '<span>' +
+          esc(name(id)) +
+          '</span><span>' +
+          (games[id] ? seats(games[id]) : 'Inspect') +
+          '</span>',
+        'sit',
+        id,
+      ),
+    )
+    .join('')
+  $('#roomAccess').innerHTML =
+    '<small>' +
+    address(r.id) +
+    (unavailable ? ' · Room view' : '') +
+    '</small><h2>' +
+    r.name +
+    '</h2>' +
+    (seated()
+      ? '<div class="rested">' + escapeLabel(seated()) + button('Stand up', 'rise') + '</div>'
+      : '') +
+    (busy
+      ? button(
+          data.match ? 'Return to match' : data.lobby ? 'Waiting table' : 'Return to season',
+          'interact',
+          '',
+          'primary',
+        )
+      : current
+        ? '<p role="status">Walking through ' +
+          r.name +
+          '…</p>' +
+          actions(button('Arrive now', 'arrive', '', 'primary'), button('Stop walking', 'interact'))
+        : list || button('Enter the Orangery', 'visit', 'orangery', 'primary')) +
+    actions(button(icon('map') + ' Map', 'map'), button(icon('book') + ' Journal', 'book'))
+  near = current || table(seated()?.table || r.games[0])
+}
+function frame(now, r) {
+  if (soundscape && !settings.muted && !document.hidden && !film.open)
+    soundscape.update(r.id, me, !mode, data.match, clockNow())
+  if (!painted) {
+    painted = true
+    ready()
+  }
+  if (prevLoc !== r.id) {
+    prevLoc = r.id
+    $('#room').textContent = r.name
+    $('#location small').textContent = address(r.id)
+    $('#location').title = address(r.id, true) + ' · Open map'
+    document.title = address(r.id) + ' · ' + r.name
+    $('#markers').replaceChildren()
+    nearKey = null
+    hudKey = ''
+    for (let t of tables.filter((t) => t.room === r.id)) {
+      let e = (markers[t.id] = document.createElement('button'))
+      e.dataset.do = 'sit'
+      e.dataset.v = t.id
+      e.className = 'marker'
+      e.title = name(t.id) + (games[t.id] ? ' · ' + seats(games[t.id]) : '')
+      e.setAttribute('aria-label', e.title)
+      e.innerHTML =
+        '<i>' +
+        icon(t.id === 'crown' ? 'crown' : t.id === 'seal' ? 'diamond' : 'pieces') +
+        '</i><strong>' +
+        esc(name(t.id)) +
+        '</strong>'
+      $('#markers').appendChild(e)
+    }
+  }
+  if (!data.me) return
+  if (now - lastNet > 100) {
+    lastNet = now
+    sync()
+  }
+  let deadline = data.match?.deadline || data.match?.expires
+  if (deadline && !data.match.over && mode === 'match') {
+    const timer = $('#timer'),
+      left = Math.max(0, Math.ceil((deadline - clockNow()) / 1000))
+    const label = Math.floor(left / 60) + '∶' + String(left % 60).padStart(2, '0')
+    if (timer && timer.textContent !== label) timer.textContent = label
+    if (film.open && $('.filmhead p')) $('.filmhead p').textContent = 'Turn clock · ' + label
+  }
+  if (mode === 'season') {
+    for (const time of modal.querySelectorAll('[data-watch]')) {
+      const label = tableClock(Number(time.dataset.watch))
+      if (time.textContent !== label) time.textContent = label
+    }
+  }
+  if (mode) {
+    hudKey = ''
+    return
+  }
+  const cursor = seated()
+  if (cursor?.id !== lastRest || data.me.holding !== lastHolding) {
+    lastRest = cursor?.id
+    lastHolding = data.me.holding
+    const lifeButton = $('#nav [data-do=life]')
+    lifeButton.classList.toggle('occupied', !!cursor || !!lastHolding)
+    lifeButton.innerHTML = mark(lastHolding ? 'tea' : 'chair') + '<em>G</em>'
+    hudKey = nearKey = accessKey = ''
+  }
+  if (roomsOnly) return roomAccess(r)
+  const viewKey = [
+    me.x,
+    me.z,
+    me.yaw,
+    me.pitch,
+    innerWidth,
+    innerHeight,
+    walkingTo()?.x,
+    !!data.match,
+    !!data.lobby,
+    data.season?.day,
+    data.me.open,
+    socialStamp,
+    cursor?.id,
+  ].join('/')
+  if (viewKey === hudKey) return
+  hudKey = viewKey
+  let coords = String(Math.round((-me.yaw * 180) / Math.PI))
+  if (compass !== coords) {
+    compass = coords
+    let a = Number(coords),
+      s = ''
+    for (let i = Math.floor(a / 7.5) - 10; i <= Math.ceil(a / 7.5) + 10; i++) {
+      let k = ((i % 48) + 48) % 48
+      s +=
+        '<i style="left:' +
+        (i * 7.5 - a) * 0.76 +
+        '%" class="' +
+        (k % 6 ? '' : 'dir') +
+        '">' +
+        (k % 6 ? '' : ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][k / 6]) +
+        '</i>'
+    }
+    $('#compass div').innerHTML = s
+  }
+  let best = 99
+  const lastNear = near
+  near = null
+  // Coordinates are in CSS pixels, independent of internal WebGL scale.
+  const blocked = [],
+    margin = innerWidth <= 700 ? 12 : 22
+  const fits = (x, y, w, h) =>
+    x - w >= margin &&
+    x + w <= innerWidth - margin &&
+    y - h >= (innerHeight <= 560 ? 52 : 78) &&
+    y + h <= innerHeight - (innerHeight <= 560 ? 57 : 93) &&
+    !blocked.some((rect) => Math.abs(rect.x - x) < rect.w + w && Math.abs(rect.y - y) < rect.h + h)
+  const avoid = (x, y, w, h) => blocked.push({ x, y, w, h })
+  const focusRect = $('#focus').getBoundingClientRect()
+  if (focusRect.width)
+    avoid(
+      innerWidth / 2,
+      focusRect.y + focusRect.height / 2,
+      focusRect.width / 2 + 6,
+      focusRect.height / 2 + 6,
+    )
+  let shown = new Set()
+  for (let person of [...residents, ...list]) {
+    let npc = !!person.hint,
+      point = headFor(person) || placeById(person.rest) || person,
+      d = distance(cursor || me, point)
+    if (
+      person.id === data.me?.id ||
+      d > 15 ||
+      d < 0.8 ||
+      roomAt(point.x, point.z) !== r ||
+      !sight(cursor || me, point, r)
+    )
+      continue
+    const eyeY = point.y ?? level(point.x, point.z) + (person.rest ? 1.39 : 1.76)
+    let p = project(point.x, eyeY + 0.42, point.z)
+    const head = project(point.x, eyeY, point.z)
+    const extent = Math.max(12, (innerHeight * 0.152) / d)
+    if (head) avoid(head[0], head[1], extent, extent * 1.11)
+    if (!p || d > (npc ? 4 : 13)) continue
+    let label =
+      person.name +
+      (npc ? '  ·  Talk' : person.playing ? '  ·  Playing' : person.rest ? '  ·  Seated' : '')
+    const width = Math.min(109, Math.ceil(label.length * 3.95 + 13))
+    if (!fits(p[0], p[1], width, 16)) continue
+    avoid(p[0], p[1], width, 18)
+    let el = document.getElementById('tag' + person.id)
+    if (!el) {
+      el = document.createElement('button')
+      el.className = 'nameplate'
+      el.id = 'tag' + person.id
+      el.dataset.do = npc ? 'resident' : 'dm'
+      el.dataset.v = person.id
+      $('#markers').appendChild(el)
+    }
+    el.style.maxWidth = 2 * width + 'px'
+    if (el.textContent !== label) el.textContent = label
+    el.style.left = p[0] + 'px'
+    el.style.top = p[1] + 'px'
+    shown.add(el)
+  }
+  for (let e of document.querySelectorAll('.nameplate')) if (!shown.has(e)) e.remove()
+
+  let candidates = tables
+    .filter((t) => t.room === r.id)
+    .sort((a, b) => distance(me, a) - distance(me, b))
+  for (let t of candidates) {
+    let e = markers[t.id],
+      p = project(t.x, level(t.x, t.z) + (['crown', 'seal'].includes(t.id) ? 2.56 : 2.15), t.z),
+      d = distance(me, t)
+    // Anchor the caption above the pieces when the player tilts down at a table.
+    const edge = Math.min(innerHeight * 0.23, innerWidth < 700 ? 135 : 119)
+    if (me.pitch < 0 && (!p || p[1] < edge) && d < t.radius + 2.6) {
+      const felt = project(t.x, level(t.x, t.z) + 1.12, t.z)
+      if (felt) p = [felt[0], edge]
+    }
+    if (!p || !sight(me, t, r)) {
+      e.hidden = true
+      continue
+    }
+    const mid = Math.abs(p[0] / innerWidth - 0.5)
+    const bias = t === lastNear ? 0.32 : 0
+    const score = d + mid * 8 - bias
+    const closeEnough = d < t.radius + (t.id === 'crown' ? 5.44 : 3.7) + bias
+    if (closeEnough && mid < 0.33 + bias * 0.09 && score < best) {
+      near = t
+      best = score
+    }
+    // Keep the diamond independent of its tooltip and out of portraits.
+    const radius = innerHeight <= 560 ? 17 : 22
+    const y = [p[1], p[1] - 36, p[1] - 68].find((h) => fits(p[0], h, radius, radius))
+    e.hidden = y === undefined
+    if (e.hidden) continue
+    avoid(p[0], y, radius + 5, radius + 5)
+    e.style.left = Math.round(p[0]) + 'px'
+    e.style.top = Math.round(y) + 'px'
+    const shift = Math.min(innerWidth - 116, Math.max(116, p[0])) - p[0]
+    e.style.setProperty('--tip', shift + 'px')
+  }
+  if (cursor) {
+    near = table(cursor.table)
+    if (near) markers[near.id].hidden = true
+  }
+  const entrance =
+    r.id === 'promenade' && !near && !data.match && !data.season && !data.lobby && !walkingTo()
+  let w = walkingTo(),
+    key =
+      (entrance ? 'south' : near?.id || '') +
+      (cursor?.id || '') +
+      (near?.id === 'seal' && data.me.open ? 'open' : '') +
+      (w ? 'walking' : '') +
+      (data.match ? 'match' : data.lobby ? 'lobby' : data.season ? 'season' : '')
+  if (key !== nearKey) {
+    nearKey = key
+    for (let [id, e] of Object.entries(markers)) e.classList.toggle('near', id === near?.id)
+    let l = w
+      ? 'Stop walking'
+      : data.match
+        ? 'Return to match'
+        : data.lobby
+          ? 'Waiting table'
+          : data.season
+            ? 'Survival · Day ' + data.season.day
+            : near?.id === 'seal'
+              ? data.me.open
+                ? 'Enter vault'
+                : 'Inspect lock'
+              : entrance
+                ? 'Enter the Orangery'
+                : cursor
+                  ? 'Play'
+                  : 'Take a seat'
+    const showTitle = near && !w && !data.match && !data.lobby && !data.season
+    const target = showTitle
+      ? '<span class="target"><strong>' +
+        esc(name(near.id)) +
+        '</strong>' +
+        (games[near.id] ? '<span>' + seats(games[near.id]) + '</span>' : '') +
+        '</span>'
+      : ''
+    $('#focus').innerHTML = cursor
+      ? '<div class="guided seated">' +
+        (cursor.table || data.match || data.lobby || data.season
+          ? '<button class="key" data-do="interact">' +
+            target +
+            '<span class="verb"><kbd>E</kbd>' +
+            l +
+            '</span></button>'
+          : '') +
+        '<button class="key" data-do="rise"><kbd>C</kbd>Stand up</button></div>'
+      : w
+        ? '<div class="guided"><button class="key" data-do="arrive"><span class="target"><strong>' +
+          esc(w.id ? name(w.id) : w.guest || roomAt(w.x, w.z)?.name || 'Destination') +
+          '</strong><span>Arrive now</span></span></button><button class="key" data-do="interact" aria-label="Stop walking"><kbd>E</kbd>Stop</button></div>'
+        : key
+          ? '<button data-do="interact" class="key">' +
+            target +
+            '<span class="verb"><kbd>E</kbd>' +
+            l +
+            '</span></button>'
+          : ''
+    // Re-evaluate clearance once after the prompt changes size.
+    hudKey = ''
+  }
+}
+function sync() {
+  let sig = [me.x, me.z, me.yaw].join()
+  if (sig !== lastSent && socket.connected) {
+    lastSent = sig
+    send('move', { x: me.x, z: me.z, yaw: me.yaw })
+  }
+}
+function ready() {
+  if (loaded && painted) {
+    $('#loading').style.opacity = 0
+    setTimeout(() => ($('#loading').hidden = true), 490)
+  }
+}
+function portraitSession() {
+  close()
+  if (roomsOnly || !standForPortrait(data.me, data.me.open)) {
+    toast(
+      seated()
+        ? 'Stand up first to pose for a portrait.'
+        : 'Step into a little more open space and try again.',
+    )
+    return
+  }
+  mode = 'pose'
+  modal.hidden = false
+  $('#hud').hidden = true
+  modal.setAttribute('aria-label', 'Portrait camera')
+  modal.innerHTML =
+    '<div class="camera-tools">' +
+    button(icon('close'), 'close') +
+    button('Turn', 'turnPortrait') +
+    button('Zoom', 'lens') +
+    button('Wave', 'poseWave') +
+    button(mark('camera') + ' Save', 'savePortrait', '', 'primary') +
+    '</div>'
+  modal.querySelector('[data-do="close"]').setAttribute('aria-label', 'Close camera')
+  sync()
+}
+function close() {
+  leavePortrait()
+  mode = ''
+  modal.hidden = true
+  $('#hud').hidden = false
+  modal.innerHTML = ''
+  guideOpen = false
+  document.activeElement.blur()
+}
+function panel(id, tag, title, html, cls = '') {
+  leavePortrait()
+  document.body.classList.remove('clean')
+  if (['life', 'seating', 'service'].includes(id)) $('#toast').classList.remove('visible')
+  const same = mode === id && (id === 'lobby' || id === 'social' || id === 'season')
+  mode = id
+  stop()
+  modal.hidden = false
+  $('#hud').hidden = true
+  const markup =
+    '<section class="panel ' +
+    cls +
+    '">' +
+    closeBtn +
+    '<small>' +
+    tag +
+    '</small><h2>' +
+    title +
+    '</h2>' +
+    html +
+    '</section>'
+  if (same && modal.lastPanel === markup) return
+  const offset = same ? modal.firstElementChild?.scrollTop : 0
+  modal.setAttribute('aria-label', title.replace(/<[^>]*>/g, '').replaceAll('&amp;', '&'))
+  modal.lastPanel = markup
+  modal.innerHTML = markup
+  modal.firstElementChild.scrollTop = offset || 0
+}
+function approach(id) {
+  if (data.match || data.lobby || data.season) return resume()
+  if (seated()?.table === id) return seat(id)
+  if (id === 'eclipse' && !data.me.open) return toast('Find the locked gate in the Undercroft.')
+  let t = table(id)
+  if (!t) return
+  if (
+    distance(me, t) < t.radius + 2.4 &&
+    roomAt(me.x, me.z).id === t.room &&
+    sight(me, t, room(t.room))
+  ) {
+    seat(id)
+    return
+  }
+  close()
+  if (!walk(t, () => seat(id), data.me.open)) toast('The path is closed.')
+}
+const seats = (g) => (g.solo ? '1 player' : g.coop ? '2 players · Cooperative' : '2 players')
+const seating = (n, total) =>
+  n + ' of ' + total + ' seated · ' + (total - n) + ' ' + (total - n === 1 ? 'seat' : 'seats') + ' open'
+const learn = (id) => button(icon('play') + ' Watch how to play', 'watch', id, 'learn')
+const player = new window.VesperFilm()
+const film = player.dialog
+film.addEventListener('close', acousticState)
+function watch(id) {
+  if (!Object.hasOwn(games, id) || film.open) return
+  stop()
+  soundscape?.setEnabled(false)
+  player.show(games[id], {
+    muted: !!settings.muted,
+    clock: !!(data.match?.deadline || data.match?.expires) && !data.match.over,
+  })
+}
+function portrait(id) {
+  if (id === 'scale') return 'balance'
+  if (['bells', 'hunt', 'cube'].includes(id)) return 'timekeeper'
+  if (id === 'crown') return 'diadem'
+  if (
+    [
+      'dice',
+      'risk',
+      'race',
+      'twenty',
+      'difference',
+      'cubes',
+      'bound',
+      'weights',
+      'formula',
+      'sum',
+      'order',
+      'seven',
+      'oracle',
+      'small',
+      'bingo',
+    ].includes(id)
+  )
+    return 'bones'
+  if (
+    [
+      'river',
+      'draw',
+      'veil',
+      'stock',
+      'bid',
+      'claim',
+      'gems',
+      'ledger',
+      'pact',
+      'sow',
+      'doubt',
+      'stairs',
+      'memory',
+      'scale',
+      'bells',
+      'pairs',
+      'mirror',
+      'recall',
+    ].includes(id)
+  )
+    return 'stakes'
+  return 'ivories'
+}
+function seat(id) {
+  chosen = id
+  const spot = table(id)
+  me.yaw = seated()?.table === id ? seated().yaw : Math.atan2(me.x - spot.x, me.z - spot.z)
+  me.pitch = -0.228
+  sync()
+  tone('open')
+  if (id === 'seal')
+    return panel(
+      'seal',
+      'Undercroft',
+      'The sealed gate',
+      data.me.open
+        ? '<p>The passage is open.</p>' + button('Visit the Reliquary', 'sit', 'eclipse', 'primary')
+        : '<p>Three brass plates bear a numeral and a digit. Search the northern walls of the Library, Living Quarters and Prison Wing. Read them in numeral order.</p><form id="unlock"><input required maxlength="3" inputmode="numeric" placeholder="Three digits"><button class="btn primary">Unlock</button></form>',
+    )
+  life.join(id)
+  let g = games[id]
+  const art = portrait(id)
+  const partner = !g.solo && residents.find((a) => a.id === data.me.partner)
+  let content =
+    '<div class="displayCase ' +
+    art +
+    '" aria-hidden="true"><div class="engraving"></div><img src="/materials/' +
+    art +
+    '.webp" alt=""></div>' +
+    '<div class="players">' +
+    icon('social') +
+    '<b>' +
+    seats(g) +
+    '</b><span>' +
+    (g.solo ? 'Solo challenge' : g.coop ? 'Partner bot available' : 'Bot available') +
+    '</span></div><p>' +
+    esc(
+      id === 'crown'
+        ? 'Play each rank once. Highest wins crowns, lowest wins ash. Ties burn the prize. Score the most points over seven rounds.'
+        : g.rules,
+    ) +
+    '</p>' +
+    learn(id) +
+    (g.solo || g.coop ? '' : skillSelector()) +
+    '<div class="stack">' +
+    button(
+      (partner ? cameo(partner) : icon('diamond')) +
+        (g.solo
+          ? 'Begin challenge'
+          : partner
+            ? (g.coop ? 'Team with ' : 'Play against ') + esc(partner.name)
+            : g.coop
+              ? 'Practice with partner bot'
+              : 'Play against bot'),
+      'create',
+      'practice',
+      'primary',
+    )
+  if (!g.solo)
+    content += actions(
+      button('Open public table', 'create', 'open'),
+      button('Private table', 'create', 'private'),
+    )
+  content += '</div>' + (g.solo ? '' : joinRow())
+  if (id === 'crown')
+    content +=
+      '<div class="rule"></div>' + button(icon('trophy') + ' Survival tournament', 'setup', '', 'wide')
+  if (table(id).room === 'library')
+    content += button(icon('book') + ' Study all game rules', 'book', '', 'wide')
+  content +=
+    '<p class="recording">Moves saved for review' +
+    (data.receipt ? ' in this browser' : ' in your profile') +
+    '.</p>'
+  panel(
+    'seat',
+    address(id) + ' · ' + g.setting.room,
+    name(id),
+    content,
+    'seating' +
+      (id === 'crown'
+        ? ' royal-entry'
+        : ['timekeeper', 'balance'].includes(art)
+          ? ' station-entry chapter-' + g.setting.season
+          : ''),
+  )
+  skillReadout()
+}
+function joinRow() {
+  return '<form id="join"><input placeholder="Invite code" aria-label="Invite code" maxlength="8" required><button class="btn">Join table</button></form>'
+}
+function resume() {
+  if (data.match) matchView()
+  else if (data.lobby) lobby()
+  else if (data.season) season()
+  else if (walkingTo()) stop()
+  else if (near) approach(near.id === 'seal' && data.me.open ? 'eclipse' : near.id)
+  else if (roomAt(me.x, me.z)?.id === 'promenade') dispatch('visit', 'orangery')
+  else toast('Approach a table or select a destination on the map.')
+}
+function mapView() {
+  let r = roomAt(me.x, me.z)
+  panel(
+    'map',
+    address(r.id, true),
+    'World map',
+    '<p>Select a room to walk there. The south garden opens onto the Orangery.</p><div class="floor">' +
+      rooms
+        .map(
+          (a) =>
+            '<button style="grid-area:' +
+            (a.v + 4) +
+            ' / ' +
+            (a.u + 2) +
+            '" class="' +
+            (a === r ? 'here' : '') +
+            '" title="' +
+            address(a.id, true) +
+            '" data-do="visit" data-v="' +
+            a.id +
+            '"' +
+            (a === r ? ' aria-current="location"' : '') +
+            '>' +
+            (a.id === 'vault' && !data.me.open
+              ? ''
+              : '<img alt="" src="/materials/rooms/' + a.id + '.webp">') +
+            '<small>' +
+            ('S' + setting(a.id).season + ' · ' + a.roman) +
+            '</small><span>' +
+            (a.id === 'vault' && !data.me.open ? 'Sealed' : a.name) +
+            '</span></button>',
+        )
+        .join('') +
+      '</div>' +
+      actions(
+        button('Find a game', 'book'),
+        button('South Gardens', 'visit', 'promenade'),
+        button('Survival table', 'sit', 'crown'),
+      ),
+    'widepanel directory',
+  )
+}
+function journal(page = 'tables') {
+  openFolio(
+    {
+      games,
+      me: data.me,
+      esc,
+      panel,
+      select,
+      icon,
+      actions,
+      button,
+      learn,
+      seats,
+      settings,
+      storePreferences,
+    },
+    page,
+  )
+}
+function social() {
+  let other = list.filter((p) => p.id !== data.me.id)
+  panel(
+    'social',
+    'House network',
+    'Players & tables',
+    '<div class="stack"><small>Public tables</small>' +
+      data.available
+        .map((l) =>
+          button(
+            (l.config ? 'Survival' : name(l.game)) +
+              ' · ' +
+              esc(l.name) +
+              ' · ' +
+              seating(l.count, l.config?.count || 2) +
+              ' · Join',
+            'join',
+            l.key,
+          ),
+        )
+        .join('') +
+      (!data.available.length ? '<p>No open tables. Host one at any two-player game.</p>' : '') +
+      joinRow() +
+      '<small>Online  ·  ' +
+      list.length +
+      '</small>' +
+      other
+        .map(
+          (p) =>
+            '<div class="person"><b>' +
+            esc(p.name) +
+            '</b>  ·  ' +
+            esc(roomAt(p.x, p.z)?.name) +
+            (p.rest ? ' · ' + escapeLabel(placeById(p.rest)) : '') +
+            actions(
+              button('Walk over', 'meet', p.id),
+              button('Whisper', 'dm', p.id),
+              button(
+                data.me.allies.includes(p.id)
+                  ? 'End alliance'
+                  : data.me.offers.includes(p.id)
+                    ? 'Accept alliance'
+                    : 'Offer alliance',
+                'ally',
+                p.id,
+              ),
+              button('Give 1 piece', 'gift', p.id),
+            ) +
+            '</div>',
+        )
+        .join('') +
+      (!other.length
+        ? '<p>Invite a friend from a private table or choose a resident to play against.</p>'
+        : '') +
+      button('Meet the residents', 'cast') +
+      '</div>',
+  )
+}
+function showChat(id = '') {
+  chatTo = id
+  chatScope = currentScope()
+  let target = list.find((p) => p.id === id)
+  talk.hidden = false
+  talk.innerHTML =
+    '<button class="icon close" data-do="hideChat">' +
+    icon('close') +
+    '</button><h3>' +
+    esc(target ? 'To ' + target.name : 'Conversation') +
+    '</h3><div class="transcript"></div><form id="send">' +
+    (target
+      ? ''
+      : select('channel', [
+          ['Here', data.match || data.lobby ? 'Table' : data.season ? 'Season' : 'Room'],
+          ['House', 'House'],
+        ])) +
+    '<input required maxlength="240" placeholder="Message" autocomplete="off"><button class="btn">' +
+    icon('enter') +
+    '</button></form>'
+  renderChat()
+  $('#send input').focus()
+  keys.clear()
+}
+function renderChat() {
+  if (talk.hidden) return
+  let e = $('.transcript')
+  e.innerHTML =
+    chat
+      .map(
+        (m) =>
+          '<p><b>' +
+          esc(m.from) +
+          '</b> <span>' +
+          esc(m.channel) +
+          '</span><br>' +
+          esc(m.text) +
+          '</p>',
+      )
+      .join('') || '<p>No messages yet.</p>'
+  e.scrollTop = e.scrollHeight
+}
+function portraitOf(style) {
+  return '<img src="/materials/guest-' + style.id + '.webp" alt="">'
+}
+function wardrobe() {
+  const here = guestStyles[data.me.color] || guestStyles[0]
+  panel(
+    'wardrobe',
+    'Vesper · Dressing room',
+    'Your wardrobe',
+    '<div class="guest-styles">' +
+      guestStyles
+        .map(
+          (style) =>
+            '<button data-do="wear" data-v="' +
+            style.id +
+            '" aria-pressed="' +
+            (style === here) +
+            '" style="--dye:' +
+            style.dye +
+            ';--trim:' +
+            style.accent +
+            '">' +
+            portraitOf(style) +
+            '<b>' +
+            esc(style.name) +
+            '</b></button>',
+        )
+        .join('') +
+      '</div>' +
+      '<p role="status">Wearing ' +
+      esc(here.name) +
+      '. Other guests can see your outfit.</p>' +
+      actions(
+        button('Player profile', 'profile'),
+        !roomsOnly && !seated() ? button(mark('camera') + ' Pose', 'pose') : '',
+        button('Done', 'close', '', 'primary'),
+      ),
+    'wardrobe-panel',
+  )
+}
+function profile() {
+  panel(
+    'profile',
+    'Your identity',
+    'Player profile',
+    '<div class="identity">' +
+      portraitOf(guestStyles[data.me.color] || guestStyles[0]) +
+      '<h3>' +
+      esc(data.me.name) +
+      '</h3><p>' +
+      data.me.pieces +
+      ' pieces  ·  ' +
+      data.me.wins +
+      ' wins</p>' +
+      button(mark('wardrobe') + ' Wardrobe', 'wardrobe') +
+      '</div><form id="nickname"><input maxlength="18" required value="' +
+      esc(data.me.name) +
+      '"><button class="btn primary">Rename</button></form><p>Earn a piece for each win outside a tournament. Trade with anyone online through the players panel.</p>' +
+      '<div class="saveinfo"><small>Progress</small><p>' +
+      (storageUnavailable
+        ? 'Site storage unavailable. Keep this tab open to continue as this guest.'
+        : data.receipt
+          ? 'Preview saves your profile and practice games in this browser. Live multiplayer needs the same server.'
+          : 'Saved on the server. Keep this browser’s site data to return as the same guest.') +
+      '</p></div>' +
+      actions(
+        button('Match history', 'recordsPage', 0),
+        button('My record', 'book', 'record'),
+        button('Players & tables', 'social'),
+      ) +
+      (data.receipt
+        ? ''
+        : '<div class="saveinfo"><small>Bot training</small><p>Allow your moves from future matches to be included in training exports. Your name and chat are excluded.</p><button class="btn" data-do="training" aria-pressed="' +
+          !!data.me.training +
+          '">Training data · ' +
+          (data.me.training ? 'On' : 'Off') +
+          '</button></div>'),
+  )
+}
+modal.addEventListener('change', (e) => {
+  if (mode === 'settings' && ['quality', 'sensitivity', 'motion', 'travel'].includes(e.target.id)) {
+    if (unavailable && e.target.id === 'quality') {
+      e.target.value = 'rooms'
+      return toast('3D rendering needs WebGL 2.')
+    }
+    settings[e.target.id] = e.target.value
+    document.body.classList.toggle('still-motion', settings.motion === 'still')
+    preferences(settings)
+    storePreferences()
+  }
+})
+function hideInterface() {
+  if (roomsOnly) return toast('Room view keeps navigation visible.')
+  if (mode) close()
+  document.body.classList.toggle('clean')
+  if (document.body.classList.contains('clean')) toast('Press H or tap the scene to restore controls.')
+}
+function settingsPanel() {
+  panel(
+    'settings',
+    'Vesper   /   Controls',
+    'Settings',
+    '<details class="controls-note"><summary>Movement and shortcuts</summary><p>Open house actions with G. C sits nearby or stands up. Walk with WASD or the arrow keys. Hold Shift to run. Drag to look, or turn with Q and R. Page Up and Page Down tilt the camera. Home levels it.</p><p>On touch screens, steer with the left stick and swipe to look around. Choose a table marker or press E to interact. Use M for the map, J for the journal, P for guests and Enter for chat.</p></details>' +
+      '<div class="config"><label for="quality">Rendering</label>' +
+      select(
+        'quality',
+        [
+          ['auto', 'Automatic'],
+          ['fine', 'High detail'],
+          ['print', 'Native · up to 4K'],
+          ['speed', 'Performance'],
+          ['rooms', 'Room view'],
+        ],
+        unavailable ? 'rooms' : settings.quality || 'auto',
+      ) +
+      '<label for="sensitivity">Look speed</label>' +
+      select(
+        'sensitivity',
+        [
+          ['slow', 'Precise'],
+          ['normal', 'Normal'],
+          ['fast', 'Fast'],
+        ],
+        settings.sensitivity || 'normal',
+      ) +
+      '<label for="motion">Animation</label>' +
+      select(
+        'motion',
+        [
+          ['device', 'Follow device'],
+          ['still', 'Reduced'],
+        ],
+        settings.motion || 'device',
+      ) +
+      '<label for="travel">Guided travel</label>' +
+      select(
+        'travel',
+        [
+          ['walk', 'Walk'],
+          ['direct', 'Arrive instantly'],
+        ],
+        settings.travel || 'walk',
+      ) +
+      '</div>' +
+      mixer() +
+      actions(
+        button(settings.muted ? 'Sound off' : 'Sound on', 'sound'),
+        button('Hide interface · H', 'clean'),
+        button('Return to arena', 'spawn'),
+        button('Edit profile', 'profile'),
+      ),
+  )
+}
+const inbox = document.createElement('aside')
+inbox.id = 'inbox'
+inbox.hidden = true
+inbox.setAttribute('aria-live', 'polite')
+document.body.append(inbox)
+let incoming,
+  inviteKey = ''
+function refreshInvites() {
+  const busy = data.match || data.season || data.lobby
+  if (busy) incoming = null
+  const pending = data.invitations?.filter((i) => i.until > clockNow()) || []
+  const i = incoming || pending[0]
+  const sig = JSON.stringify([i, pending.length, !!busy, !!incoming])
+  if (sig === inviteKey) return
+  inviteKey = sig
+  inbox.hidden = !i || !!busy
+  if (inbox.hidden) return
+  inbox.innerHTML =
+    '<small>' +
+    esc(i.season ? 'Season invitation' : address(i.game)) +
+    (pending.length > 1 ? ' · ' + pending.length : '') +
+    '</small><h3>' +
+    esc(i.season ? 'Survival' : name(i.game)) +
+    '</h3><p>' +
+    esc(i.from || i.host) +
+    ' invited you' +
+    (i.season ? '' : ' to ' + esc(games[i.game]?.setting.room || 'the house')) +
+    ' · ' +
+    seating(i.count, i.capacity) +
+    '</p>' +
+    actions(
+      button('Accept', incoming ? 'acceptLink' : 'accept', i.key, 'primary'),
+      button('Decline', incoming ? 'declineLink' : 'decline', i.key),
+    )
+  tone('open')
+}
+setInterval(() => {
+  if (!inbox.hidden) refreshInvites()
+}, 1000)
+function inspectLink() {
+  const match = location.hash.match(/^#join=([a-f0-9]{8})$/i)
+  if (!match || !loaded) return
+  if (data.match || data.lobby || data.season)
+    return toast('Leave your current table before joining another.')
+  history.replaceState(null, '', location.pathname + location.search)
+  send('inspectInvite', { code: match[1] })
+}
+window.addEventListener('hashchange', inspectLink)
+socket.on('previewInvite', (i) => {
+  if (!i) return toast('Table closed, full or host offline.')
+  incoming = i
+  refreshInvites()
+})
+function inviteList() {
+  const el = $('#inviteList')
+  if (!el || !data.lobby) return
+  const guests = list.filter((p) => !p.busy && p.id !== data.me.id && !data.lobby.ids.includes(p.id))
+  const pending = new Set(data.lobby.sent?.map((invite) => invite.id))
+  const html =
+    guests
+      .map((p) => {
+        const sent = pending.has(p.id)
+        const label = sent ? 'Cancel invite' : 'Invite'
+        return (
+          '<div><span><img alt="" src="/mask.svg"><span><b>' +
+          esc(p.name) +
+          '</b><em>' +
+          (sent ? 'Invitation sent' : esc(roomAt(p.x, p.z)?.name || 'Vesper')) +
+          '</em></span></span>' +
+          '<button class="btn" data-do="' +
+          (sent ? 'withdraw' : 'invite') +
+          '" data-v="' +
+          esc(p.id) +
+          '" aria-label="' +
+          label +
+          ' ' +
+          esc(p.name) +
+          '">' +
+          label +
+          '</button></div>'
+        )
+      })
+      .join('') || '<p>No other players available. Share the link to bring someone in.</p>'
+  if (el.stamp !== html) {
+    el.innerHTML = html
+    el.stamp = html
+  }
+}
+async function shareLink(native) {
+  const l = data.lobby
+  if (!l) return
+  const url = location.origin + location.pathname + '#join=' + l.key
+  try {
+    if (native && navigator.share)
+      return await navigator.share({
+        title: 'Vesper',
+        text:
+          'Join my ' +
+          (l.config ? 'Survival' : name(l.game)) +
+          ' table · ' +
+          seating(l.ids.length, l.config?.count || 2),
+        url,
+      })
+    await navigator.clipboard.writeText(url)
+    toast('Invitation link copied.')
+  } catch (e) {
+    if (e.name !== 'AbortError') window.prompt('Copy your invitation link', url)
+  }
+}
+function lobby() {
+  let l = data.lobby,
+    total = l.config?.count || 2,
+    free = l.ids.length < total,
+    host = l.ids[0] === data.me.id
+  panel(
+    'lobby',
+    (l.private ? 'Private invitation' : 'Public table') +
+      ' · ' +
+      (l.config ? 'Survival' : address(l.game)),
+    l.config ? 'Survival lobby' : name(l.game),
+    '<div class="players"><b>' +
+      total +
+      ' players</b> · ' +
+      seating(l.ids.length, total) +
+      '</div>' +
+      '<p>' +
+      l.names
+        .map((name, i) => esc(name) + (l.online && !l.online.includes(l.ids[i]) ? ' (offline)' : ''))
+        .join('  ·  ') +
+      (l.config ? ' · Bots fill any empty seats at launch.' : ' · Starts when both seats are filled.') +
+      '</p>' +
+      (free
+        ? '<div class="row inviteCode"><div class="code">' +
+          l.key +
+          '</div>' +
+          button('Copy link', 'copyLink') +
+          (navigator.share ? button('Share', 'shareLink') : '') +
+          '</div><small>Invite a player</small><div id="inviteList"></div>'
+        : '') +
+      actions(
+        l.config && host ? button('Begin season', 'launch', '', 'primary') : '',
+        button('Chat', 'chat'),
+        button('Leave table', 'leaveLobby'),
+      ),
+  )
+  inviteList()
+}
+function setup() {
+  let ids = Object.values(games)
+    .filter((g) => !g.solo && !g.coop)
+    .map((g) => [g.id, g.name])
+  let options = (a) => a.map((k) => [k, k])
+  panel(
+    'setup',
+    'Grand Arena   /   Tournament',
+    'Survival',
+    '<p>3–8 players · Bots can fill open seats. Daily leaders earn two pieces. Last place loses one. Crown & Ash can seat everyone at once. Standings break ties by wins, then starting seed. Survive to the final to earn ten house pieces.</p><div class="config">' +
+      [
+        ['Players', 'count', options([3, 4, 5, 6, 7, 8]), 4],
+        ['Starting pieces', 'bank', options([1, 3, 5, 8]), 3],
+        ['Day one', 'first', ids, 'crown'],
+        ['Day two', 'second', ids, 'dice'],
+        ['Day three', 'third', ids, 'bid'],
+        ['Final', 'final', ids, 'crown'],
+        ['Elimination', 'duel', [['none', 'Last place out'], ...ids], 'stairs'],
+        [
+          'Crown & Ash',
+          'group',
+          [
+            ['yes', 'One shared table'],
+            ['no', 'Pairs'],
+          ],
+          'yes',
+        ],
+        [
+          'Exile trial',
+          'exile',
+          [
+            ['yes', 'One return each'],
+            ['no', 'Disabled'],
+          ],
+          'yes',
+        ],
+      ]
+        .map(([label, id, opts, v]) => '<label>' + label + select(id, opts, v) + '</label>')
+        .join('') +
+      '</div><p>The daily games repeat. The bottom two face the elimination game unless last place goes out directly. A win against the Keeper in exile grants one return.</p>' +
+      actions(
+        button('Play with bots', 'start', 'practice', 'primary'),
+        button('Invite friends', 'start', 'private'),
+        button('Public lobby', 'start', 'open'),
+      ),
+    'widepanel',
+  )
+}
+function tableClock(ms) {
+  const seconds = Math.max(0, Math.ceil((ms - clockNow()) / 1000))
+  return Math.floor(seconds / 60) + '∶' + String(seconds % 60).padStart(2, '0')
+}
+function watchTables(t) {
+  if (!t.running) {
+    const unready = (t.waiting || []).filter((id) => id !== data.me.id)
+    if (!unready.length) return ''
+    const names = unready
+      .map((id) => {
+        const m = t.members.find((p) => p.id === id)
+        return m ? esc(m.name) + (t.online?.includes(id) ? '' : ' (rejoining)') : ''
+      })
+      .filter(Boolean)
+    return '<div class="next-round" role="status">Waiting for ' + names.join(', ') + '</div>'
+  }
+  if (!t.tables?.length) return ''
+  return (
+    '<section class="score-rail" aria-label="Tournament scores">' +
+    t.tables
+      .map((table, i) => {
+        const { game, round, names, score, deadline, over } = table
+        const single = games[game]?.solo || games[game]?.coop
+        const clock =
+          deadline && !over
+            ? '<time data-watch="' +
+              Number(deadline) +
+              '" aria-label="Time remaining">' +
+              tableClock(deadline) +
+              '</time>'
+            : ''
+        return (
+          '<div><div class="pair-head"><small>Table ' +
+          (i + 1) +
+          ' · ' +
+          esc(name(game)) +
+          '</small><span>' +
+          (over ? 'Finished' : 'Round ' + Number(round)) +
+          '</span>' +
+          clock +
+          '</div>' +
+          '<div class="pair-line">' +
+          (single && games[game]?.coop
+            ? '<div><span>' + esc(names.join(' & ')) + '</span><b>' + Number(score[0]) + '</b></div>'
+            : names
+                .slice(0, single ? 1 : names.length)
+                .map(
+                  (who, j) => '<div><span>' + esc(who) + '</span><b>' + Number(score[j]) + '</b></div>',
+                )
+                .join('')) +
+          '</div></div>'
+        )
+      })
+      .join('') +
+    '</section>'
+  )
+}
+function season() {
+  let t = data.season,
+    done = t.phase === 'complete',
+    ready = t.ready.includes(data.me.id),
+    winner = t.members.find((m) => m.id === t.winner),
+    mine = mySeason()
+  let members = [...t.members].sort(
+    (a, b) =>
+      Number(b.alive) - Number(a.alive) || b.pieces - a.pieces || b.wins - a.wins || a.seed - b.seed,
+  )
+  let playing =
+    t.phase === 'main'
+      ? mine.alive
+      : t.phase === 'duel'
+        ? t.bottom.includes(mine.id)
+        : t.phase === 'exile'
+          ? t.out === mine.id
+          : mine.alive
+  let title = done
+    ? esc(winner.name) + ' wins'
+    : { main: 'Main match', duel: 'Death Room', exile: 'Exile trial', final: 'The final' }[t.phase]
+  let html = done
+    ? '<p>The season is complete. The champion earns ten house pieces.</p>'
+    : '<p>' +
+      name(t.next) +
+      '  ·  ' +
+      (t.running
+        ? 'Other matches are in progress.'
+        : !mine.alive
+          ? 'You have been eliminated. Follow the remaining rounds.'
+          : playing
+            ? 'You have a seat.'
+            : 'You are watching this round.') +
+      '</p>'
+  if (!done) html += watchTables(t)
+  if (t.phase === 'main' && t.config.group && t.next === 'crown')
+    html +=
+      '<p>All survivors share one table. Top scores gain two pieces, lowest scores lose one. A full tie is neutral.</p>'
+  html +=
+    '<table><thead><tr><th>Seed</th><th>Player</th><th>Wins</th><th>Pieces</th></tr></thead><tbody>' +
+    members
+      .map(
+        (m) =>
+          '<tr class="' +
+          (m.id === mine.id ? 'mine' : '') +
+          '"><td>' +
+          m.seed +
+          '</td><td>' +
+          esc(m.name) +
+          (m.id === mine.id ? ' · You' : '') +
+          (!m.alive
+            ? ' · Out'
+            : m.returned
+              ? ' · Returned'
+              : t.phase === 'duel' && t.bottom.includes(m.id)
+                ? ' · At risk'
+                : t.phase === 'exile' && t.out === m.id
+                  ? ' · Exiled'
+                  : '') +
+          '</td><td>' +
+          m.wins +
+          '</td><td>' +
+          m.pieces +
+          '</td></tr>',
+      )
+      .join('') +
+    '</tbody></table>'
+  html +=
+    '<div class="logs">' +
+    t.log
+      .slice(0, 5)
+      .map((a) => '<div>' + esc(a) + '</div>')
+      .join('') +
+    '</div>'
+  html += actions(
+    done
+      ? button('Return to the house', 'end', '', 'primary')
+      : t.running
+        ? ''
+        : button(
+            ready ? 'Ready' : playing ? 'Start ' + name(t.next) : 'Advance round',
+            'ready',
+            '',
+            'primary',
+          ),
+    button('Chat', 'chat'),
+    done ? '' : button('Explore', 'close'),
+    done || t.running ? '' : button('Leave season', 'confirmEnd'),
+  )
+  panel('season', 'Survival   /   Day ' + t.day, title, html, 'standings')
+  const start = $('.standings [data-do=ready]')
+  if (start && t.waiting && t.waiting.length && (ready || !playing)) start.disabled = true
+}
+const arrangements = [
+  [],
+  [4],
+  [1, 7],
+  [1, 4, 7],
+  [0, 2, 6, 8],
+  [0, 2, 4, 6, 8],
+  [0, 2, 3, 5, 6, 8],
+  [0, 2, 3, 4, 5, 6, 8],
+]
+const suits = {
+  '♦': 'M12 1Q15 7 22 12Q15 17 12 23Q9 17 2 12Q9 7 12 1ZM12 3V20L19 12Z',
+  '♥': 'M12 22C9 17 1 11 1 7C1 1 9 0 12 6C15 0 23 1 23 7C23 11 15 17 12 22Z',
+  '♠': 'M12 1C10 5 1 10 1 15C1 21 9 21 11 16Q11 21 7 23H17Q13 21 13 16C16 21 23 21 23 15C23 10 14 5 12 1Z',
+  '♣': 'M11 16C8 23 -1 19 1 13Q3 8 9 11C0 -2 24 -2 15 11Q21 8 23 13C25 19 16 23 13 16Q13 21 17 23H7Q11 21 11 16Z',
+}
+const ink = (suit) =>
+  '<svg aria-hidden="true" class="suit" viewBox="0 0 24 24"><path fill-rule="nonzero" d="' +
+  suits[suit] +
+  '"/></svg>'
+function actionFace(a) {
+  const label = String(a.label),
+    card = /^(10|[1-9ATJQK])([♠♣♥♦])$/.exec(label)
+  const die = '⚀⚁⚂⚃⚄⚅'.indexOf(label) + 1
+  if (card && a.kind === 'card') {
+    const [, rank, suit] = card,
+      points = arrangements[Number(rank)]
+    let pips =
+      points?.length > 1
+        ? points
+            .map(
+              (k) =>
+                '<i style="grid-area:' +
+                (1 + Math.floor(k / 3)) +
+                ' / ' +
+                (1 + (k % 3)) +
+                '" class="' +
+                (k > 5 ? 'lower' : '') +
+                '">' +
+                ink(suit) +
+                '</i>',
+            )
+            .join('')
+        : ''
+    return (
+      '<span class="rank">' +
+      rank +
+      suit +
+      '</span><span class="pips" aria-hidden="true">' +
+      pips +
+      '</span><span class="rank" aria-hidden="true">' +
+      rank +
+      suit +
+      '</span><b class="single" aria-hidden="true">' +
+      (points
+        ? (points.length === 1 ? '<span class="monogram"></span>' : '') + ink(suit)
+        : rank + suit) +
+      '</b>'
+    )
+  }
+  if (a.kind === 'die' && die > 0 && die <= 6) {
+    const pips = [[4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]][die - 1]
+    return (
+      '<span class="diceFace" aria-label="Die showing ' +
+      die +
+      '">' +
+      pips
+        .map((k) => '<i style="grid-area:' + (1 + Math.floor(k / 3)) + ' / ' + (1 + (k % 3)) + '"></i>')
+        .join('') +
+      '</span>'
+    )
+  }
+  return esc(label)
+}
+function prize(v) {
+  const ash = v.text.startsWith('♨')
+  return (
+    '<span class="prize ' +
+    (ash ? 'ash' : '') +
+    (v.lit ? ' lit' : v.done ? ' spent' : '') +
+    '" aria-label="' +
+    (ash ? 'Ash ' : 'Crown ') +
+    v.text.slice(2) +
+    (v.lit ? ', current' : v.done ? ', played' : '') +
+    '">' +
+    icon(ash ? 'ash' : 'crown') +
+    '<b>' +
+    v.text.slice(2) +
+    '</b></span>'
+  )
+}
+// Only decorate public state. Each legal move and its id come from the match.
+function stripItem(item) {
+  const value = String(item.text)
+  const card = /^(10|[1-9ATJQK])([♠♣♥♦])$/.exec(value)
+  const state = item.lit ? ' lit' : item.done ? ' spent' : ''
+  if (card) {
+    const [, rank, suit] = card
+    return (
+      '<span class="chip shared-card ' +
+      (/[♦♥]/.test(suit) ? 'red' : 'black') +
+      state +
+      '"><b>' +
+      rank +
+      '</b>' +
+      ink(suit) +
+      '<span class="suit-name">' +
+      suit +
+      '</span></span>'
+    )
+  }
+  return (
+    '<span class="chip' +
+    state +
+    '"' +
+    (item.lit ? ' aria-current="step"' : '') +
+    '>' +
+    esc(value) +
+    '</span>'
+  )
+}
+function equation(value) {
+  const stones = { '★': 'star', '◆': 'gem', '▲': 'ruby' }
+  return String(value)
+    .split(' ')
+    .map((k) => (stones[k] ? '<i class="weight ' + stones[k] + '">' + k + '</i>' : esc(k)))
+    .join(' ')
+}
+function chairAvailable(m) {
+  return (
+    m?.id === 'crown' &&
+    seated()?.table === 'crown' &&
+    !roomsOnly &&
+    !guideOpen &&
+    m.names.length === 2 &&
+    !m.over
+  )
+}
+function fromChair() {
+  return mode === 'match' && settings.fromChair && chairAvailable(data.match)
+}
+function matchView() {
+  let m = data.match,
+    g = games[m.id],
+    i = m.seat,
+    opp = 1 - i
+  let group = m.names.length > 2
+  let win = m.winner === (g.coop ? 0 : i),
+    solo = g.solo
+  let title =
+    m.over && group
+      ? 'Table results'
+      : m.over
+        ? m.winner === -1
+          ? 'Draw'
+          : win
+            ? solo
+              ? 'Solved'
+              : g.coop
+                ? 'Shared victory'
+                : 'Victory'
+            : solo
+              ? 'Challenge ended'
+              : 'Defeat'
+        : g.name
+  // Private rematch state is supplied only while both guests are at this table.
+  const next = m.rematch
+  const again =
+    !m.over || data.season
+      ? ''
+      : !next
+        ? button('Play again', 'again')
+        : next.requested
+          ? button('Cancel request', 'rematch')
+          : !next.online
+            ? '<button class="btn" data-do="rematch" disabled title="Waiting for the other guest to reconnect">Guest offline</button>'
+            : button(
+                next.offered ? 'Accept rematch' : 'Rematch',
+                'rematch',
+                '',
+                next.offered ? 'offer' : '',
+              )
+  if (m.id === 'crown') {
+    present(
+      m,
+      crownTable(m, {
+        where: address(m.id),
+        seatAvailable: chairAvailable(m),
+        atChair: settings.fromChair && chairAvailable(m),
+        esc,
+        button,
+        actions,
+        icon,
+        learn,
+        prize,
+        rules: guideOpen,
+        season: data.season,
+        heading: title,
+        again,
+      }),
+    )
+    return dressTable(modal.firstElementChild, m, actionFace)
+  }
+  let card = memoryKey !== m.key + m.round && m.memorize && m.play
+  const sealed =
+    m.id === 'dice' && m.sealedLabel ? 'Die ' + ('⚀⚁⚂⚃⚄⚅'.indexOf(m.sealedLabel) + 1) : m.sealedLabel
+  let turn = m.over
+    ? m.summary
+    : m.play
+      ? m.turn === -1
+        ? 'Seal your move'
+        : 'Your turn'
+      : m.turn === -1
+        ? (sealed ?? 'Move') + ' sealed · Waiting'
+        : g.coop
+          ? 'Partner’s turn'
+          : 'Opponent’s turn'
+  let top =
+    '<div class="seatTop">' +
+    button(icon('back') + ' House', 'close') +
+    '<small>' +
+    address(m.id) +
+    '   /   ' +
+    (m.over ? g.name : 'Round ' + m.round + (m.of ? ' of ' + m.of : '')) +
+    '</small>' +
+    actions(
+      '<button class="btn" data-do="chat" aria-label="Chat">' + icon('chat') + '</button>',
+      button(icon('book') + ' Rules', 'rules'),
+    ) +
+    '</div>'
+  let status =
+    '<div class="matchTitle"><small class="mobile-edition">' +
+    address(m.id) +
+    (m.over ? ' · ' + esc(g.name) : ' · Round ' + m.round) +
+    '</small><h2>' +
+    title +
+    '</h2><span role="status">' +
+    esc(turn) +
+    ' <b id="timer"></b></span></div>'
+  let score = (p) =>
+    '<div class="rival ' +
+    (p === i ? 'you' : '') +
+    '"><span>' +
+    (p === i ? 'You' : esc(m.names[p])) +
+    '</span><strong>' +
+    m.score[p] +
+    '</strong></div>'
+  let center = group
+    ? '<div class="score group">' + m.names.map((_, p) => score(p)).join('') + '</div>'
+    : '<div class="score">' + score(i) + (solo ? '' : score(opp)) + '</div>'
+  if (guideOpen)
+    center +=
+      '<div class="rules"><h3>' +
+      g.name +
+      '</h3><p>' +
+      g.rules +
+      '</p>' +
+      actions(learn(m.id), button('Back to game', 'rules')) +
+      '</div>'
+  else if (card)
+    center +=
+      '<div class="hint">Remember these positions in order.</div><div class="hand memorize">' +
+      m.memorize
+        .map(
+          (v, k) =>
+            '<span class="card' +
+            (/[♦♥]/.test(v) ? ' red' : '') +
+            '"><small>' +
+            (k + 1) +
+            '</small>' +
+            esc(String(v).replace(/^T(?=[♠♣♥♦])/, '10')) +
+            '</span>',
+        )
+        .join('') +
+      '</div>' +
+      button('Turn over', 'hideCards', '', 'primary')
+  else {
+    let moves = new Set(m.actions.map((a) => a.id))
+    let playBtn = (a) =>
+      button(actionFace(a), 'act', a.id, (a.kind || 'move') + (/[♦♥]/.test(a.label) ? ' red' : ''))
+    let hands = m.actions.filter((a) => a.kind !== 'cell')
+    if (['scale', 'rect', 'cubes', 'sum', 'pyramid', 'mirror', 'tower', 'magic'].includes(m.id))
+      hands.sort((a, b) => Number(a.id) - Number(b.id))
+    if (!m.over && ['bells', 'scale', 'bid'].includes(m.id)) {
+      const object = { bells: 'timekeeper', scale: 'balance', bid: 'stakes' }[m.id]
+      center += '<img class="instrument" alt="" src="/materials/' + object + '.webp">'
+    }
+    if (m.hint && !m.over) center += '<h3 class="hint">' + esc(m.hint) + '</h3>'
+    if (m.strip?.length)
+      center += '<div class="row wrap strip">' + m.strip.map(stripItem).join('') + '</div>'
+    if (m.cols) {
+      let n = m.cols,
+        lines = m.lines
+          ? '<svg class="lines" viewBox="0 0 ' +
+            n +
+            ' ' +
+            n +
+            '">' +
+            m.lines
+              .map(
+                ([a, b]) =>
+                  '<line x1="' +
+                  ((a % n) + 0.5) +
+                  '" y1="' +
+                  (Math.floor(a / n) + 0.5) +
+                  '" x2="' +
+                  ((b % n) + 0.5) +
+                  '" y2="' +
+                  (Math.floor(b / n) + 0.5) +
+                  '" stroke="#3c271c" stroke-width=".044"/>',
+              )
+              .join('') +
+            '</svg>'
+          : ''
+      center +=
+        '<div class="grid ' +
+        (['eclipse', 'relay'].includes(m.id) ? 'lights ' : '') +
+        (lines ? 'linked' : '') +
+        '" style="--n:' +
+        n +
+        ';--rows:' +
+        Math.ceil(m.cells.length / n) +
+        '">' +
+        lines +
+        m.cells
+          .map((c, index) => {
+            let can = moves.has(c.id),
+              flag = m.id === 'flags' ? signal(c.text) : null,
+              token = ['○', '●'].includes(c.text)
+            return (
+              '<button ' +
+              (can ? 'data-do="act" data-v="' + c.id + '"' : 'disabled') +
+              ' aria-label="' +
+              cellName(index, n) +
+              ' ' +
+              esc(flag?.description ?? c.text) +
+              '" class="cell ' +
+              (c.lit ? 'lit ' : '') +
+              (c.text === '☀' ? 'glowing ' : '') +
+              (lines && !c.text ? 'empty' : '') +
+              '">' +
+              (flag
+                ? '<img class="signal" src="' + flag.file + '" alt="">'
+                : token
+                  ? '<i class="stone ' + (c.text === '●' ? 'black' : '') + '"></i>'
+                  : m.id === 'scale'
+                    ? equation(c.text)
+                    : esc(c.text)) +
+              '</button>'
+            )
+          })
+          .join('') +
+        '</div>'
+    }
+    if (!m.over && m.prompt && (m.play || m.id !== 'river')) center += '<p>' + esc(m.prompt) + '</p>'
+    if (hands.length) center += '<div class="hand">' + hands.map(playBtn).join('') + '</div>'
+    else if (!m.play && !m.over && !m.cols)
+      center += '<div class="hand"><span class="card reverse">' + icon('diamond') + '</span></div>'
+    if (m.over)
+      center += actions(
+        button(
+          data.season ? 'Standings' : 'Return to world',
+          'dismiss',
+          '',
+          next?.offered && next.online ? '' : 'primary',
+        ),
+        button('Review moves', 'review', m.key),
+        again,
+      )
+  }
+  let logs = '<div class="logs">' + m.log.map((x) => '<div>' + esc(x) + '</div>').join('') + '</div>'
+  let bottom =
+    '<div class="seatBottom">' +
+    logs +
+    (m.over
+      ? ''
+      : group
+        ? button(m.auto ? 'Take control' : 'Auto-play', 'autoplay')
+        : button('Resign', 'confirmResign')) +
+    '</div>'
+  let surface = ['Poker', 'Bluff', 'Sealed cards', 'Prediction'].includes(g.genre)
+    ? 'wine'
+    : [
+          'Memory',
+          'Arithmetic',
+          'Deduction',
+          'Logic',
+          'Knowledge',
+          'Counting',
+          'Observation',
+          'Wordplay',
+        ].includes(g.genre)
+      ? 'slate'
+      : g.genre === 'Auction'
+        ? 'umber'
+        : 'jade'
+  if (data.season?.phase === 'duel') surface = 'slate'
+  const markup =
+    '<div class="tabletop inlaid ' +
+    (g.style || surface) +
+    (['bells', 'bid', 'bingo', 'gems', 'bound'].includes(m.id) ? ' auction' : '') +
+    '" data-game="' +
+    m.id +
+    '">' +
+    top +
+    status +
+    '<div class="felt">' +
+    center +
+    '</div>' +
+    bottom +
+    '</div>'
+  present(m, markup)
+  dressTable(modal.firstElementChild, m, actionFace)
+}
+function present(m, markup) {
+  leavePortrait()
+  document.body.classList.remove('clean')
+  mode = 'match'
+  stop()
+  modal.hidden = false
+  $('#hud').hidden = true
+  modal.setAttribute('aria-label', games[m.id]?.name || 'Vesper')
+  const previous = modal.querySelector('.tabletop')
+  const focus = document.activeElement
+  const activeMove = focus?.matches('[data-do="act"]') ? focus.dataset.v : null
+  let scroll = previous?.scrollTop ?? 0
+  // The network may repeat the same private view during someone else's move.
+  if (previous && modal.lastTable === markup) return
+  modal.innerHTML = markup
+  modal.lastTable = markup
+  if (previous && modal.tableKey === m.key) modal.firstElementChild.classList.add('carried')
+  modal.tableKey = m.key
+  modal.firstElementChild.scrollTop = scroll
+  if (activeMove != null)
+    modal
+      .querySelector('[data-do="act"][data-v="' + CSS.escape(activeMove) + '"]')
+      ?.focus({ preventScroll: true })
+}
+function cameo(npc) {
+  return '<span class="cameo"><img src="/materials/cast-' + npc.id + '.webp" alt=""></span>'
+}
+function residentList() {
+  panel(
+    'residentList',
+    'Vesper · Practice partners',
+    'The residents',
+    '<p>Visit a resident to hear a clue or choose a practice partner.</p>' +
+      '<div class="people-grid">' +
+      residents
+        .map((npc) => {
+          const partner = npc.id === data.me.partner
+          const loc = roomAt(npc.x, npc.z)
+          return (
+            '<button data-do="findResident" data-v="' +
+            npc.id +
+            '"' +
+            (partner ? ' class="partner"' : '') +
+            '>' +
+            cameo(npc) +
+            '<span><strong>' +
+            esc(npc.name) +
+            '</strong><span>' +
+            esc(loc.name) +
+            '</span><em>' +
+            (partner ? 'Your partner' : 'Season ' + setting(loc.id).season) +
+            '</em></span></button>'
+          )
+        })
+        .join('') +
+      '</div>',
+    'people-book',
+  )
+}
+function meet(id) {
+  const npc = residents.find((r) => r.id === id)
+  if (!npc) return
+  function hello() {
+    me.yaw = Math.atan2(me.x - npc.x, me.z - npc.z)
+    me.pitch = -0.13
+    sync()
+    resident(npc.id)
+  }
+  close()
+  // Use the same checked route as a physical table, even in Room view.
+  if (!walk({ x: npc.x, z: npc.z, guest: npc.name }, hello, data.me.open)) toast('This path is closed.')
+}
+function resident(id) {
+  greet(id)
+  const npc = residents.find((n) => n.id === id),
+    h = data.me.history?.[id]
+  let memory = h
+    ? '<p>We have played ' +
+      h.played +
+      ' ' +
+      (h.played === 1 ? 'match' : 'matches') +
+      '. You won ' +
+      h.wins +
+      '. Our last table was ' +
+      name(h.last) +
+      '. ' +
+      (h.pact == null ? '' : h.pact ? 'I remember your betrayal.' : 'You kept our last pact.') +
+      '</p>'
+    : ''
+  panel(
+    'resident',
+    'Resident of ' + roomAt(npc.x, npc.z).name,
+    npc.name,
+    '<div class="resident-portrait">' +
+      cameo(npc) +
+      '<blockquote>“' +
+      esc(npc.hint) +
+      '”</blockquote></div>' +
+      memory +
+      actions(
+        button(
+          data.me.partner === id ? 'Release partner' : 'Choose as practice partner',
+          'partner',
+          id,
+          'primary',
+        ),
+        button('Visit ' + name(npc.game), 'sit', npc.game),
+      ),
+    'conversation',
+  )
+}
+function dispatch(verb, val) {
+  if (verb === 'act') {
+    if (data.match) awaken()?.playAction?.(data.match, val)
+  } else if (verb !== 'sound') tone('click')
+  if (life.dispatch(verb, val)) return
+  switch (verb) {
+    case 'perspective':
+      if (chairAvailable(data.match)) {
+        settings.fromChair = !settings.fromChair
+        storePreferences()
+        me.yaw = seated().yaw
+        me.pitch = -0.135
+        matchView()
+      }
+      break
+    case 'recordsPage':
+      return historyView.open('', Number(val) || 0)
+    case 'review':
+      return historyView.open(val)
+    case 'swapRank':
+      return historyView.swap(val)
+    case 'practiceAnswer':
+      return historyView.rehearse(val)
+    case 'rehearse':
+      return historyView.rehearse()
+    case 'reviewStep':
+      return historyView.step(Number(val))
+    case 'downloadReview':
+      return historyView.download()
+    case 'training':
+      return send('training', { enabled: !data.me.training })
+    case 'watch':
+      return watch(val)
+    case 'stopFilm':
+      return film.close()
+    case 'withdraw':
+    case 'invite':
+      return send(verb, { to: val })
+    case 'copyLink':
+      return shareLink(false)
+    case 'shareLink':
+      return shareLink(true)
+    case 'acceptLink':
+    case 'accept':
+      talk.hidden = true
+      if (film.open) film.close()
+      incoming = null
+      send('join', { code: val, invited: verb === 'accept' })
+      refreshInvites()
+      break
+    case 'decline':
+      return send('decline', { code: val })
+    case 'declineLink':
+      incoming = null
+      refreshInvites()
+      break
+    case 'cast':
+      return residentList()
+    case 'findResident':
+      return meet(val)
+    case 'resident':
+      resident(val)
+      break
+    case 'partner':
+      sync()
+      send(verb, { to: val })
+      close()
+      break
+    case 'sound':
+      settings.muted = !settings.muted
+      acousticState()
+      soundscape?.setMix?.(settings)
+      sounds()
+      tone()
+      if (mode === 'settings') settingsPanel()
+      break
+    case 'settings':
+      settingsPanel()
+      break
+    case 'clean':
+      hideInterface()
+      break
+    case 'spawn':
+      placeMe(0, 7.32)
+      sync()
+      close()
+      break
+    case 'close':
+      close()
+      break
+    case 'map':
+      mapView()
+      break
+    case 'book':
+      journal(val || 'tables')
+      break
+    case 'social':
+      social()
+      break
+    case 'pose':
+      return portraitSession()
+    case 'poseWave':
+      return send('gesture', { id: 'wave' })
+    case 'savePortrait':
+      return saveCamera()
+    case 'turnPortrait':
+      changeLens(true)
+      sync()
+      return
+    case 'lens':
+      return changeLens(false)
+    case 'wardrobe':
+      wardrobe()
+      return
+    case 'wear':
+      if (mode === 'wardrobe') send('wardrobe', { id: Number(val) })
+      return
+    case 'profile':
+      profile()
+      break
+    case 'visit': {
+      let r = room(val)
+      if (val === 'vault' && !data.me.open) return approach('seal')
+      close()
+      if (roomAt(me.x, me.z) === r) return
+      const landmark = ['orangery', 'promenade', 'mint', 'horology'].includes(r.id)
+      if (
+        !walk(
+          { x: r.x, z: r.z + (landmark ? 9 : 4) },
+          landmark
+            ? () => {
+                me.yaw = 0
+                me.pitch = r.id === 'promenade' ? 0.165 : 0.15
+              }
+            : null,
+          data.me.open,
+        )
+      )
+        toast('Path unavailable. Try a table in the journal.')
+      break
+    }
+    case 'sit':
+      approach(val)
+      break
+    case 'arrive':
+      if (arrive(data.me.open)) sync()
+      break
+    case 'interact':
+      resume()
+      break
+    case 'hideChat':
+      talk.hidden = true
+      break
+    case 'chat':
+      showChat()
+      break
+    case 'dm':
+      close()
+      showChat(val)
+      break
+    case 'ally':
+    case 'gift':
+      send(verb, { to: val })
+      break
+    case 'create':
+      sync()
+      send(verb, {
+        mode: val,
+        game: chosen,
+        ...(val === 'practice' && $('#skill') ? { skill: $('#skill').value } : {}),
+      })
+      break
+    case 'join':
+      send(verb, { code: val })
+      break
+    case 'setup':
+      setup()
+      break
+    case 'start': {
+      let read = (s) => $('#' + s).value
+      let config = {
+        group: read('group') === 'yes',
+        count: +read('count'),
+        pieces: +read('bank'),
+        playlist: ['first', 'second', 'third'].map(read),
+        final: read('final'),
+        duel: read('duel'),
+        exile: read('exile') === 'yes',
+        knockout: read('duel') !== 'none',
+      }
+      sync()
+      send('create', { mode: val, game: 'crown', config })
+      break
+    }
+    case 'act':
+      if (data.match) send('act', { key: data.match.key, rev: data.match.rev, id: val })
+      break
+    case 'rules':
+      guideOpen = !guideOpen
+      matchView()
+      break
+    case 'hideCards':
+      memoryKey = data.match.key + data.match.round
+      matchView()
+      break
+    case 'rematch': {
+      const m = data.match
+      if (m?.over && m.rematch) send(verb, { key: m.key, request: !m.rematch.requested })
+      break
+    }
+    case 'again': {
+      let id = data.match.id
+      send('dismiss')
+      close()
+      setTimeout(() => approach(id), 180)
+      break
+    }
+    case 'confirmEnd':
+      panel(
+        'confirm',
+        'Survival',
+        'Leave the season?',
+        '<p>A bot will take your place. This cannot be undone.</p>' +
+          actions(button('Keep playing', 'interact'), button('Leave', 'end')),
+      )
+      break
+    case 'confirmResign':
+      panel(
+        'confirm',
+        'Current table',
+        'Concede this match?',
+        actions(button('Keep playing', 'interact'), button('Resign', 'resign')),
+      )
+      break
+    case 'autoplay':
+    case 'end':
+    case 'resign':
+    case 'leaveLobby':
+    case 'launch':
+    case 'dismiss':
+    case 'ready':
+      send(verb)
+      break
+  }
+}
+document.addEventListener('click', (e) => {
+  let b = e.target.closest('[data-do]')
+  if (b && data.me) dispatch(b.dataset.do, b.dataset.v)
+  else if (e.target === modal) close()
+})
+document.addEventListener('submit', (e) => {
+  e.preventDefault()
+  let f = e.target,
+    v = f.querySelector('input').value.trim()
+  if (!v) return
+  if (f.id === 'join') send('join', { code: v })
+  if (f.id === 'unlock') {
+    sync()
+    send('unlock', { code: v })
+  }
+  if (f.id === 'nickname') {
+    send('name', { name: v })
+    close()
+  }
+  if (f.id === 'send') {
+    const channel = $('#channel')?.value
+    if (!chatTo && channel === 'Here' && chatScope !== currentScope()) {
+      toast('You changed tables. Reopen chat to choose who receives this message.')
+      return
+    }
+    if (!send('chat', { to: chatTo, text: v, channel, scope: chatScope })) return
+    f.querySelector('input').value = ''
+    tone('send')
+  }
+})
+const historyView = reviews({
+  socket,
+  send,
+  getData: () => data,
+  mode: () => mode,
+  panel,
+  esc,
+  button,
+  actions,
+  icon,
+  name,
+  toast,
+})
+socket.on('welcome', ({ token, catalog, feed }) => {
+  clearTimeout(reconnectNotice)
+  resuming = loaded && socket.auth.token === token
+  if (loaded) lastSent = ''
+  if (socket.auth.token !== token) {
+    delete socket.auth.receipt
+    session.removeItem('vesperReceipt')
+    local.removeItem('vesperReceipt')
+  }
+  try {
+    session.vesper = token
+    local.vesper = token
+  } catch {
+    storageUnavailable = true
+  }
+  socket.auth.token = token
+  for (let g of catalog) games[g.id] = g
+  if (resuming) {
+    const seen = new Set(chat.map((m) => m.id))
+    chat = [...chat, ...feed.filter((m) => m.id && !seen.has(m.id))].slice(-80)
+  } else chat = feed
+  renderChat()
+  prevLoc = ''
+})
+socket.on('people', (a) => {
+  life.peers(list, a)
+  const chairsChanged = list.map((g) => g.rest).join() !== a.map((g) => g.rest).join()
+  list = a
+  if (chairsChanged && mode === 'seating') life.seating()
+  if (mode === 'lobby') inviteList()
+  socialStamp = a.map((p) => [p.id, p.x, p.z, p.name, p.playing, p.rest, p.motion?.at].join()).join('|')
+  people(a.filter((p) => p.id !== data.me?.id))
+})
+socket.on('notice', toast)
+socket.on('chat', (m) => {
+  chat.push(m)
+  if (chat.length > 80) chat.shift()
+  if (talk.hidden) toast(m.from + ' · ' + m.text)
+  renderChat()
+})
+socket.on('disconnect', (reason) => {
+  synchronized = false
+  clearTimeout(renewal)
+  clearTimeout(reconnectNotice)
+  if (reason === 'io server disconnect')
+    toast('This guest is active in another tab. Use a separate browser profile for a second guest.')
+  else
+    reconnectNotice = setTimeout(() => {
+      if (!socket.connected) toast('Reconnecting…')
+    }, 1250)
+})
+socket.on('state', (s) => {
+  const restored = !synchronized
+  synchronized = true
+  if (Number.isFinite(s.now)) serverOffset = s.now - Date.now()
+  submitPending(s)
+  resuming = false
+  if (s.receipt) {
+    socket.auth.receipt = s.receipt
+    try {
+      session.vesperReceipt = s.receipt
+      if (local.vesper === socket.auth.token) local.vesperReceipt = s.receipt
+    } catch {
+      toast('Browser storage full. Keep this tab open.')
+    }
+  }
+  let old = data
+  data = s
+  historyView.connected(s.me.id, restored)
+  refreshInvites()
+  if (mode === 'profile' && old.me?.training !== s.me.training) profile()
+  if (film.open && s.match?.key !== old.match?.key) film.close()
+  if (!loaded) {
+    loaded = true
+    if (storageUnavailable) toast('Site storage unavailable. Keep this tab open to keep playing.')
+    inspectLink()
+    placeMe(s.me.x, s.me.z, s.me.yaw)
+    if (s.me.z === 7.32) me.pitch = 0.039
+    const entrances = new Map([
+      ['#gardens', [0, 80.8, 0.19]],
+      ['#season-1', [0, 57.2, 0.215]],
+      ['#season-2', [-24, 56.8, 0.16]],
+      ['#season-3', [24, 56.8, 0.16]],
+    ])
+    const door = entrances.get(location.hash)
+    if (door && !s.lobby && !s.match && !s.season) {
+      placeMe(door[0], door[1])
+      me.pitch = door[2]
+      sync()
+    }
+    ready()
+  }
+  if (!old.me || old.me.pieces !== s.me.pieces) $('#pieces').innerHTML = icon('pieces') + s.me.pieces
+  $('#pieces').title = s.me.pieces + ' house pieces'
+  if (s.match && !old.match && / · Chair [0-9]+$/.test($('#toast').textContent))
+    $('#toast').classList.remove('visible')
+  life.changed(old.me, s.me, null, !!s.match)
+  // A game can borrow an offset chair without moving our standing position.
+  // At dismissal, aim from the position we actually return to. The yaw of
+  // the last chair can face an empty wall from the foot of a round table.
+  if (old.match && !s.match && !s.season && !s.me.rest && !walkingTo()) {
+    const spot = table(old.match.id)
+    if (spot && spot.room === roomAt(me.x, me.z)?.id && distance(spot, me) < spot.radius + 4.5) {
+      me.yaw = Math.atan2(me.x - spot.x, me.z - spot.z)
+      me.pitch = -0.109
+    }
+  }
+  if (old.me?.color !== s.me.color) {
+    const avatar = $('#profile img')
+    avatar.onerror = () => {
+      avatar.onerror = null
+      avatar.src = '/mask.svg'
+    }
+    avatar.src = '/materials/guest-' + s.me.color + '.webp'
+    if (mode === 'wardrobe') {
+      wardrobe()
+      modal.querySelector('[data-do=wear][aria-pressed=true]')?.focus({ preventScroll: true })
+    }
+  }
+  $('#player').textContent = s.me.name
+  $('#status').textContent = s.season
+    ? 'Day ' + s.season.day
+    : s.match
+      ? 'At the table'
+      : s.me.rest
+        ? 'Seated'
+        : 'Exploring'
+  if (s.match?.key !== old.match?.key) guideOpen = false
+  if (s.match && !old.match && (s.season || placeById(s.me.rest)?.table !== s.match.id)) {
+    const dest = tableArrival(s.match.id, s.season ? undefined : me)
+    if (dest) {
+      placeMe(dest.x, dest.z, dest.yaw)
+      sync()
+    }
+  }
+  if (!old.match && s.match && !s.season && !s.me.rest) life.join(s.match.id)
+  if (settings.fromChair && chairAvailable(s.match) && (old.me?.rest !== s.me.rest || !old.match)) {
+    me.yaw = seated().yaw
+    me.pitch = -0.135
+  }
+  if (s.match?.reveal && s.match.round !== old.match?.round && !s.match.over && old.match)
+    tone('reveal')
+  if (s.match?.over && !old.match?.over)
+    tone(seatResult(s.match.winner, s.match.seat, games[s.match.id]?.coop))
+  if (
+    s.match &&
+    (mode === 'match' || s.match.key !== old.match?.key || (s.match.over && !old.match.over))
+  )
+    matchView()
+  else if (!s.match && s.lobby && (mode === 'lobby' || !old.lobby)) lobby()
+  else if (
+    !s.match &&
+    s.season &&
+    (mode === 'season' || !old.season || old.match || s.season.phase !== old.season?.phase)
+  )
+    season()
+  else if (
+    !s.match &&
+    !s.season &&
+    !s.lobby &&
+    (old.match || old.lobby || old.season || (mode === 'seal' && s.me.open))
+  )
+    close()
+  else if (mode === 'social' && !$('#join input:focus')) social()
+})
+const keyAlias = { ArrowUp: 'KeyW', ArrowDown: 'KeyS', ArrowLeft: 'KeyA', ArrowRight: 'KeyD' }
+window.onkeydown = (e) => {
+  if (!data.me || film.open || e.defaultPrevented || e.altKey || e.metaKey || e.ctrlKey) return
+  if (e.code === 'Escape' && document.body.classList.contains('clean')) return hideInterface()
+  if (e.code === 'Escape') {
+    if (!talk.hidden) talk.hidden = true
+    else if (mode) close()
+    else stop()
+    return
+  }
+  if (e.code === 'Tab' && mode && talk.hidden) {
+    const order = [...modal.querySelectorAll('button,input,select,textarea,summary,a[href]')].filter(
+      (el) => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length,
+    )
+    if (
+      order.length &&
+      (!order.includes(e.target) || e.target === (e.shiftKey ? order[0] : order.at(-1)))
+    ) {
+      e.preventDefault()
+      ;(e.shiftKey ? order.at(-1) : order[0]).focus()
+      return
+    }
+  }
+  if (e.target.matches('input,select,textarea') || e.repeat) return
+  if (e.code === 'Enter' && e.target.closest('button,summary')) return
+  if (
+    mode === 'history' &&
+    !e.altKey &&
+    !e.ctrlKey &&
+    !e.metaKey &&
+    ['ArrowLeft', 'ArrowRight'].includes(e.code)
+  ) {
+    const arrow = e.code === 'ArrowLeft' ? -1 : 1
+    if (document.querySelector('.review-nav [data-v="' + arrow + '"]')) {
+      e.preventDefault()
+      historyView.step(arrow)
+    }
+    return
+  }
+  if (!talk.hidden) return
+  if (e.code === 'KeyC' && !mode) {
+    e.preventDefault()
+    life.quick()
+    return
+  }
+  if (e.code === 'KeyH' && !mode) return hideInterface()
+  let k = keyAlias[e.code] || e.code
+  if (!mode && !roomsOnly && !e.metaKey && !e.altKey && !e.ctrlKey) {
+    if (k === 'Home') {
+      e.preventDefault()
+      me.pitch = 0
+      return
+    }
+    if (['KeyQ', 'KeyR', 'PageUp', 'PageDown'].includes(k)) {
+      e.preventDefault()
+      if (walkingTo()) stop()
+      keys.add(k)
+      return
+    }
+  }
+  if (['KeyS', 'KeyW', 'KeyA', 'KeyD', 'ShiftLeft'].includes(k)) {
+    if (!mode && !roomsOnly) {
+      keys.add(k)
+      if (!ac) tone('walk')
+    }
+    return
+  }
+  let act = {
+    KeyG: 'life',
+    KeyM: 'map',
+    KeyJ: 'book',
+    KeyP: 'social',
+    Enter: 'chat',
+    KeyE: 'interact',
+  }[k]
+  if (act) {
+    e.preventDefault()
+    if (mode === act) close()
+    else if (!mode || act === 'chat') dispatch(act)
+  }
+}
+window.onkeyup = (e) => keys.delete(keyAlias[e.code] || e.code)
+window.onblur = () => stop()
+let drag = null,
+  startX = 0,
+  startY = 0
+canvas.onpointerdown = (e) => {
+  if (!talk.hidden) {
+    talk.hidden = true
+    return
+  }
+  if (!isFree()) return
+  stop()
+  startX = e.clientX
+  startY = e.clientY
+  drag = e.pointerId
+  canvas.setPointerCapture(drag)
+}
+canvas.onpointermove = (e) => {
+  if (e.pointerId === drag) look(e.movementX, e.movementY)
+}
+canvas.onpointerup = (e) => {
+  if (
+    e.pointerId === drag &&
+    Math.hypot(e.clientX - startX, e.clientY - startY) < 5 &&
+    document.body.classList.contains('clean')
+  )
+    hideInterface()
+}
+canvas.onlostpointercapture = () => (drag = null)
+const stick = $('#joystick')
+stick.onpointerdown = (e) => {
+  stop()
+  stick.setPointerCapture(e.pointerId)
+}
+stick.onpointermove = (e) => {
+  if (!stick.hasPointerCapture(e.pointerId)) return
+  let b = stick.getBoundingClientRect(),
+    x = e.clientX - b.left - b.width / 2,
+    y = e.clientY - b.top - b.height / 2
+  let k = Math.max(1, Math.hypot(x, y) / 34)
+  stick.firstChild.style.transform = 'translate(' + x / k + 'px,' + y / k + 'px)'
+  keys.clear()
+  if (Math.abs(x) > 12) keys.add(x > 0 ? 'KeyD' : 'KeyA')
+  if (Math.abs(y) > 12) keys.add(y > 0 ? 'KeyS' : 'KeyW')
+}
+stick.onlostpointercapture = () => {
+  keys.clear()
+  stick.firstChild.style.transform = ''
+}
+// Fonts and optional 3D models load independently of the live table.
+document.body.classList.toggle('still-motion', settings.motion === 'still')
+preferences(settings)
+init(canvas, {
+  roomMode,
+  visitorStep: (x, z) => soundscape?.visitorStep?.(x, z),
+  rise: () => send('rise'),
+  life: () => data.me,
+  clock: clockNow,
+  inGame: () => mode === 'match',
+  opponent: () => (fromChair() || !mode ? data.match : null),
+  restoreSeat: () =>
+    mode === 'match' && data.match?.id === 'crown' && !!settings.fromChair && !!seated() && !guideOpen,
+  paused: () => (!!mode && mode !== 'pose' && !fromChair()) || film.open,
+  free: isFree,
+  open: () => data.me?.open,
+  paint: frame,
+})
+people(list.filter((p) => p.id !== data.me?.id))

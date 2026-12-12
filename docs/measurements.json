@@ -1,0 +1,246 @@
+{
+  "v1.0": [
+    {
+      "ms": 6198,
+      "first": {
+        "draws": 304,
+        "triangles": 182394,
+        "geometries": 38,
+        "textures": 14,
+        "buffer": 1280,
+        "heap": 27
+      },
+      "flight": {
+        "draws": 276,
+        "triangles": 153162,
+        "geometries": 38,
+        "textures": 14,
+        "buffer": 458,
+        "heap": 43
+      },
+      "frames": [
+        383,
+        300,
+        567,
+        83,
+        333,
+        317,
+        283,
+        333,
+        317,
+        283,
+        300,
+        300,
+        317,
+        300,
+        300,
+        300,
+        333,
+        300
+      ],
+      "mean": 314
+    },
+    {
+      "ms": 6194,
+      "first": {
+        "draws": 304,
+        "triangles": 182394,
+        "geometries": 38,
+        "textures": 14,
+        "buffer": 1280,
+        "heap": 27
+      },
+      "flight": {
+        "draws": 276,
+        "triangles": 153162,
+        "geometries": 38,
+        "textures": 14,
+        "buffer": 458,
+        "heap": 43
+      },
+      "frames": [
+        350,
+        300,
+        283,
+        300,
+        283,
+        300,
+        283,
+        300,
+        333,
+        283,
+        333,
+        300,
+        283,
+        367,
+        333,
+        367,
+        400,
+        300
+      ],
+      "mean": 317
+    },
+    {
+      "ms": 5515,
+      "first": {
+        "draws": 304,
+        "triangles": 182394,
+        "geometries": 38,
+        "textures": 14,
+        "buffer": 1280,
+        "heap": 27
+      },
+      "flight": {
+        "draws": 276,
+        "triangles": 153162,
+        "geometries": 38,
+        "textures": 14,
+        "buffer": 458,
+        "heap": 43
+      },
+      "frames": [
+        333,
+        300,
+        300,
+        333,
+        333,
+        317,
+        317,
+        300,
+        350,
+        300,
+        283,
+        300,
+        267,
+        300,
+        300,
+        333,
+        317,
+        317
+      ],
+      "mean": 311
+    }
+  ],
+  "v1.1": [
+    {
+      "ms": 5038,
+      "first": {
+        "draws": 34,
+        "triangles": 55748,
+        "geometries": 34,
+        "textures": 12,
+        "buffer": 1280,
+        "heap": 14
+      },
+      "flight": {
+        "draws": 45,
+        "triangles": 92520,
+        "geometries": 45,
+        "textures": 14,
+        "buffer": 528,
+        "heap": 19
+      },
+      "frames": [
+        17,
+        217,
+        150,
+        200,
+        250,
+        217,
+        167,
+        217,
+        217,
+        183,
+        200,
+        200,
+        167,
+        200,
+        233,
+        167,
+        217,
+        267
+      ],
+      "mean": 194
+    },
+    {
+      "ms": 4505,
+      "first": {
+        "draws": 34,
+        "triangles": 55748,
+        "geometries": 34,
+        "textures": 12,
+        "buffer": 1280,
+        "heap": 14
+      },
+      "flight": {
+        "draws": 45,
+        "triangles": 92520,
+        "geometries": 45,
+        "textures": 14,
+        "buffer": 528,
+        "heap": 19
+      },
+      "frames": [
+        183,
+        267,
+        133,
+        217,
+        217,
+        233,
+        167,
+        200,
+        233,
+        167,
+        200,
+        200,
+        183,
+        217,
+        200,
+        167,
+        200,
+        283
+      ],
+      "mean": 204
+    },
+    {
+      "ms": 4326,
+      "first": {
+        "draws": 34,
+        "triangles": 55748,
+        "geometries": 34,
+        "textures": 12,
+        "buffer": 1280,
+        "heap": 14
+      },
+      "flight": {
+        "draws": 45,
+        "triangles": 92520,
+        "geometries": 45,
+        "textures": 14,
+        "buffer": 528,
+        "heap": 19
+      },
+      "frames": [
+        183,
+        217,
+        150,
+        233,
+        217,
+        217,
+        383,
+        17,
+        217,
+        183,
+        217,
+        250,
+        183,
+        233,
+        233,
+        167,
+        217,
+        317
+      ],
+      "mean": 213
+    }
+  ]
+}

@@ -1,0 +1,372 @@
+{
+  "parity": {
+    "node": "v24.22.3",
+    "reports": 2,
+    "file": "swarm-10000.json",
+    "sha256": [
+      "8c282fd199c422e14f18d9969c94b3a5a75228aebcd03fbfc35161d3693d3c95",
+      "8c282fd199c422e14f18d9969c94b3a5a75228aebcd03fbfc35161d3693d3c95"
+    ]
+  },
+  "note": "The former invitation offset was injected into synthetic guest journeys only. Replays on the repaired plan pass. The collision results compare the prior and current traversable functions on the same inputs.",
+  "arrivals": [
+    {
+      "failure": {
+        "seed": 20261212,
+        "index": 47,
+        "caseSeed": 224690771,
+        "game": "sow",
+        "stage": "independent",
+        "message": "invited guest landed in furniture",
+        "trail": [
+          [
+            0,
+            "wardrobe",
+            -1
+          ],
+          [
+            0,
+            "serve",
+            "tea"
+          ],
+          [
+            0,
+            "serve",
+            "tea"
+          ],
+          [
+            0,
+            "serve",
+            "coffee"
+          ],
+          [
+            0,
+            "gesture",
+            "toast"
+          ],
+          [
+            0,
+            "sip",
+            "forged"
+          ],
+          [
+            0,
+            "sip",
+            ""
+          ],
+          [
+            0,
+            "gift",
+            ""
+          ],
+          [
+            0,
+            "gift",
+            ""
+          ],
+          [
+            1,
+            "gift",
+            ""
+          ],
+          [
+            0,
+            "create",
+            "sow"
+          ],
+          [
+            0,
+            "invite",
+            ""
+          ],
+          [
+            1,
+            "join",
+            ""
+          ],
+          [
+            0,
+            "sit",
+            "sow-2"
+          ]
+        ],
+        "replay": "node tests/swarm.js --seed=20261212 --case=47"
+      },
+      "before": {
+        "x": 43,
+        "z": 27.900000000000002,
+        "yaw": 0
+      },
+      "after": {
+        "x": 43,
+        "z": 27.490000000000002,
+        "yaw": 0
+      },
+      "resolved": true
+    },
+    {
+      "failure": {
+        "seed": 20261212,
+        "index": 53,
+        "caseSeed": 3266403497,
+        "game": "tower",
+        "stage": "independent",
+        "message": "invited guest landed in furniture",
+        "trail": [
+          [
+            0,
+            "serve",
+            "cake"
+          ],
+          [
+            0,
+            "serve",
+            "cake"
+          ],
+          [
+            0,
+            "serve",
+            "tea"
+          ],
+          [
+            0,
+            "gesture",
+            "toast"
+          ],
+          [
+            0,
+            "sip",
+            "forged"
+          ],
+          [
+            0,
+            "sip",
+            ""
+          ],
+          [
+            0,
+            "gift",
+            ""
+          ],
+          [
+            0,
+            "gift",
+            ""
+          ],
+          [
+            0,
+            "gift",
+            ""
+          ],
+          [
+            1,
+            "gift",
+            ""
+          ],
+          [
+            0,
+            "create",
+            "tower"
+          ],
+          [
+            0,
+            "invite",
+            ""
+          ],
+          [
+            1,
+            "join",
+            ""
+          ],
+          [
+            0,
+            "sit",
+            "tower-3"
+          ]
+        ],
+        "replay": "node tests/swarm.js --seed=20261212 --case=53"
+      },
+      "before": {
+        "x": 53,
+        "z": 27.900000000000002,
+        "yaw": 0
+      },
+      "after": {
+        "x": 53,
+        "z": 27.490000000000002,
+        "yaw": 0
+      },
+      "resolved": true
+    }
+  ],
+  "collision": [
+    {
+      "object": "Crown & Ash",
+      "from": {
+        "x": -0.08,
+        "z": 2.919
+      },
+      "to": {
+        "x": 0.08,
+        "z": 2.919
+      },
+      "endpointsClear": true,
+      "midpointClear": false,
+      "before": true,
+      "after": false
+    },
+    {
+      "object": "South Gardens fountain",
+      "from": {
+        "x": 5.77,
+        "z": 73.719
+      },
+      "to": {
+        "x": 5.93,
+        "z": 73.719
+      },
+      "endpointsClear": true,
+      "midpointClear": false,
+      "before": true,
+      "after": false
+    },
+    {
+      "object": "Living Quarters sofa",
+      "from": {
+        "x": 21.94,
+        "z": 1.95
+      },
+      "to": {
+        "x": 22.04,
+        "z": 2.07
+      },
+      "endpointsClear": true,
+      "midpointClear": false,
+      "before": true,
+      "after": false
+    }
+  ],
+  "additionalChecks": {
+    "seed": 20261212,
+    "description": "Generated 20,000 starts up to 11 m either side of each room centre in turn. Walkable starts get a random heading over 0.185 m or 1.4 m. The samples below show the first of 64 equal subdivisions on each approved legacy segment that is inside an obstacle. The gate was open.",
+    "checked": 13673,
+    "disagreements": 7,
+    "asymmetry": 0,
+    "oldMisses": 7,
+    "newMisses": 0,
+    "witnesses": [
+      {
+        "room": "garden",
+        "from": {
+          "x": -20.963793146423995,
+          "z": -16.59355599852279
+        },
+        "to": {
+          "x": -21.20447251520355,
+          "z": -15.21439921213341
+        },
+        "step": 25,
+        "sample": {
+          "x": -21.05780852485351,
+          "z": -16.05482287883944
+        }
+      },
+      {
+        "room": "garden",
+        "from": {
+          "x": -16.113889649976045,
+          "z": -20.976130973547697
+        },
+        "to": {
+          "x": -15.966897127377214,
+          "z": -21.08846172757362
+        },
+        "step": 20,
+        "sample": {
+          "x": -16.06795448666391,
+          "z": -21.0112343341808
+        }
+      },
+      {
+        "room": "promenade",
+        "from": {
+          "x": 8.941330103669316,
+          "z": 78.68430557008833
+        },
+        "to": {
+          "x": 7.6552929870363595,
+          "z": 79.23757633078547
+        },
+        "step": 10,
+        "sample": {
+          "x": 8.740386804195417,
+          "z": 78.77075412644726
+        }
+      },
+      {
+        "room": "arena",
+        "from": {
+          "x": -2.1736484984867275,
+          "z": 10.926551782526076
+        },
+        "to": {
+          "x": -1.1698577684943499,
+          "z": 11.902463751087467
+        },
+        "step": 2,
+        "sample": {
+          "x": -2.1422800381744658,
+          "z": 10.957049031543619
+        }
+      },
+      {
+        "room": "garden",
+        "from": {
+          "x": -14.492549072019756,
+          "z": -21.050608281511813
+        },
+        "to": {
+          "x": -13.558854219161951,
+          "z": -22.093783205360563
+        },
+        "step": 38,
+        "sample": {
+          "x": -13.938167753135435,
+          "z": -21.66999339254701
+        }
+      },
+      {
+        "room": "orangery",
+        "from": {
+          "x": 7.351955051999539,
+          "z": 44.17642493546009
+        },
+        "to": {
+          "x": 8.609930169339632,
+          "z": 44.790834085907235
+        },
+        "step": 34,
+        "sample": {
+          "x": 8.020254333086463,
+          "z": 44.50282979663513
+        }
+      },
+      {
+        "room": "arena",
+        "from": {
+          "x": -3.3844836275093257,
+          "z": 9.58341544214636
+        },
+        "to": {
+          "x": -2.385434696152452,
+          "z": 10.564181078144426
+        },
+        "step": 58,
+        "sample": {
+          "x": -2.479095533467159,
+          "z": 10.472234299769607
+        }
+      }
+    ]
+  }
+}

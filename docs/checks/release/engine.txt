@@ -1,0 +1,50 @@
+
+> vesper@2.4.0 check:engine
+> npm run visibility && npm run geometry-cache && npm run patina && npm run probes && npm run light
+
+
+> vesper@2.4.0 visibility
+> node tests/visibility.js
+
+Visibility passed { views: 80, mirrors: 35, checked: 360243 }
+
+> vesper@2.4.0 geometry-cache
+> node tests/geometry-cache.js
+
+Room cache passed {"rooms":21,"comparisons":8,"sweeps":144,"limit":6,"control":false}
+
+> vesper@2.4.0 patina
+> node tests/patina.js
+
+{
+  rooms: 21,
+  bytes: 324782,
+  links: 31,
+  games: 61,
+  stations: 62,
+  seatCount: 274,
+  chairCount: 258,
+  stops: 5,
+  routes: {
+    cross: 142,
+    table: 193,
+    seat: 842,
+    guide: 39,
+    switch: 274,
+    garden: 19
+  },
+  metres: 19857,
+  meanPath: 0.6379678505093771,
+  minPath: 0.5012814210131796,
+  worstSeam: 0.019607843137254943
+}
+
+> vesper@2.4.0 probes
+> node tests/probes.js
+
+{"rooms":21,"sampled":118125,"portals":31,"walkable":6779,"bytes":827175,"deflatedBytes":536879,"luminance":[0.825,1.224],"maxStep":0.239,"queries100kMs":62.6}
+
+> vesper@2.4.0 light
+> node tests/light.js
+
+Verified room irradiance, fallback and distant geometry { rooms: 21, vertices: 1808007, compressed: 2671414, vistas: 740780 }

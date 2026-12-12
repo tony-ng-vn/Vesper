@@ -1,0 +1,68 @@
+// Shared by the authoritative engine and the finished-match analysis.
+export function leader(values) {
+  const best = Math.max(...values)
+  const i = values.indexOf(best)
+  return values.lastIndexOf(best) === i ? i : -1
+}
+export function crownWinner(ranks, ash) {
+  return leader(ranks.map((n) => Number(n) * (ash ? -1 : 1)))
+}
+
+// The sound cue and the training record describe the same table outcome.
+// Cooperative games use score slot zero for both participants.
+export function seatResult(winner, seat, coop) {
+  if (winner === -1) return 'draw'
+  return winner === (coop ? 0 : seat) ? 'win' : 'loss'
+}
+
+// A ten is T in a table observation, even when the renderer spells it 10.
+const cardRanks = 'A23456789TJQK'
+const cardSuits = '♠♥♣♦'
+export const card = (n) => cardRanks[n % 13] + cardSuits[Math.floor(n / 13)]
+export const cardNumber = (text) => cardRanks.indexOf(text[0]) + 13 * cardSuits.indexOf(text[1])
+
+// Keep the exact ordering shared by scoring, tactical play and review.
+// Cards are integers 0–51 in four suits of A, 2, 3, …, T, J, Q, K.
+// Rank groups use base 14 so every kicker fits below the primary rank.
+const sum = (xs) => xs.reduce((a, b) => a + b, 0)
+export function trio(a) {
+  const b = [...a].sort((x, y) => x - y),
+    k = new Set(a).size
+  return (k === 1 ? 90 : k === 3 && b[2] - b[0] === 2 ? 60 : k === 2 ? 30 : 0) + sum(a)
+}
+export function poker(a) {
+  let ranks = a.map((k) => k % 13 || 13),
+    nums = [...new Set(ranks)].sort((a, b) => a - b)
+  let groups = nums
+    .map((v) => [ranks.filter((k) => k === v).length, v])
+    .sort(([x, y], [u, v]) => u - x || v - y)
+  let flush = a.every((v) => Math.floor(v / 13) === Math.floor(a[0] / 13)),
+    straight = nums.length === 5 && (nums[4] - nums[0] === 4 || nums.join() === '1,2,3,4,13')
+  let [x, y] = groups.map((g) => g[0]),
+    rank =
+      straight && flush
+        ? 8
+        : x === 4
+          ? 7
+          : x === 3 && y === 2
+            ? 6
+            : flush
+              ? 5
+              : straight
+                ? 4
+                : x === 3
+                  ? 3
+                  : x === 2 && y === 2
+                    ? 2
+                    : x === 2
+                      ? 1
+                      : 0
+  return (
+    rank * 1e7 +
+    (straight
+      ? nums[0] === 1 && nums[4] === 13
+        ? 4
+        : nums[4]
+      : sum(groups.map((g, i) => g[1] * 14 ** (4 - i))))
+  )
+}

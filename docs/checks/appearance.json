@@ -1,0 +1,43 @@
+{
+  "report": [
+    {
+      "id": "approach",
+      "point": [
+        0,
+        80.8,
+        0,
+        0.19
+      ],
+      "pendingMaps": 0,
+      "moving": false,
+      "width": 1336,
+      "height": 752,
+      "triangles": 572436,
+      "draws": 115,
+      "geometries": 80,
+      "textures": 41,
+      "heap": 75,
+      "ms": 8726
+    },
+    {
+      "id": "organ",
+      "point": [
+        0,
+        57.2,
+        0,
+        0.215
+      ],
+      "pendingMaps": 0,
+      "moving": false,
+      "width": 1336,
+      "height": 752,
+      "triangles": 737658,
+      "draws": 145,
+      "geometries": 107,
+      "textures": 46,
+      "heap": 41,
+      "ms": 3023
+    }
+  ],
+  "errors": []
+}

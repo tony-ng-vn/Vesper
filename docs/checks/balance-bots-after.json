@@ -1,0 +1,633 @@
+{
+  "seed": 917639,
+  "total": {
+    "matches": 1920,
+    "decisions": 60273,
+    "choices": 53381,
+    "forced": 6892,
+    "avgLegal": 6.31,
+    "avgSteps": 31.392,
+    "medianSteps": 12,
+    "p95Steps": 103,
+    "maxSteps": 296,
+    "revisions": 56433,
+    "pending": 3840,
+    "hiddenChecks": 3840,
+    "distinctOpenings": 42,
+    "distinctTraces": 1554,
+    "repeatedBoards": 115,
+    "limitDraws": 32,
+    "wins": 1204,
+    "draws": 289,
+    "losses": 427,
+    "focusScore": 0.7023,
+    "seat0Wins": 760,
+    "seat1Wins": 871,
+    "simultaneous": 640,
+    "midpointReversals": 54,
+    "budgets": {
+      "tables": 320,
+      "start": [
+        12,
+        12
+      ],
+      "mid": [
+        10.387,
+        8.769
+      ],
+      "end": [
+        8.994,
+        6.619
+      ],
+      "emptyBeforeFinal": 50
+    },
+    "ties": 964,
+    "contests": 1920
+  },
+  "modes": {
+    "duel": {
+      "matches": 1920,
+      "decisions": 60273,
+      "choices": 53381,
+      "forced": 6892,
+      "avgLegal": 6.31,
+      "avgSteps": 31.392,
+      "medianSteps": 12,
+      "p95Steps": 103,
+      "maxSteps": 296,
+      "revisions": 56433,
+      "pending": 3840,
+      "hiddenChecks": 3840,
+      "distinctOpenings": 42,
+      "distinctTraces": 1554,
+      "repeatedBoards": 115,
+      "limitDraws": 32,
+      "wins": 1204,
+      "draws": 289,
+      "losses": 427,
+      "focusScore": 0.7023,
+      "seat0Wins": 760,
+      "seat1Wins": 871,
+      "simultaneous": 640,
+      "midpointReversals": 54,
+      "budgets": {
+        "tables": 320,
+        "start": [
+          12,
+          12
+        ],
+        "mid": [
+          10.387,
+          8.769
+        ],
+        "end": [
+          8.994,
+          6.619
+        ],
+        "emptyBeforeFinal": 50
+      },
+      "ties": 964,
+      "contests": 1920
+    }
+  },
+  "pairings": {
+    "expert-house": {
+      "matches": 240,
+      "decisions": 9364,
+      "choices": 8122,
+      "forced": 1242,
+      "avgLegal": 5.81,
+      "avgSteps": 39.017,
+      "medianSteps": 12,
+      "p95Steps": 142,
+      "maxSteps": 247,
+      "revisions": 8884,
+      "pending": 480,
+      "hiddenChecks": 480,
+      "distinctOpenings": 28,
+      "distinctTraces": 210,
+      "repeatedBoards": 56,
+      "limitDraws": 8,
+      "wins": 155,
+      "draws": 16,
+      "losses": 69,
+      "focusScore": 0.6792,
+      "seat0Wins": 96,
+      "seat1Wins": 128,
+      "simultaneous": 80,
+      "midpointReversals": 18,
+      "budgets": {
+        "tables": 40,
+        "start": [
+          12,
+          12
+        ],
+        "mid": [
+          9.65,
+          9.25
+        ],
+        "end": [
+          7.55,
+          6.3
+        ],
+        "emptyBeforeFinal": 0
+      },
+      "ties": 82,
+      "contests": 240
+    },
+    "house-relaxed": {
+      "matches": 240,
+      "decisions": 8011,
+      "choices": 6971,
+      "forced": 1040,
+      "avgLegal": 6.17,
+      "avgSteps": 33.379,
+      "medianSteps": 12,
+      "p95Steps": 94,
+      "maxSteps": 272,
+      "revisions": 7531,
+      "pending": 480,
+      "hiddenChecks": 480,
+      "distinctOpenings": 36,
+      "distinctTraces": 219,
+      "repeatedBoards": 26,
+      "limitDraws": 7,
+      "wins": 152,
+      "draws": 39,
+      "losses": 49,
+      "focusScore": 0.7146,
+      "seat0Wins": 94,
+      "seat1Wins": 107,
+      "simultaneous": 80,
+      "midpointReversals": 4,
+      "budgets": {
+        "tables": 40,
+        "start": [
+          12,
+          12
+        ],
+        "mid": [
+          10.2,
+          9.25
+        ],
+        "end": [
+          8.35,
+          6.5
+        ],
+        "emptyBeforeFinal": 0
+      },
+      "ties": 112,
+      "contests": 240
+    },
+    "expert-uniform": {
+      "matches": 240,
+      "decisions": 5634,
+      "choices": 5192,
+      "forced": 442,
+      "avgLegal": 7.27,
+      "avgSteps": 23.475,
+      "medianSteps": 12,
+      "p95Steps": 58,
+      "maxSteps": 78,
+      "revisions": 5154,
+      "pending": 480,
+      "hiddenChecks": 480,
+      "distinctOpenings": 27,
+      "distinctTraces": 235,
+      "repeatedBoards": 0,
+      "limitDraws": 0,
+      "wins": 193,
+      "draws": 26,
+      "losses": 21,
+      "focusScore": 0.8583,
+      "seat0Wins": 106,
+      "seat1Wins": 108,
+      "simultaneous": 80,
+      "midpointReversals": 8,
+      "budgets": {
+        "tables": 40,
+        "start": [
+          12,
+          12
+        ],
+        "mid": [
+          9.65,
+          8
+        ],
+        "end": [
+          6.95,
+          4.2
+        ],
+        "emptyBeforeFinal": 6
+      },
+      "ties": 48,
+      "contests": 240
+    },
+    "expert-first": {
+      "matches": 240,
+      "decisions": 6637,
+      "choices": 6010,
+      "forced": 627,
+      "avgLegal": 6.55,
+      "avgSteps": 27.654,
+      "medianSteps": 12,
+      "p95Steps": 64,
+      "maxSteps": 174,
+      "revisions": 6157,
+      "pending": 480,
+      "hiddenChecks": 480,
+      "distinctOpenings": 23,
+      "distinctTraces": 192,
+      "repeatedBoards": 6,
+      "limitDraws": 1,
+      "wins": 197,
+      "draws": 12,
+      "losses": 31,
+      "focusScore": 0.8458,
+      "seat0Wins": 108,
+      "seat1Wins": 120,
+      "simultaneous": 80,
+      "midpointReversals": 16,
+      "budgets": {
+        "tables": 40,
+        "start": [
+          12,
+          12
+        ],
+        "mid": [
+          8.55,
+          12
+        ],
+        "end": [
+          6.95,
+          12
+        ],
+        "emptyBeforeFinal": 4
+      },
+      "ties": 140,
+      "contests": 240
+    },
+    "expert-last": {
+      "matches": 240,
+      "decisions": 6301,
+      "choices": 5623,
+      "forced": 678,
+      "avgLegal": 6.94,
+      "avgSteps": 26.254,
+      "medianSteps": 12,
+      "p95Steps": 65,
+      "maxSteps": 188,
+      "revisions": 5821,
+      "pending": 480,
+      "hiddenChecks": 480,
+      "distinctOpenings": 26,
+      "distinctTraces": 186,
+      "repeatedBoards": 8,
+      "limitDraws": 1,
+      "wins": 188,
+      "draws": 26,
+      "losses": 26,
+      "focusScore": 0.8375,
+      "seat0Wins": 109,
+      "seat1Wins": 105,
+      "simultaneous": 80,
+      "midpointReversals": 0,
+      "budgets": {
+        "tables": 40,
+        "start": [
+          12,
+          12
+        ],
+        "mid": [
+          12,
+          0.8
+        ],
+        "end": [
+          11.1,
+          0
+        ],
+        "emptyBeforeFinal": 40
+      },
+      "ties": 84,
+      "contests": 240
+    },
+    "expert-pressure": {
+      "matches": 240,
+      "decisions": 5448,
+      "choices": 4945,
+      "forced": 503,
+      "avgLegal": 6.97,
+      "avgSteps": 22.7,
+      "medianSteps": 12,
+      "p95Steps": 62,
+      "maxSteps": 70,
+      "revisions": 4968,
+      "pending": 480,
+      "hiddenChecks": 480,
+      "distinctOpenings": 28,
+      "distinctTraces": 186,
+      "repeatedBoards": 0,
+      "limitDraws": 0,
+      "wins": 152,
+      "draws": 21,
+      "losses": 67,
+      "focusScore": 0.6771,
+      "seat0Wins": 109,
+      "seat1Wins": 110,
+      "simultaneous": 80,
+      "midpointReversals": 8,
+      "budgets": {
+        "tables": 40,
+        "start": [
+          12,
+          12
+        ],
+        "mid": [
+          9.25,
+          7.45
+        ],
+        "end": [
+          7.65,
+          0.9
+        ],
+        "emptyBeforeFinal": 0
+      },
+      "ties": 42,
+      "contests": 240
+    },
+    "expert-expert": {
+      "matches": 240,
+      "decisions": 8363,
+      "choices": 7455,
+      "forced": 908,
+      "avgLegal": 6.13,
+      "avgSteps": 34.846,
+      "medianSteps": 12,
+      "p95Steps": 120,
+      "maxSteps": 215,
+      "revisions": 7883,
+      "pending": 480,
+      "hiddenChecks": 480,
+      "distinctOpenings": 26,
+      "distinctTraces": 171,
+      "repeatedBoards": 5,
+      "limitDraws": 4,
+      "wins": 94,
+      "draws": 61,
+      "losses": 85,
+      "focusScore": 0.5188,
+      "seat0Wins": 75,
+      "seat1Wins": 104,
+      "simultaneous": 80,
+      "midpointReversals": 0,
+      "budgets": {
+        "tables": 40,
+        "start": [
+          12,
+          12
+        ],
+        "mid": [
+          11.9,
+          11.75
+        ],
+        "end": [
+          11.7,
+          11.65
+        ],
+        "emptyBeforeFinal": 0
+      },
+      "ties": 230,
+      "contests": 240
+    },
+    "house-house": {
+      "matches": 240,
+      "decisions": 10515,
+      "choices": 9063,
+      "forced": 1452,
+      "avgLegal": 5.62,
+      "avgSteps": 43.813,
+      "medianSteps": 12,
+      "p95Steps": 170,
+      "maxSteps": 296,
+      "revisions": 10035,
+      "pending": 480,
+      "hiddenChecks": 480,
+      "distinctOpenings": 36,
+      "distinctTraces": 177,
+      "repeatedBoards": 14,
+      "limitDraws": 11,
+      "wins": 73,
+      "draws": 88,
+      "losses": 79,
+      "focusScore": 0.4875,
+      "seat0Wins": 63,
+      "seat1Wins": 89,
+      "simultaneous": 80,
+      "midpointReversals": 0,
+      "budgets": {
+        "tables": 40,
+        "start": [
+          12,
+          12
+        ],
+        "mid": [
+          11.9,
+          11.65
+        ],
+        "end": [
+          11.7,
+          11.4
+        ],
+        "emptyBeforeFinal": 0
+      },
+      "ties": 226,
+      "contests": 240
+    }
+  },
+  "games": {
+    "mill": {
+      "matches": 320,
+      "decisions": 22133,
+      "choices": 18542,
+      "forced": 3591,
+      "avgLegal": 7.07,
+      "avgSteps": 69.166,
+      "medianSteps": 59,
+      "p95Steps": 119,
+      "maxSteps": 247,
+      "revisions": 22133,
+      "pending": 0,
+      "hiddenChecks": 0,
+      "distinctOpenings": 12,
+      "distinctTraces": 313,
+      "repeatedBoards": 43,
+      "limitDraws": 2,
+      "wins": 256,
+      "draws": 2,
+      "losses": 62,
+      "focusScore": 0.8031,
+      "seat0Wins": 133,
+      "seat1Wins": 185,
+      "results": "WWWWWWWWWWWWLWLWWLWWWWWWWWWWLWLWWWWWWWWWWWWWLWLLLWWWWWWWWWWWDWLLLDWWWWWWWWWWLLLWLWLWWWWWWWWWLWLWLLWWWWWWWWWWLWLLLWWWWWWWWWWWLWLLLLWWWWWWWWWWWWWWLWWWWWWWWWWWLWWWLWWWWWWWWWWWWWLWLLWWWWWWWWWWLWLLWWWLWWWWWWWWWWLWWWWWWWWWWWWWLWLWWWWWWWWWWWWWLWLWLWWWWWWWWWWWLLLLWLWWWWWWWWWWLWWWWWWWWWWWWWWWLLLWLWWWWWWWWWWWWLLLLWWWWWWWWWWWWLLW",
+      "fingerprint": "67c34e0f88f0f07c9ab2"
+    },
+    "goats": {
+      "matches": 320,
+      "decisions": 23777,
+      "choices": 20830,
+      "forced": 2947,
+      "avgLegal": 5.87,
+      "avgSteps": 74.303,
+      "medianSteps": 60,
+      "p95Steps": 174,
+      "maxSteps": 296,
+      "revisions": 23777,
+      "pending": 0,
+      "hiddenChecks": 0,
+      "distinctOpenings": 9,
+      "distinctTraces": 304,
+      "repeatedBoards": 72,
+      "limitDraws": 30,
+      "wins": 242,
+      "draws": 30,
+      "losses": 48,
+      "focusScore": 0.8031,
+      "seat0Wins": 95,
+      "seat1Wins": 195,
+      "results": "DWDWWWWWWWWWLWLWLWWWWWWWWWWWLWDDLWDWWWWWWWWWLWDWLWDWWWWWWWWWLWLDDWWWWWWWWWWWLWDWLWLWWWWWWWWWDWLWLWWWWWWWWWWWDWLWLWWWWWWDWWWWLWLLLWWWWWWWWWWWLWLDLWDWWWWWWWWWLWDWDWWWWWWWWWWWLWLLDWDWWWWWWWWWLWLWDWDWWWWWWWWWLWLLLDLWWWWWWDWWLWLWDWWWWWWWWWWWLWLDLWWWWWWWWWWWLWDWWWWWWWWWWWWWDWDWLWWWWWWWWWWWLWLWLWWWWWWWWWWWLWDWLWDWWWWWWWWWLWLW",
+      "fingerprint": "900bd018b358d01a7aaf"
+    },
+    "pact": {
+      "matches": 320,
+      "decisions": 3840,
+      "choices": 3840,
+      "forced": 0,
+      "avgLegal": 2,
+      "avgSteps": 12,
+      "medianSteps": 12,
+      "p95Steps": 12,
+      "maxSteps": 12,
+      "revisions": 1920,
+      "pending": 1920,
+      "hiddenChecks": 1920,
+      "distinctOpenings": 2,
+      "distinctTraces": 67,
+      "repeatedBoards": 0,
+      "limitDraws": 0,
+      "wins": 108,
+      "draws": 134,
+      "losses": 78,
+      "focusScore": 0.5469,
+      "seat0Wins": 93,
+      "seat1Wins": 93,
+      "simultaneous": 320,
+      "midpointReversals": 0,
+      "meanScoreGap": 3.438,
+      "shareRate": 0.576,
+      "jointPoints": 27.387,
+      "results": "WWDDWWWWDDDDWWDDWWLLWWWWDDLLDDDDWWDDWWWWDDDDDDDDWWLLLLWWLLLLLLDDWWLLDDWWLLLLDDDDWWDDDDWWDDLLWWDDWWDDWWWWDDDDDDDDWWDDDDWWLLLLDDDDWWLLDDWWDDLLWWDDWWDDDDWWLLDDDDDDWWLLDDWWLLLLWWDDWWLLWWWWDDLLLLDDWWLLDDWWLLDDDDDDWWLLDDWWDDLLLLDDWWDDLLWWDDLLDDDDWWLLDDWWLLLLLLDDWWDDWWWWDDLLWWDDWWDDDDWWDDLLLLDDWWLLWWWWLLDDDDDDWWLLWWWWDDDDWWDD",
+      "fingerprint": "43ee04c07efd289876dc"
+    },
+    "claim": {
+      "matches": 320,
+      "decisions": 3840,
+      "choices": 3606,
+      "forced": 234,
+      "avgLegal": 3.46,
+      "avgSteps": 12,
+      "medianSteps": 12,
+      "p95Steps": 12,
+      "maxSteps": 12,
+      "revisions": 3840,
+      "pending": 0,
+      "hiddenChecks": 0,
+      "distinctOpenings": 11,
+      "distinctTraces": 316,
+      "repeatedBoards": 0,
+      "limitDraws": 0,
+      "wins": 199,
+      "draws": 23,
+      "losses": 98,
+      "focusScore": 0.6578,
+      "seat0Wins": 144,
+      "seat1Wins": 153,
+      "meanScoreGap": 11.756,
+      "results": "LWDWWWLWWWLLWWWLWLWLWWLWWWWDWLWWWLLWWWWLWWWWLWLLWWWLWWLWWWWWWLWLWLLLWWLWWWWWLWLWWWLLLWWLWWWLLWLWLWWWWWWDWWLLWLWLWLLWWWWDWWLWLDLLWWWDWWLWDWWWWLWLLLLWWWLWWWLWWWDLDWWWWWLWWLLWWLWWWWWWWWLWWWDDWLLWWLLWWWWWWWDLWLWLWLWLWWWWWWWDWLWWLWLWWWLDWWLLLWWWLLDDWWLWWWWDLLLWLWLWWWWDWWDWWLWWLWWLWWDDWWLWWLLWWLWWWWWDWWLLWLLWDWWLLWLWWWLWWLLW",
+      "fingerprint": "af61fe72d1cb36730068"
+    },
+    "oracle": {
+      "matches": 320,
+      "decisions": 2843,
+      "choices": 2843,
+      "forced": 0,
+      "avgLegal": 15.66,
+      "avgSteps": 8.884,
+      "medianSteps": 9,
+      "p95Steps": 12,
+      "maxSteps": 12,
+      "revisions": 2843,
+      "pending": 0,
+      "hiddenChecks": 0,
+      "distinctOpenings": 3,
+      "distinctTraces": 305,
+      "repeatedBoards": 0,
+      "limitDraws": 0,
+      "wins": 229,
+      "draws": 0,
+      "losses": 91,
+      "focusScore": 0.7156,
+      "seat0Wins": 185,
+      "seat1Wins": 135,
+      "meanScoreGap": 1,
+      "results": "WLWWWLWWWLWLWWWLWWWWWLWWWLWWLLWLWLWWWWWWLWLWWLWWWWWWWWWWWWWWWWWLWLLWWWWWWWWWLLWLWLWWWWWWWWWWLLWWWLWWWWWWWWLWLLWLLWWLLWWWLWWWWLLWWWWWWWWWLWLWWWLLLWWWWLWWWLWWWLWLWWLWWWWWWLLLWLWLWWWWWLWWWWLWWLLWLLWWWWWWWWWLWLWLWWWLLWWWWWWWWLWLWWWWWWWWWWWLWLWLLLWWWWWWWLWLWWWLWLWWLWWWWWWLLWLLWLWWWWWWWWLLLWLLWWWWWWWWLWWLWLLLWWWWWWWWWWLLLWWL",
+      "fingerprint": "911d6497628324589354"
+    },
+    "bound": {
+      "matches": 320,
+      "decisions": 3840,
+      "choices": 3720,
+      "forced": 120,
+      "avgLegal": 4.86,
+      "avgSteps": 12,
+      "medianSteps": 12,
+      "p95Steps": 12,
+      "maxSteps": 12,
+      "revisions": 1920,
+      "pending": 1920,
+      "hiddenChecks": 1920,
+      "distinctOpenings": 5,
+      "distinctTraces": 249,
+      "repeatedBoards": 0,
+      "limitDraws": 0,
+      "wins": 170,
+      "draws": 100,
+      "losses": 50,
+      "focusScore": 0.6875,
+      "seat0Wins": 110,
+      "seat1Wins": 110,
+      "simultaneous": 320,
+      "midpointReversals": 54,
+      "meanScoreGap": 3.75,
+      "budgets": {
+        "tables": 320,
+        "start": [
+          12,
+          12
+        ],
+        "mid": [
+          10.387,
+          8.769
+        ],
+        "end": [
+          8.994,
+          6.619
+        ],
+        "emptyBeforeFinal": 50
+      },
+      "ties": 964,
+      "contests": 1920,
+      "results": "LLWWWWWWWWLLDDDDWWWWWWLLWWWWDDDDWWDDWWWWWWLLDDDDWWWWLLWWWWWWDDDDWWDDWWLLWWWWDDDDDDWWLLLLWWWWDDDDWWWWDDLLWWWWDDWWWWLLDDWWWWWWDDDDWWWWLLWWWWWWDDDDLLWWWWLLWWWWDDDDWWDDWWLLWWWWDDDDWWWWWWLLWWWWDDDDDDWWLLWWWWWWDDDDLLWWDDWWWWWWDDWWDDDDWWLLWWLLDDDDWWWWWWDDWWWWDDDDWWWWWWWWWWLLDDDDLLLLWWDDWWWWDDDDWWDDWWLLWWWWWWDDLLWWWWWWWWLLDDDD",
+      "fingerprint": "a04025b1ed40f246c91e"
+    }
+  }
+}

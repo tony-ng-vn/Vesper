@@ -1,0 +1,199 @@
+{
+  "stats": {
+    "rooms": 21,
+    "vertices": 1808007,
+    "compressed": 2671414,
+    "vistas": 740780
+  },
+  "report": [
+    {
+      "id": "arena",
+      "vertices": 175398,
+      "compressed": 260867,
+      "distantFaces": 7844,
+      "rgbHash": "71d19fbc773e4236572b30308dece3d494dce3367b14186f23153e59841b03f6",
+      "triangles": 267172,
+      "surfaceHash": "86cf7d3793e374fb788d7dc63d6a9c545a5c1991d5181024f7ba342ad43f67ac"
+    },
+    {
+      "id": "library",
+      "vertices": 150679,
+      "compressed": 252442,
+      "distantFaces": 13684,
+      "rgbHash": "8ecb9eaf4a88e0e1da1cfe6470e07a0933e19c5c5d74073873478c223b299827",
+      "triangles": 189256,
+      "surfaceHash": "a742b1f76ce4c46113a8db975c1cac9aa43ff7c437a6e1178584bb44a6023339"
+    },
+    {
+      "id": "home",
+      "vertices": 57904,
+      "compressed": 91695,
+      "distantFaces": 5146,
+      "rgbHash": "ce405e680b62f4ad989177373511f5d353f476e306dcf0bbc652b352ce24a064",
+      "triangles": 138526,
+      "surfaceHash": "5c5405b8d66e071d754a88f20ffd090c8a82043218bf1ceee14b6d77c9e2e2e2"
+    },
+    {
+      "id": "dorm",
+      "vertices": 78597,
+      "compressed": 138654,
+      "distantFaces": 4672,
+      "rgbHash": "c1b08476142116dbe67857aba9a15501f450535e885d7226b66631a98cae62f7",
+      "triangles": 128226,
+      "surfaceHash": "02aa17265a4ba7acf07e854e1d0126cd066547000ccd75bf096dcfe2a6fe7fe4"
+    },
+    {
+      "id": "kitchen",
+      "vertices": 73983,
+      "compressed": 113569,
+      "distantFaces": 4736,
+      "rgbHash": "3b0403e8829643d4b6e21495c8bb01f487186c20dc6ed7cdc60759e539ce1dd3",
+      "triangles": 219632,
+      "surfaceHash": "3a585694bbf3c99902c4ba577fcd0f07c195fbfc3b1b1f835c8b06d916d4da36"
+    },
+    {
+      "id": "council",
+      "vertices": 71463,
+      "compressed": 101271,
+      "distantFaces": 6284,
+      "rgbHash": "7cdce17e001de9c63bc5d611827326cd73a51b02e9d5a3d9386bc365eb7d6662",
+      "triangles": 141284,
+      "surfaceHash": "2e92c0c5f8f327d7c2a5662433b27b40781163fb1dbdede8a62a9ce90ade0336"
+    },
+    {
+      "id": "cards",
+      "vertices": 119292,
+      "compressed": 198353,
+      "distantFaces": 5816,
+      "rgbHash": "1a3d6f14ebec5c6bc347866b1cab170cfc78f9fc55503f0890d3254784e07b50",
+      "triangles": 274780,
+      "surfaceHash": "d12f4d1ae145f93f105d2268034628e1ef18deb7f1c469df43ab43847e52b5c0"
+    },
+    {
+      "id": "bids",
+      "vertices": 80439,
+      "compressed": 99996,
+      "distantFaces": 4248,
+      "rgbHash": "ef037839e4d5bc8a4b71124f64a6e8ead1f399c17f39971094b3e2244dd1dbb5",
+      "triangles": 111204,
+      "surfaceHash": "fef670cc52fd1e61f665d46908f1e182d7b428003d1e42bf4f88a9bf7afe3ca0"
+    },
+    {
+      "id": "garden",
+      "vertices": 93104,
+      "compressed": 143237,
+      "distantFaces": 5064,
+      "rgbHash": "534780efbb127ea42514226a1890cdcd9877cf538c8c6872acd23e5517a6349d",
+      "triangles": 183288,
+      "surfaceHash": "c6075ada8e773cfaf1883126d47f4312cc529444c00ae47daaca038059f8497f"
+    },
+    {
+      "id": "prison",
+      "vertices": 39849,
+      "compressed": 49626,
+      "distantFaces": 3524,
+      "rgbHash": "d0e02dc38c9c1151c53d31f29f0e874cd725653611cc1c8c59cc0e88941982dd",
+      "triangles": 122832,
+      "surfaceHash": "f569e6c85f9ec27e35117bbdc8369ff9a4ea14c967adddacd1446cc32de06275"
+    },
+    {
+      "id": "death",
+      "vertices": 43096,
+      "compressed": 64920,
+      "distantFaces": 6840,
+      "rgbHash": "2567c0c8496e4419e1550c4c83e684b6206c6780d00033c68090d8873b884407",
+      "triangles": 124604,
+      "surfaceHash": "bfbb2d59e0067db75d4950a6367f3acc430b5d0ca2a041e60d35a63b696cef4a"
+    },
+    {
+      "id": "workshop",
+      "vertices": 54506,
+      "compressed": 75632,
+      "distantFaces": 4736,
+      "rgbHash": "598dda27503299624340a8b3bbe55189d5b8ceb72b4ba725c818e96faca1a591",
+      "triangles": 140188,
+      "surfaceHash": "a79f4dc9f1f853f863ae73686e050770b30cb228bce47422c303c3751bf83f8a"
+    },
+    {
+      "id": "tunnel",
+      "vertices": 26258,
+      "compressed": 33153,
+      "distantFaces": 3388,
+      "rgbHash": "30848ea9ec6f9eb346058896af487489904879bd232d89eb6f36d010b86f32c5",
+      "triangles": 47772,
+      "surfaceHash": "f2def894346d84b3917ad3a483ecc31bdd5049a6630ae72e80e9afb631cd3bde"
+    },
+    {
+      "id": "exile",
+      "vertices": 32164,
+      "compressed": 47350,
+      "distantFaces": 5208,
+      "rgbHash": "b142ac80cc477f6fcea0c2a5d9a8a32239e7f56a46c631a67e94e4bf6eea6cff",
+      "triangles": 116920,
+      "surfaceHash": "f2f0834a9d4202e1d803ff9a0cad024582ee01a3c7536acc6ddbe346e1f59f9d"
+    },
+    {
+      "id": "vault",
+      "vertices": 29929,
+      "compressed": 38337,
+      "distantFaces": 3404,
+      "rgbHash": "a962be121c10d978dd601db558b5b5cf8fb46ce4eab242993af8102e5d92d60c",
+      "triangles": 51652,
+      "surfaceHash": "b6204cb160285cbf92cfa0a1a102f118762f77ceb5de8871d82585c25462c269"
+    },
+    {
+      "id": "scribe",
+      "vertices": 108238,
+      "compressed": 132970,
+      "distantFaces": 4784,
+      "rgbHash": "f3af1f685c3ba1464dbb37abaf7a0f0b075f9081d9d6174fa7011ef664872a99",
+      "triangles": 198156,
+      "surfaceHash": "94b233ddf1d8e1da3af213dd9b208b81e955b651eede21abefe1816a542d42de"
+    },
+    {
+      "id": "sky",
+      "vertices": 37882,
+      "compressed": 49924,
+      "distantFaces": 4416,
+      "rgbHash": "bcd3d0060f8b3f20b7f268ed0b1e0c87433dd3a32123fb4e99fdfc54cbd5f345",
+      "triangles": 158052,
+      "surfaceHash": "5982aca0b630be10d6b44d5020b6a8791cb8711d8cfa609e1ed11e0b729012bc"
+    },
+    {
+      "id": "orangery",
+      "vertices": 205767,
+      "compressed": 339395,
+      "distantFaces": 3584,
+      "rgbHash": "2b3c63cb82cad7c2108a3d5aabf18aec3c7c0104442c9930e4326e683b063dc4",
+      "triangles": 260904,
+      "surfaceHash": "86b37f2135d281ce45262d744b808b26f5cdafea3c95a3e9cdd48cb4d2bfeae8"
+    },
+    {
+      "id": "horology",
+      "vertices": 95367,
+      "compressed": 146192,
+      "distantFaces": 4528,
+      "rgbHash": "dcd7effce87e81b7b18d995537729c7cdc340b99d1a57bbde99f0bcb667cf379",
+      "triangles": 201636,
+      "surfaceHash": "6fc42a5721cda95e58bccd4543720c2ff48d16b0dc62c018013e3ecac126659e"
+    },
+    {
+      "id": "mint",
+      "vertices": 71132,
+      "compressed": 109280,
+      "distantFaces": 4992,
+      "rgbHash": "2b76d24c3976bf2090ed1d77069c3401827c7589aa6b0440e583ff5b43d15b17",
+      "triangles": 183020,
+      "surfaceHash": "893c47e9d360b9026507b2f1f333a7faf17a2a222712942a884094fd7be7c61e"
+    },
+    {
+      "id": "promenade",
+      "vertices": 162960,
+      "compressed": 184551,
+      "distantFaces": 3711,
+      "rgbHash": "cee10711c505d2e27a7f4fb846fdeea418e5f5fe718f877002fffa205f987d05",
+      "triangles": 95528,
+      "surfaceHash": "229bf8f407e5f7f6cc455766d70553ef754e2bb2217baa571d3f40704cc00e62"
+    }
+  ]
+}

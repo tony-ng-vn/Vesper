@@ -1,0 +1,26 @@
+{
+  "report": [
+    {
+      "id": "clock",
+      "point": [
+        -24,
+        55,
+        0.1,
+        0.13
+      ],
+      "format": "RGBA16F",
+      "indirect": true,
+      "pendingMaps": 0,
+      "moving": false,
+      "width": 3840,
+      "height": 2160,
+      "triangles": 176464,
+      "draws": 69,
+      "geometries": 70,
+      "textures": 40,
+      "heap": 34,
+      "ms": 28427
+    }
+  ],
+  "errors": []
+}

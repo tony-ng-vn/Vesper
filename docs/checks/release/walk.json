@@ -1,0 +1,245 @@
+{
+  "log": [
+    {
+      "label": "garden",
+      "room": "South Gardens",
+      "resolution": [
+        1366,
+        820
+      ],
+      "viewport": [
+        1366,
+        820
+      ],
+      "heap": 45,
+      "title": "Vesper · Season 1 · South Gardens",
+      "ms": 30308
+    },
+    {
+      "label": "inside",
+      "room": "The Orangery",
+      "resolution": [
+        1366,
+        820
+      ],
+      "viewport": [
+        1366,
+        820
+      ],
+      "heap": 47,
+      "title": "Vesper · Season 1 · The Orangery",
+      "ms": 89769
+    },
+    {
+      "label": "journal-1",
+      "room": "The Orangery",
+      "resolution": [
+        1366,
+        820
+      ],
+      "viewport": [
+        1366,
+        820
+      ],
+      "heap": 47,
+      "title": "Vesper · Season 1 · The Orangery",
+      "ms": 103333
+    },
+    {
+      "label": "seat",
+      "room": "The Orangery",
+      "resolution": [
+        644,
+        386
+      ],
+      "viewport": [
+        1366,
+        820
+      ],
+      "heap": 47,
+      "title": "Vesper · Season 1 · The Orangery",
+      "ms": 110071
+    },
+    {
+      "label": "film",
+      "room": "The Orangery",
+      "resolution": [
+        644,
+        386
+      ],
+      "viewport": [
+        1366,
+        820
+      ],
+      "heap": 47,
+      "title": "Vesper · Season 1 · The Orangery",
+      "ms": 126442
+    },
+    {
+      "label": "balance",
+      "room": "The Orangery",
+      "resolution": [
+        644,
+        386
+      ],
+      "viewport": [
+        1366,
+        820
+      ],
+      "heap": 48,
+      "title": "Vesper · Season 1 · The Orangery",
+      "ms": 129462
+    },
+    {
+      "label": "result",
+      "room": "The Orangery",
+      "resolution": [
+        644,
+        386
+      ],
+      "viewport": [
+        1366,
+        820
+      ],
+      "heap": 48,
+      "title": "Vesper · Season 1 · The Orangery",
+      "ms": 140838
+    },
+    {
+      "label": "analysis",
+      "room": "The Orangery",
+      "resolution": [
+        644,
+        386
+      ],
+      "viewport": [
+        1366,
+        820
+      ],
+      "heap": 48,
+      "title": "Vesper · Season 1 · The Orangery",
+      "ms": 144252
+    },
+    {
+      "label": "retry",
+      "room": "The Orangery",
+      "resolution": [
+        644,
+        386
+      ],
+      "viewport": [
+        1366,
+        820
+      ],
+      "heap": 48,
+      "title": "Vesper · Season 1 · The Orangery",
+      "ms": 145956
+    },
+    {
+      "label": "solution",
+      "room": "The Orangery",
+      "resolution": [
+        644,
+        386
+      ],
+      "viewport": [
+        1366,
+        820
+      ],
+      "heap": 48,
+      "title": "Vesper · Season 1 · The Orangery",
+      "ms": 148296
+    },
+    {
+      "label": "journal-2",
+      "room": "The Orangery",
+      "resolution": [
+        644,
+        386
+      ],
+      "viewport": [
+        1366,
+        820
+      ],
+      "heap": 48,
+      "title": "Vesper · Season 1 · The Orangery",
+      "ms": 153203
+    },
+    {
+      "label": "exchange",
+      "room": "Clock Court",
+      "resolution": [
+        644,
+        386
+      ],
+      "viewport": [
+        1366,
+        820
+      ],
+      "heap": 55,
+      "title": "Vesper · Season 2 · Clock Court",
+      "ms": 167249
+    },
+    {
+      "label": "journal-3",
+      "room": "Clock Court",
+      "resolution": [
+        644,
+        386
+      ],
+      "viewport": [
+        1366,
+        820
+      ],
+      "heap": 57,
+      "title": "Vesper · Season 2 · Clock Court",
+      "ms": 171801
+    },
+    {
+      "label": "horizon",
+      "room": "The Mint",
+      "resolution": [
+        644,
+        386
+      ],
+      "viewport": [
+        1366,
+        820
+      ],
+      "heap": 57,
+      "title": "Vesper · Season 3 · The Mint",
+      "ms": 202002
+    },
+    {
+      "label": "map",
+      "room": "The Mint",
+      "resolution": [
+        644,
+        386
+      ],
+      "viewport": [
+        1366,
+        820
+      ],
+      "heap": 57,
+      "title": "Vesper · Season 3 · The Mint",
+      "ms": 208156
+    },
+    {
+      "label": "return",
+      "room": "South Gardens",
+      "resolution": [
+        644,
+        386
+      ],
+      "viewport": [
+        1366,
+        820
+      ],
+      "heap": 57,
+      "title": "Vesper · Season 1 · South Gardens",
+      "ms": 226759
+    }
+  ],
+  "errors": []
+}

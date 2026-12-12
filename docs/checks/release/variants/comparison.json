@@ -1,0 +1,506 @@
+[
+  {
+    "label": "control",
+    "sha256": "cfd2cf424ec1f9631865191312329e8fe6cc0fd8c57a81178afb58361232d21b",
+    "journal": true,
+    "loadMs": 5620,
+    "n": 42,
+    "medianMs": 145,
+    "p95Ms": 276.6,
+    "cpuSubmitMs": 1.6,
+    "steadyCaptureMs": 1903.8,
+    "avgCalls": 40,
+    "avgTriangles": 99905,
+    "maxHeapMiB": 147.5,
+    "stillSSIM": 1,
+    "travelSSIM": 1,
+    "rooms": [
+      {
+        "id": "arena",
+        "travel": {
+          "maePct": 0,
+          "ssim": 1,
+          "changed": 0,
+          "over24": 0
+        },
+        "still": {
+          "maePct": 0,
+          "ssim": 1,
+          "changed": 0,
+          "over24": 0
+        },
+        "p50": 174.2,
+        "draws": 41,
+        "triangles": 89240
+      },
+      {
+        "id": "home",
+        "travel": {
+          "maePct": 0,
+          "ssim": 1,
+          "changed": 0,
+          "over24": 0
+        },
+        "still": {
+          "maePct": 0,
+          "ssim": 1,
+          "changed": 0,
+          "over24": 0
+        },
+        "p50": 134.5,
+        "draws": 33,
+        "triangles": 49022
+      },
+      {
+        "id": "orangery",
+        "travel": {
+          "maePct": 0,
+          "ssim": 1,
+          "changed": 0,
+          "over24": 0
+        },
+        "still": {
+          "maePct": 0,
+          "ssim": 1,
+          "changed": 0,
+          "over24": 0
+        },
+        "p50": 164.3,
+        "draws": 45,
+        "triangles": 162366
+      }
+    ]
+  },
+  {
+    "label": "v1",
+    "sha256": "cb94b64d9915c8ce6c57fc468c61ee01029e76b03de37d386aba85b97b097a94",
+    "journal": true,
+    "loadMs": 7468,
+    "n": 42,
+    "medianMs": 194.2,
+    "p95Ms": 350.2,
+    "cpuSubmitMs": 1.9,
+    "steadyCaptureMs": 2999.5,
+    "avgCalls": 40,
+    "avgTriangles": 99905,
+    "maxHeapMiB": 131.15,
+    "stillSSIM": 1,
+    "travelSSIM": 0.958712,
+    "rooms": [
+      {
+        "id": "arena",
+        "travel": {
+          "maePct": 1.813,
+          "ssim": 0.958712,
+          "changed": 104580,
+          "over24": 19480
+        },
+        "still": {
+          "maePct": 0,
+          "ssim": 1,
+          "changed": 0,
+          "over24": 0
+        },
+        "p50": 187.3,
+        "draws": 41,
+        "triangles": 89240
+      },
+      {
+        "id": "home",
+        "travel": {
+          "maePct": 1.7397,
+          "ssim": 0.973193,
+          "changed": 173556,
+          "over24": 14357
+        },
+        "still": {
+          "maePct": 0,
+          "ssim": 1,
+          "changed": 0,
+          "over24": 0
+        },
+        "p50": 182.8,
+        "draws": 33,
+        "triangles": 49022
+      },
+      {
+        "id": "orangery",
+        "travel": {
+          "maePct": 0.098,
+          "ssim": 0.996628,
+          "changed": 3721,
+          "over24": 1508
+        },
+        "still": {
+          "maePct": 0,
+          "ssim": 1,
+          "changed": 0,
+          "over24": 0
+        },
+        "p50": 233.1,
+        "draws": 45,
+        "triangles": 162366
+      }
+    ]
+  },
+  {
+    "label": "v2",
+    "sha256": "82daae413417653d720aa826d956e4135a5e054db6f1e2ab7b03408f0ac19918",
+    "journal": true,
+    "loadMs": 10748,
+    "n": 42,
+    "medianMs": 233.1,
+    "p95Ms": 436.9,
+    "cpuSubmitMs": 3.2,
+    "steadyCaptureMs": 3402.4,
+    "avgCalls": 40,
+    "avgTriangles": 65757,
+    "maxHeapMiB": 95.06,
+    "stillSSIM": 0.998895,
+    "travelSSIM": 0.996738,
+    "rooms": [
+      {
+        "id": "arena",
+        "travel": {
+          "maePct": 0,
+          "ssim": 1,
+          "changed": 0,
+          "over24": 0
+        },
+        "still": {
+          "maePct": 0,
+          "ssim": 1,
+          "changed": 10,
+          "over24": 0
+        },
+        "p50": 178.3,
+        "draws": 41,
+        "triangles": 56060
+      },
+      {
+        "id": "home",
+        "travel": {
+          "maePct": 0,
+          "ssim": 1,
+          "changed": 0,
+          "over24": 0
+        },
+        "still": {
+          "maePct": 0,
+          "ssim": 1,
+          "changed": 0,
+          "over24": 0
+        },
+        "p50": 232.6,
+        "draws": 33,
+        "triangles": 35138
+      },
+      {
+        "id": "orangery",
+        "travel": {
+          "maePct": 0.0994,
+          "ssim": 0.996738,
+          "changed": 4323,
+          "over24": 1400
+        },
+        "still": {
+          "maePct": 0.0488,
+          "ssim": 0.998895,
+          "changed": 31634,
+          "over24": 41
+        },
+        "p50": 363,
+        "draws": 45,
+        "triangles": 106444
+      }
+    ]
+  },
+  {
+    "label": "v3",
+    "sha256": "667a60ca61626e31e4cfa9664ef0ffc20db881efd265b4eb1514d02855b45fef",
+    "journal": true,
+    "loadMs": 9683,
+    "n": 42,
+    "medianMs": 163.4,
+    "p95Ms": 258.9,
+    "cpuSubmitMs": 2.1,
+    "steadyCaptureMs": 2282.9,
+    "avgCalls": 40,
+    "avgTriangles": 99905,
+    "maxHeapMiB": 88.99,
+    "stillSSIM": 1,
+    "travelSSIM": 1,
+    "rooms": [
+      {
+        "id": "arena",
+        "travel": {
+          "maePct": 0,
+          "ssim": 1,
+          "changed": 0,
+          "over24": 0
+        },
+        "still": {
+          "maePct": 0,
+          "ssim": 1,
+          "changed": 0,
+          "over24": 0
+        },
+        "p50": 249.3,
+        "draws": 41,
+        "triangles": 89240
+      },
+      {
+        "id": "home",
+        "travel": {
+          "maePct": 0,
+          "ssim": 1,
+          "changed": 0,
+          "over24": 0
+        },
+        "still": {
+          "maePct": 0,
+          "ssim": 1,
+          "changed": 0,
+          "over24": 0
+        },
+        "p50": 159.8,
+        "draws": 33,
+        "triangles": 49022
+      },
+      {
+        "id": "orangery",
+        "travel": {
+          "maePct": 0,
+          "ssim": 1,
+          "changed": 0,
+          "over24": 0
+        },
+        "still": {
+          "maePct": 0,
+          "ssim": 1,
+          "changed": 0,
+          "over24": 0
+        },
+        "p50": 156.8,
+        "draws": 45,
+        "triangles": 162366
+      }
+    ]
+  },
+  {
+    "label": "v4",
+    "sha256": "0b6334a26cca6ba09a3c013f133a55df3c45be00a118f3fcfe565b91bce9b1c1",
+    "journal": true,
+    "loadMs": 6162,
+    "n": 42,
+    "medianMs": 274.7,
+    "p95Ms": 575.5,
+    "cpuSubmitMs": 2.5,
+    "steadyCaptureMs": 3660.6,
+    "avgCalls": 40,
+    "avgTriangles": 99905,
+    "maxHeapMiB": 58.1,
+    "stillSSIM": 0.999979,
+    "travelSSIM": 1,
+    "rooms": [
+      {
+        "id": "arena",
+        "travel": {
+          "maePct": 0,
+          "ssim": 1,
+          "changed": 0,
+          "over24": 0
+        },
+        "still": {
+          "maePct": 0.0006,
+          "ssim": 0.999996,
+          "changed": 3218,
+          "over24": 0
+        },
+        "p50": 281.3,
+        "draws": 41,
+        "triangles": 89240
+      },
+      {
+        "id": "home",
+        "travel": {
+          "maePct": 0,
+          "ssim": 1,
+          "changed": 0,
+          "over24": 0
+        },
+        "still": {
+          "maePct": 0.0007,
+          "ssim": 0.999992,
+          "changed": 3101,
+          "over24": 0
+        },
+        "p50": 203.2,
+        "draws": 33,
+        "triangles": 49022
+      },
+      {
+        "id": "orangery",
+        "travel": {
+          "maePct": 0,
+          "ssim": 1,
+          "changed": 0,
+          "over24": 0
+        },
+        "still": {
+          "maePct": 0.0026,
+          "ssim": 0.999979,
+          "changed": 9894,
+          "over24": 0
+        },
+        "p50": 342.5,
+        "draws": 45,
+        "triangles": 162366
+      }
+    ]
+  },
+  {
+    "label": "v5",
+    "sha256": "e0a0b19b27c94b654cef773bf2f2ea1e585347f121784bd581cce9829ab6e8a2",
+    "journal": true,
+    "loadMs": 5905,
+    "n": 42,
+    "medianMs": 171,
+    "p95Ms": 240.6,
+    "cpuSubmitMs": 2.1,
+    "steadyCaptureMs": 2632,
+    "avgCalls": 47,
+    "avgTriangles": 112719,
+    "maxHeapMiB": 58.87,
+    "stillSSIM": 1,
+    "travelSSIM": 1,
+    "rooms": [
+      {
+        "id": "arena",
+        "travel": {
+          "maePct": 0,
+          "ssim": 1,
+          "changed": 0,
+          "over24": 0
+        },
+        "still": {
+          "maePct": 0,
+          "ssim": 1,
+          "changed": 0,
+          "over24": 0
+        },
+        "p50": 170.9,
+        "draws": 50,
+        "triangles": 113760
+      },
+      {
+        "id": "home",
+        "travel": {
+          "maePct": 0,
+          "ssim": 1,
+          "changed": 0,
+          "over24": 0
+        },
+        "still": {
+          "maePct": 0,
+          "ssim": 1,
+          "changed": 0,
+          "over24": 0
+        },
+        "p50": 168.7,
+        "draws": 41,
+        "triangles": 60710
+      },
+      {
+        "id": "orangery",
+        "travel": {
+          "maePct": 0,
+          "ssim": 1,
+          "changed": 0,
+          "over24": 0
+        },
+        "still": {
+          "maePct": 0,
+          "ssim": 1,
+          "changed": 0,
+          "over24": 0
+        },
+        "p50": 193.4,
+        "draws": 49,
+        "triangles": 165594
+      }
+    ]
+  },
+  {
+    "label": "composite",
+    "sha256": "5fce7d73745fc779e483f214feb62d78adad9e8de66385e2fc797ab5ab6e031e",
+    "journal": true,
+    "loadMs": 9715,
+    "n": 42,
+    "medianMs": 178.8,
+    "p95Ms": 268,
+    "cpuSubmitMs": 2.6,
+    "steadyCaptureMs": 3912.5,
+    "avgCalls": 40,
+    "avgTriangles": 65757,
+    "maxHeapMiB": 66.45,
+    "stillSSIM": 0.998898,
+    "travelSSIM": 0.958712,
+    "rooms": [
+      {
+        "id": "arena",
+        "travel": {
+          "maePct": 1.813,
+          "ssim": 0.958712,
+          "changed": 104580,
+          "over24": 19480
+        },
+        "still": {
+          "maePct": 0.0006,
+          "ssim": 0.999996,
+          "changed": 3228,
+          "over24": 0
+        },
+        "p50": 189,
+        "draws": 41,
+        "triangles": 56060
+      },
+      {
+        "id": "home",
+        "travel": {
+          "maePct": 1.7397,
+          "ssim": 0.973193,
+          "changed": 173556,
+          "over24": 14357
+        },
+        "still": {
+          "maePct": 0.0007,
+          "ssim": 0.999992,
+          "changed": 3101,
+          "over24": 0
+        },
+        "p50": 238.7,
+        "draws": 33,
+        "triangles": 35138
+      },
+      {
+        "id": "orangery",
+        "travel": {
+          "maePct": 0.1352,
+          "ssim": 0.99512,
+          "changed": 4404,
+          "over24": 2059
+        },
+        "still": {
+          "maePct": 0.0485,
+          "ssim": 0.998898,
+          "changed": 28964,
+          "over24": 41
+        },
+        "p50": 143.7,
+        "draws": 45,
+        "triangles": 106444
+      }
+    ]
+  }
+]

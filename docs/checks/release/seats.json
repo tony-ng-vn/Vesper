@@ -1,0 +1,19 @@
+{
+  "events": [
+    "actions",
+    "places",
+    "seated",
+    "reserved",
+    "opposite",
+    "waving",
+    "counters",
+    "tea",
+    "carrying",
+    "fireside",
+    "narrow",
+    "wide",
+    "tablet",
+    "cake"
+  ],
+  "issues": []
+}

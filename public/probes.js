@@ -1,0 +1,139 @@
+// A small CPU-side light field shared by the cast, held objects and room
+// effects. No texture units or WebGL state to rebuild after context loss.
+import { rooms } from './plan.js'
+
+const stride = 7
+const row = 25 * stride
+const layer = 25 * row
+const layers = 9
+const block = layers * layer
+let field, pending
+
+function crc32(bytes) {
+  const table = new Uint32Array(256)
+  for (let i = 0; i < table.length; i++) {
+    let x = i
+    for (let bit = 0; bit < 8; bit++) x = (x >>> 1) ^ (x & 1 ? 0xedb88320 : 0)
+    table[i] = x
+  }
+  let x = -1
+  for (let i = 12; i < bytes.length; i++) x = (x >>> 8) ^ table[(x ^ bytes[i]) & 255]
+  return (x ^ -1) >>> 0
+}
+
+function decode(buffer) {
+  const bytes = new Uint8Array(buffer)
+  const header = new DataView(buffer)
+  const count = bytes[4]
+  const directory = 12 + layers * 4
+  const start = directory + count * 12
+  if (
+    count !== rooms.length ||
+    bytes.length !== start + block * count ||
+    header.getUint32(0) !== 0x56505231 || // VPR1
+    bytes[5] !== 25 ||
+    bytes[6] !== layers ||
+    bytes[7] !== stride ||
+    crc32(bytes) !== header.getUint32(8, true)
+  )
+    return null
+  const heights = new Float32Array(layers)
+  for (let i = 0; i < layers; i++) {
+    heights[i] = header.getFloat32(12 + i * 4, true)
+    if (!(heights[i] > (heights[i - 1] || 0) && heights[i] <= 32)) return null
+  }
+  // IDs travel with the data. Reordering a chapter must never swap rooms.
+  const decoder = new TextDecoder()
+  const index = new Map()
+  for (let i = 0; i < count; i++) {
+    const pos = directory + i * 12
+    const id = decoder.decode(bytes.subarray(pos, pos + 12)).replace(/\0+$/, '')
+    const room = rooms.find((r) => r.id === id)
+    if (!room || index.has(id)) return null
+    index.set(id, {
+      x: room.x,
+      y: room.v <= -2 ? -3.6 : 0, // fixed mesh origin, even on the sloping approaches
+      z: room.z,
+      offset: start + i * block,
+    })
+  }
+  return { bytes, index, heights }
+}
+
+// Optional enhancement. Failed or stale responses leave the neutral fallback
+// in place and the next call can retry. Avoid competing with the first view.
+export function loadProbes() {
+  if (field) return Promise.resolve(true)
+  if (!pending) {
+    pending = Promise.resolve()
+      .then(() => fetch('/materials/probes.bin', { priority: 'low' }))
+      .then(async (response) => {
+        if (!response.ok) return false
+        field = decode(await response.arrayBuffer())
+        return !!field
+      })
+      .catch(() => false)
+      .finally(() => {
+        pending = null
+      })
+  }
+  return pending
+}
+
+function plane(bytes, i, x, z) {
+  const a = bytes[i] + x * (bytes[i + stride] - bytes[i])
+  const b = bytes[i + row] + x * (bytes[i + row + stride] - bytes[i + row])
+  return a + z * (b - a)
+}
+
+function sample(x, y, z, room, channel, out) {
+  const origin = field?.index.get(room?.id)
+  if (
+    !origin ||
+    !Number.isFinite(x) ||
+    !Number.isFinite(y) ||
+    !Number.isFinite(z) ||
+    Math.abs(x - origin.x) > 12.001 ||
+    Math.abs(z - origin.z) > 12.001
+  ) {
+    if (!out) return 0
+    out[0] = out[1] = out[2] = channel === 0 ? 1 : 0
+    return out
+  }
+  const { heights, bytes } = field
+  x = Math.max(0, Math.min(24, x - origin.x + 12))
+  z = Math.max(0, Math.min(24, z - origin.z + 12))
+  y -= origin.y
+  const ix = Math.min(23, Math.floor(x))
+  const iz = Math.min(23, Math.floor(z))
+  let iy = 0
+  while (iy < layers - 2 && y > heights[iy + 1]) iy++
+  x -= ix
+  z -= iz
+  y = Math.max(0, Math.min(1, (y - heights[iy]) / (heights[iy + 1] - heights[iy])))
+  const offset = origin.offset + iy * layer + iz * row + ix * stride + channel
+  for (let j = 0; j < 3; j++) {
+    const a = plane(bytes, offset + j, x, z)
+    const b = plane(bytes, offset + j + layer, x, z)
+    const v = a + y * (b - a)
+    if (!out) return v / 255
+    out[j] = channel === 0 ? 0.76 + v / 510 : (v - 128) / 127
+  }
+  return out
+}
+
+// All positions in world metres. Optional out parameter for allocation-free
+// use in the character loop. The returned colour is a linear multiplier.
+export function probe(x, y, z, room, out = [1, 1, 1]) {
+  return sample(x, y, z, room, 0, out)
+}
+
+export function probeSun(x, y, z, room) {
+  return sample(x, y, z, room, 3, null)
+}
+
+// Unnormalised incoming-light moment. Length measures directionality; nearly
+// uniform light should not produce a hard directional highlight.
+export function probeDirection(x, y, z, room, out = [0, 0, 0]) {
+  return sample(x, y, z, room, 4, out)
+}

@@ -1,0 +1,25 @@
+import { openStore } from './sqlite.js'
+import { receipts } from './vault.js'
+import express from 'express'
+import { createServer } from 'node:http'
+import { Server } from 'socket.io'
+import { fileURLToPath } from 'node:url'
+import { attach } from './network.js'
+const app = express()
+const http = createServer(app)
+const dir = fileURLToPath(new URL('../', import.meta.url))
+app.use('/lib', express.static(dir + 'node_modules/three/build'))
+app.use('/fonts', express.static(dir + 'node_modules/@fontsource'))
+app.use(express.static(dir + 'public'))
+const io = new Server(http, { maxHttpBufferSize: 65536 })
+attach(
+  io,
+  process.env.DATABASE_URL
+    ? {}
+    : process.env.VESPER_PREVIEW === '1'
+      ? { vault: receipts(process.env.VESPER_SAVE_KEY) }
+      : { store: openStore() },
+)
+http.listen(Number(process.env.PORT || 3000), '0.0.0.0', () =>
+  console.log('Vesper listening', http.address().port),
+)

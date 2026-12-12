@@ -1,0 +1,678 @@
+import { coach } from './coach.js'
+import { signal, lesson } from './patterns.js'
+import { crownWinner, leader } from './scoring.js'
+// The no-database preview keeps only the current guest's filtered reviews.
+// A normal house always reads its authoritative archive via the server.
+const pageSize = 15
+let cache
+function archive() {
+  if (cache) return cache
+  // A blocked upgrade may still succeed after the fallback appears. Close
+  // that late connection so it cannot block a future migration or a retry.
+  const opening = new Promise((resolve, reject) => {
+    const request = indexedDB.open('vesper-reviews', 1)
+    let cancelled = false
+    function unavailable() {
+      cancelled = true
+      clearTimeout(timeout)
+      reject(new Error('Review database unavailable'))
+    }
+    const timeout = setTimeout(unavailable, 2400)
+    request.onblocked = unavailable
+    request.onupgradeneeded = () => {
+      const db = request.result
+      if (!db.objectStoreNames.contains('games'))
+        db.createObjectStore('games', { keyPath: ['owner', 'id'] }).createIndex('timeline', [
+          'owner',
+          'ended',
+        ])
+    }
+    request.onsuccess = () => {
+      const db = request.result
+      if (cancelled) return db.close()
+      clearTimeout(timeout)
+      db.onversionchange = db.onclose = () => {
+        if (cache === opening) cache = null
+        db.close()
+      }
+      resolve(db)
+    }
+    request.onerror = unavailable
+  })
+  cache = opening
+  opening.catch(() => {
+    if (cache === opening) cache = null
+  })
+  return opening
+}
+function transaction(db, mode, action) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('games', mode)
+    const timeout = setTimeout(() => {
+      try {
+        tx.abort()
+      } catch {}
+      reject(new Error('Review transaction timed out'))
+    }, 4000)
+    tx.onabort = () => {
+      clearTimeout(timeout)
+      reject(tx.error || new Error('Review transaction aborted'))
+    }
+    tx.oncomplete = () => clearTimeout(timeout)
+    action(tx, (v) => {
+      clearTimeout(timeout)
+      resolve(v)
+    })
+  })
+}
+async function storeReview(owner, review) {
+  const db = await archive()
+  return transaction(db, 'readwrite', (tx, resolve) => {
+    tx.objectStore('games').put({ owner, ...review })
+    tx.oncomplete = resolve
+  })
+}
+async function readReviews(owner, key, offset, extra = 0) {
+  const db = await archive()
+  return transaction(db, 'readonly', (tx, resolve) => {
+    const records = tx.objectStore('games')
+    const rows = []
+    const request = key
+      ? records.get([owner, key])
+      : records
+          .index('timeline')
+          .openCursor(IDBKeyRange.bound([owner, 0], [owner, Number.MAX_SAFE_INTEGER]), 'prev')
+    request.onsuccess = () => {
+      const result = request.result
+      if (!result) return resolve(rows)
+      if (key) {
+        const { owner, ...record } = result
+        return resolve([record])
+      }
+      if (offset) {
+        result.advance(offset)
+        offset = 0
+        return
+      }
+      const { owner, events, ...header } = result.value
+      rows.push(header)
+      if (rows.length > pageSize + extra) resolve(rows)
+      else result.continue()
+    }
+  })
+}
+const edition = (r) => (r.setting ? r.setting.world + ' · S' + r.setting.season + ' · ' : '')
+const result = (r) => (r.winner < 0 ? 'Draw' : r.winner === (r.coop ? 0 : r.seat) ? 'Win' : 'Loss')
+const scores = (r, score) => (r.mode === 'solo' || r.coop ? score[0] : score.join(' – '))
+const when = (ms) =>
+  new Date(ms).toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  })
+const endings = {
+  resigned: 'Concession',
+  timeout: 'Turn timed out',
+  expired: 'Time expired',
+  limit: 'Move limit',
+}
+
+// Hindsight only. Compute the least extreme winning rank from the actual
+// legal hand, holding every other revealed card fixed, including group ties.
+function crownLesson(event) {
+  const { seat, before, after } = event
+  const { winner, ranks, points } = after.reveal
+  const ash = after.reveal.ash ?? before.hint.startsWith('Ash')
+  const others = ranks.map(Number).filter((_, i) => i !== seat)
+  const best = ash ? Math.min(...others) : Math.max(...others)
+  const wins = before.legal.map(Number).filter((n) => (ash ? n < best : n > best))
+  const enough = ash ? Math.max(...wins) : Math.min(...wins)
+  const selected = Number(event.id)
+  const outcome =
+    winner === seat
+      ? 'You won +' + points
+      : winner < 0
+        ? 'Tie · Prize burned'
+        : others.length === 1
+          ? 'Rival won +' + points
+          : 'Seat ' + (winner + 1) + ' won +' + points
+  let tip = 'No card in your hand could beat ' + best + '.'
+  if (wins.length)
+    tip =
+      enough === selected
+        ? 'You used the ' + (ash ? 'highest' : 'lowest') + ' rank that could still win.'
+        : winner === seat
+          ? 'A ' + enough + ' also beats ' + best + '. You could have saved your ' + selected + '.'
+          : 'A ' + enough + ' would have beaten ' + best + '.'
+  return { outcome, tip }
+}
+// Exchange two of your actual cards. Re-score both prizes with the same
+// tie rule as the server and hold all revealed opponent choices fixed.
+export function exchangeRank(match, index, rank) {
+  if (match?.game !== 'crown' || match.reason !== 'completed' || match.partial) return
+  const moves = match.events.filter((e) => e.type === 'move')
+  const first = moves[index]
+  if (!first || rank === first.id || !first.before.legal.includes(rank)) return
+  const second = moves.find((e, i) => i > index && e.id === rank)
+  if (!first.after?.reveal || !second?.after?.reveal) return
+  const score = match.score.slice(),
+    seat = match.seat
+  const rounds = []
+  for (const [event, card] of [
+    [first, rank],
+    [second, first.id],
+  ]) {
+    const prior = event.after.reveal
+    const ranks = prior.ranks.slice()
+    ranks[seat] = Number(card)
+    const winner = crownWinner(ranks, prior.ash ?? event.before.hint.startsWith('Ash'))
+    if (prior.winner >= 0) score[prior.winner] -= prior.points
+    if (winner >= 0) score[winner] += prior.points
+    rounds.push({ round: event.round, winner, card, points: prior.points })
+  }
+  return { score, winner: leader(score), rounds }
+}
+export function reviews({
+  socket,
+  send,
+  getData,
+  mode,
+  panel,
+  esc,
+  button,
+  actions,
+  icon,
+  name,
+  toast,
+}) {
+  let key = null,
+    offset = 0,
+    current,
+    index = 0,
+    version = 0,
+    drill = false,
+    attempt = null
+  let awaiting, historyOwner
+  const unsaved = new Map()
+  socket.on('reviewSaved', ({ owner, review }) => {
+    const id = owner + '/' + review.id
+    // Bound this fallback even when a browser consistently refuses writes.
+    // Store checkpoints as well as complete records. Missing parts are
+    // identified as partial when the participant opens the match.
+    unsaved.delete(id)
+    unsaved.set(id, review)
+    if (unsaved.size > 48) unsaved.delete(unsaved.keys().next().value)
+    storeReview(owner, review).then(
+      () => {
+        unsaved.delete(id)
+        if (socket.connected) socket.emit('do', { verb: 'reviewAck', id: review.id, owner })
+      },
+      () => toast('Browser history unavailable. Download this review to keep a copy.'),
+    )
+  })
+  const back = () =>
+    getData().match?.over ? button('Result', 'interact') : button('Profile', 'profile')
+  const render = (title, body, tag = 'Match history') => panel('history', tag, title, body, 'chronicle')
+  function showList(rows) {
+    const links = rows
+      .slice(0, pageSize)
+      .map((r) =>
+        button(
+          '<span>' +
+            esc(name(r.game)) +
+            '<em>' +
+            esc(edition(r)) +
+            (r.skill && !r.coop ? esc(r.skill) + ' · ' : '') +
+            esc(when(r.ended)) +
+            '</em></span>' +
+            '<span>' +
+            result(r) +
+            '<em>' +
+            esc(scores(r, r.score)) +
+            '</em></span>',
+          'review',
+          r.id,
+          'record-link',
+        ),
+      )
+      .join('')
+    render(
+      'Match history',
+      '<div class="reviews">' +
+        (links || '<p>Finish a match to review your moves here.</p>') +
+        '</div>' +
+        actions(
+          offset ? button('Newer', 'recordsPage', offset - pageSize) : '',
+          back(),
+          rows.length > pageSize ? button('Older', 'recordsPage', offset + pageSize) : '',
+        ),
+      getData().receipt ? 'Your browser history' : 'Your completed games',
+    )
+  }
+  function swap(rank) {
+    const trial = exchangeRank(current, index, rank)
+    const target = document.querySelector('.record-comparison')
+    if (!target) return
+    const active = document.querySelector('.record-hand [aria-pressed=true]')
+    const toggle = active?.dataset.v === rank
+    active?.setAttribute('aria-pressed', 'false')
+    const instruction = target.previousElementSibling
+    target.hidden = !trial || toggle
+    instruction.hidden = !target.hidden
+    if (target.hidden) return
+    const card = document.querySelector('.record-hand [data-v="' + Number(rank) + '"]')
+    card?.setAttribute('aria-pressed', 'true')
+    const [a, b] = trial.rounds
+    const outcome = (r) =>
+      r.winner === current.seat
+        ? 'You +' + r.points
+        : r.winner === -1
+          ? 'Burned'
+          : current.seats.length === 2
+            ? 'Rival +' + r.points
+            : 'Seat ' + (r.winner + 1) + ' +' + r.points
+    const line = (r) => 'R' + r.round + ' · Play ' + r.card + ' → ' + outcome(r)
+    target.innerHTML =
+      '<strong>Swap with round ' +
+      b.round +
+      '</strong><br>' +
+      esc(line(a)) +
+      '<br>' +
+      esc(line(b)) +
+      '<div class="trial-score">' +
+      esc(result({ ...current, ...trial })) +
+      ' · ' +
+      esc(scores(current, trial.score)) +
+      '</div><em>Other players keep their original cards.</em>'
+  }
+  function options(e) {
+    const b = e.before
+    const picture = current.game === 'flags' ? signal(b.cells?.[0]) : null
+    const squares = new Set(b.cellActions || (!b.labels ? b.legal : []))
+    let board = ''
+    if (picture)
+      board = '<img src="' + picture.file + '" class="signal" alt="' + picture.description + '">'
+    else if (b.cells && b.cols) {
+      const n = b.cols
+      const links = b.lines
+        ?.map(
+          ([a, z]) =>
+            '<line x1="' +
+            ((a % n) + 0.5) +
+            '" y1="' +
+            (Math.floor(a / n) + 0.5) +
+            '" x2="' +
+            ((z % n) + 0.5) +
+            '" y2="' +
+            (Math.floor(z / n) + 0.5) +
+            '"/>',
+        )
+        .join('')
+      board =
+        '<div class="record-board" data-game="' +
+        current.game +
+        '" style="--n:' +
+        Number(n) +
+        '">' +
+        (links ? '<svg viewBox="0 0 ' + Number(n) + ' ' + Number(n) + '">' + links + '</svg>' : '') +
+        b.cells
+          .map(
+            (v, i) =>
+              '<span class="' +
+              (squares.has(String(i)) && e.id === String(i)
+                ? 'chosen'
+                : squares.has(String(i))
+                  ? 'available'
+                  : '') +
+              (b.lit?.includes(i) ? ' marked' : '') +
+              '">' +
+              esc(v) +
+              '</span>',
+          )
+          .join('') +
+        '</div>'
+    }
+    if (drill) {
+      const choices = b.legal
+        .map((id, i) => button(esc(b.labels?.[i] ?? id), 'practiceAnswer', i))
+        .join('')
+      return board + '<div class="record-choices rehearsal">' + choices + '</div>'
+    }
+    if (!b.labels && board) return board
+    const crown = current.game === 'crown'
+    if (
+      crown &&
+      current.reason === 'completed' &&
+      !current.partial &&
+      b.legal.length > 1 &&
+      e.after?.reveal
+    ) {
+      return (
+        '<div class="record-choices record-hand">' +
+        b.legal
+          .map((v) =>
+            e.id === v
+              ? '<span class="chosen">' + esc(v) + '</span>'
+              : '<button type="button" data-do="swapRank" data-v="' +
+                Number(v) +
+                '" aria-label="Try playing ' +
+                Number(v) +
+                ' instead" aria-pressed="false">' +
+                Number(v) +
+                '</button>',
+          )
+          .join('') +
+        '</div><div class="record-hint">Choose another card to try a swap.</div><div class="record-comparison" role="status" hidden></div>'
+      )
+    }
+    return (
+      board +
+      '<div class="record-choices ' +
+      (crown ? 'record-hand' : '') +
+      '">' +
+      b.legal
+        .map((v, i) =>
+          squares.has(v)
+            ? ''
+            : '<span class="' +
+              (e.id === v ? 'chosen' : '') +
+              '">' +
+              esc(crown ? v : (b.labels?.[i] ?? v)) +
+              '</span>',
+        )
+        .join('') +
+      '</div>'
+    )
+  }
+  const moveTime = (event) => {
+    const seconds = Math.floor(Math.max(0, event.ms || 0) / 1000)
+    return Math.floor(seconds / 60) + '∶' + String(seconds % 60).padStart(2, '0')
+  }
+  function moveTrack(moves, selected) {
+    if (moves.length < 2) return ''
+    const label = 'Move ' + (selected + 1) + ' of ' + moves.length
+    return (
+      '<div class="move-track"><input type="range" aria-label="Go to move" min="1" step="1" max="' +
+      moves.length +
+      '" value="' +
+      (selected + 1) +
+      '" aria-valuetext="' +
+      label +
+      '" style="--at:' +
+      (100 * selected) / (moves.length - 1) +
+      '%">' +
+      '<time title="Elapsed match time">' +
+      moveTime(moves[selected]) +
+      '</time></div>'
+    )
+  }
+  function bindTrack(moves) {
+    const control = document.querySelector('.move-track input')
+    if (!control) return
+    // Avoid rebuilding the slider while it owns a pointer capture.
+    control.oninput = () => {
+      const m = Number(control.value) - 1
+      if (!moves[m]) return
+      const label = 'Move ' + (m + 1) + ' of ' + moves.length
+      control.setAttribute('aria-valuetext', label)
+      control.style.setProperty('--at', (m * 100) / (moves.length - 1) + '%')
+      document.querySelector('.review-nav b').textContent = label
+      control.nextElementSibling.textContent = moveTime(moves[m])
+    }
+    control.onchange = () => {
+      const to = Number(control.value) - 1
+      if (!moves[to]) return
+      step(to - index)
+      document.querySelector('.move-track input')?.focus({ preventScroll: true })
+    }
+    control.onpointercancel = () => {
+      control.value = String(index + 1)
+      control.oninput()
+    }
+  }
+  function step(delta = 0) {
+    if (!current) return
+    if (delta) {
+      drill = false
+      attempt = null
+    }
+    const r = current,
+      moves = r.events.filter((e) => e.type === 'move')
+    index = Math.min(moves.length - 1, Math.max(0, index + delta))
+    const e = moves[index]
+    const tally = esc(scores(r, r.score))
+    let body =
+      '<div class="record-total"><b>' +
+      result(r) +
+      ' · ' +
+      tally +
+      '</b><span>' +
+      esc(endings[r.reason] || when(r.ended)) +
+      '</span></div>'
+    if (r.partial) body += '<p>Only part of this match is available.</p>'
+    if (e) {
+      const b = e.before
+      const answer = e.after?.answer
+      const reveal = e.after?.reveal
+      const previous = button('Previous', 'reviewStep', -1)
+      const next = button('Next', 'reviewStep', 1)
+      const nav =
+        '<div class="review-nav">' +
+        (index ? previous : '<span></span>') +
+        '<b>Move ' +
+        (index + 1) +
+        ' of ' +
+        moves.length +
+        '</b>' +
+        (index + 1 < moves.length ? next : '<span></span>') +
+        '</div>'
+      const source =
+        { human: 'You played', timeout: 'Timer played', auto: 'Auto-play chose' }[e.source] || 'Played'
+      const strip = (b.strip || [])
+        .map((x) => {
+          const ash = String(x.text).startsWith('♨')
+          const token =
+            r.game === 'crown' ? icon(ash ? 'ash' : 'crown') + esc(x.text.slice(2)) : esc(x.text)
+          return (
+            '<span class="' +
+            (ash ? 'ash-chip ' : '') +
+            (x.lit ? 'now' : x.done ? 'past' : '') +
+            '">' +
+            token +
+            '</span>'
+          )
+        })
+        .join('')
+      const prompt =
+        [b.hint, b.prize ? '+' + b.prize : ''].filter(Boolean).join(' · ') ||
+        b.prompt ||
+        'Round ' + e.round
+      let detail =
+        '<small>' +
+        esc(prompt) +
+        '</small>' +
+        (strip ? '<div class="record-strip">' + strip + '</div>' : '') +
+        (!drill && b.memorize
+          ? '<p class="before-choice">To remember &nbsp; ' + esc(b.memorize.join(' · ')) + '</p>'
+          : '') +
+        (b.hint && b.prompt && !reveal ? '<p class="before-choice">' + esc(b.prompt) + '</p>' : '') +
+        (b.log?.length
+          ? '<details class="move-notes"><summary>Clues so far</summary><ol>' +
+            b.log.map((v) => '<li>' + esc(v) + '</li>').join('') +
+            '</ol></details>'
+          : '') +
+        (drill
+          ? '<p>Try the original question. Your score stays the same.</p>'
+          : '<h3>' + source + ' ' + esc(e.label) + '</h3>') +
+        options(e)
+      if (answer !== undefined) {
+        if (drill) {
+          detail += button('Show solution', 'practiceAnswer', 'show')
+        } else {
+          const tip = lesson(current.game, e) || coach(current, e, index)
+          detail +=
+            '<p><strong>' +
+            (attempt == null
+              ? e.id === answer
+                ? 'Correct'
+                : 'Answer · ' + esc(answer)
+              : attempt === answer
+                ? 'Correct on retry'
+                : 'You tried ' + esc(attempt) + ' · Answer ' + esc(answer)) +
+            '</strong></p>' +
+            (tip ? '<div class="lesson-tip">' + esc(tip) + '</div>' : '') +
+            button('Try again', 'rehearse')
+        }
+      } else if (reveal) {
+        const { outcome, tip } = crownLesson(e)
+        const others = reveal.ranks.filter((_, i) => i !== r.seat)
+        detail +=
+          '<p>' +
+          (others.length === 1 ? 'Rival played ' : 'Others played ') +
+          esc(others.join(', ')) +
+          ' &nbsp;·&nbsp; <strong>' +
+          esc(outcome) +
+          '</strong></p><div class="lesson-tip">' +
+          esc(tip) +
+          '</div>'
+      } else
+        detail +=
+          '<p>' +
+          esc(e.after?.note || (e.after ? 'Move resolved' : 'Match ended before the reveal.')) +
+          '</p>'
+      if (!drill && !reveal && answer === undefined && e.after) {
+        const tip = coach(current, e, index)
+        if (tip) detail += '<div class="lesson-tip">' + esc(tip) + '</div>'
+      }
+      if (!drill && e.after)
+        detail +=
+          '<div class="record-score">Score &nbsp;' +
+          esc(scores(r, b.score)) +
+          ' &nbsp; → &nbsp; ' +
+          esc(scores(r, e.after.score)) +
+          '</div>'
+      body +=
+        nav +
+        moveTrack(moves, index) +
+        '<div class="record-turn" aria-live="polite">' +
+        detail +
+        '</div>'
+    } else body += '<p>This match ended before your first move.</p>'
+    render(
+      esc(name(r.game)),
+      body +
+        actions(
+          button('History', 'recordsPage', offset),
+          button('Save JSON', 'downloadReview'),
+          back(),
+        ),
+      esc(edition(r)) +
+        'Seat ' +
+        (r.seat + 1) +
+        (r.skill && !r.coop ? ' · ' + esc(r.skill) : '') +
+        ' · Review',
+    )
+    bindTrack(moves)
+    if (delta)
+      document
+        .querySelector('[data-do=reviewStep][data-v="' + delta + '"]')
+        ?.focus({ preventScroll: true })
+  }
+  function receive(payload) {
+    if (mode() !== 'history' || key !== payload.key || payload.offset !== offset) return
+    if (historyOwner !== getData().me.id) return
+    awaiting = null
+    if (!key) return showList(payload.rows)
+    current = payload.rows[0]
+    if (current) step()
+    else
+      render(
+        'Review unavailable',
+        '<p>This match has no saved review for this guest.</p>' +
+          actions(button('History', 'recordsPage', offset), back()),
+      )
+  }
+  socket.on('records', receive)
+  async function open(id = '', page = 0) {
+    key = id || null
+    offset = key ? offset : page
+    index = 0
+    current = null
+    drill = false
+    attempt = null
+    const request = ++version
+    render('Match history', '<p role="status">Opening records…</p>')
+    const { receipt, me } = getData()
+    historyOwner = me.id
+    awaiting = null
+    if (!receipt) {
+      awaiting = { key, offset }
+      send('records', awaiting)
+      return
+    }
+    const owner = me.id
+    let rows = []
+    // A delayed write participates in the timeline at its real timestamp.
+    // A pending item may already be indexed, so deduplicate before paging.
+    // Once all writes settle, use the indexed cursor's direct page seek.
+    const pending = []
+    for (const [id, item] of unsaved) {
+      if (id.startsWith(owner + '/') && item.ended && (!key || item.id === key)) pending.push(item)
+    }
+    try {
+      rows = await readReviews(owner, key, pending.length ? 0 : offset, pending.length ? offset : 0)
+    } catch {
+      if (!pending.length) toast('Browser history is unavailable.')
+    }
+    if (request !== version || owner !== getData().me.id) return
+    if (pending.length) {
+      const combined = new Map([...pending, ...rows].map((row) => [row.id, row]))
+      rows = [...combined.values()].sort((a, b) => b.ended - a.ended || b.id.localeCompare(a.id))
+      if (!key) rows = rows.slice(offset, offset + pageSize + 1)
+    }
+    if (key && rows[0]?.parts?.length) {
+      const record = { ...rows[0] }
+      const parts = await Promise.all(
+        record.parts.map(
+          async (id) =>
+            unsaved.get(owner + '/' + id) || (await readReviews(owner, id, 0).catch(() => []))[0],
+        ),
+      )
+      if (request !== version || owner !== getData().me.id) return
+      if (parts.some((p) => !p)) record.partial = true
+      record.events = parts.flatMap((p) => p?.events || []).concat(record.events)
+      delete record.parts
+      rows = [record]
+    }
+    receive({ key, rows, offset })
+  }
+  function download() {
+    if (!current) return
+    const link = document.createElement('a')
+    link.download = 'vesper-' + current.game + '-' + current.id + '.json'
+    link.href = URL.createObjectURL(
+      new Blob([JSON.stringify(current, null, 2)], { type: 'application/json' }),
+    )
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+  }
+  function rehearse(choice) {
+    const event = current?.events.filter((e) => e.type === 'move')[index]
+    if (event?.after?.answer === undefined) return
+    drill = choice === undefined
+    attempt = drill || choice === 'show' ? null : event.before.legal[Number(choice)]
+    step()
+  }
+  function connected(owner, resumed) {
+    if (!historyOwner) return
+    if (historyOwner !== owner) {
+      version++
+      awaiting = key = historyOwner = current = null
+      unsaved.clear()
+      if (mode() === 'history') open()
+    } else if (resumed && awaiting && mode() === 'history') send('records', awaiting)
+  }
+  return { open, step, download, swap, rehearse, connected }
+}

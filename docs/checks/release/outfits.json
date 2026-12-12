@@ -1,0 +1,11 @@
+{
+  "shots": [
+    "room",
+    "far",
+    "near",
+    "turn",
+    "phone",
+    "portrait-phone"
+  ],
+  "errors": []
+}
