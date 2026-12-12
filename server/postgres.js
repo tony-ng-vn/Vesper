@@ -193,7 +193,8 @@ export function attachDatabase(io, house, emptyHouse) {
   io.on('connection', (socket) => {
     const id = randomUUID()
     local.set(id, socket)
-    enqueue(id, 'connect', { token: socket.handshake.auth?.token })
+    const { token, book } = socket.handshake.auth || {}
+    enqueue(id, 'connect', { token, book: typeof book === 'string' ? book.slice(0, 64) : undefined })
     socket.on('do', (d) => enqueue(id, 'do', d))
     socket.on('disconnect', () => {
       local.delete(id)

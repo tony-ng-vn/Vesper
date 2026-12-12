@@ -1,6 +1,6 @@
 import { residentVoice } from './resident-voice.js'
 import { nameplates } from './nameplates.js'
-import { onStream, wire } from './stream.js'
+import { onStream, wire, bookFormat, installCatalog } from './stream.js'
 import { renewalDelay, seatRecovery } from './renewal.js'
 import { houseTime } from './horology.js'
 import { guestStyles } from './wardrobe.js'
@@ -175,6 +175,7 @@ const chairReturn = seatRecovery()
 const socket = io({
   auth: {
     wire,
+    book: bookFormat,
     token: session.vesper || local.vesper,
     receipt: session.vesper ? session.vesperReceipt : local.vesperReceipt,
   },
@@ -2584,7 +2585,8 @@ const historyView = reviews({
   name,
   toast,
 })
-socket.on('welcome', ({ token, catalog, feed }) => {
+socket.on('welcome', (welcome) => {
+  const { token, feed } = welcome
   clearTimeout(reconnectNotice)
   resuming = loaded && socket.auth.token === token
   if (loaded) lastSent = ''
@@ -2600,7 +2602,7 @@ socket.on('welcome', ({ token, catalog, feed }) => {
     storageUnavailable = true
   }
   socket.auth.token = token
-  for (let g of catalog) games[g.id] = g
+  installCatalog(games, socket.auth, welcome)
   if (resuming) {
     const seen = new Set(chat.map((m) => m.id))
     chat = [...chat, ...feed.filter((m) => m.id && !seen.has(m.id))].slice(-80)
