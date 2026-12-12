@@ -2239,7 +2239,8 @@
   cursor: default;
 }
 .tabletop .hand .btn.die,
-.tabletop .pip-die {
+.tabletop .pip-die,
+.record-dice .pip-die {
   position: relative;
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
@@ -2265,13 +2266,13 @@
     transform 0.18s,
     box-shadow 0.18s;
 }
-.tabletop .diceFace {
+:is(.tabletop, .record-dice) .diceFace {
   width: 73%;
   height: 73%;
   grid-template: repeat(3, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr));
   pointer-events: none;
 }
-.tabletop .diceFace i {
+:is(.tabletop, .record-dice) .diceFace i {
   width: 64%;
   height: 64%;
   min-width: 2px;
@@ -2281,7 +2282,7 @@
     inset 0 1px 2px #000,
     0 1px 1px #fff8e5;
 }
-.tabletop .diceFace i:only-child {
+:is(.tabletop, .record-dice) .diceFace i:only-child {
   width: 79%;
   height: 79%;
   background: #8b1811;
@@ -4169,7 +4170,7 @@
     margin-left: 10px;
   }
 }
-@media (max-height: 545px) and (min-aspect-ratio: 6/5) and (max-aspect-ratio: 7/5) {
+@media (max-height: 545px) and (min-aspect-ratio: 6/5) and (max-aspect-ratio: 7/5) and (max-width: 469px) {
   #modal .inlaid:not([data-phase='result']) .felt:has(.lineGame) {
     padding-block: 9px 12px;
   }
@@ -4254,7 +4255,7 @@
 .inlaid[data-game='seven'] .sum-mark {
   font-size: clamp(11px, calc(var(--sz) * 0.38), 17px);
 }
-@media (max-height: 545px) and (min-aspect-ratio: 6/5) and (max-aspect-ratio: 7/5) {
+@media (max-height: 545px) and (min-aspect-ratio: 6/5) and (max-aspect-ratio: 7/5) and (max-width: 469px) {
   #modal .inlaid[data-game='seven']:not([data-phase='result']) .felt:has(.grid) {
     padding-block: 10px 13px;
   }
@@ -4471,7 +4472,7 @@
 /* On short phones, preserve playable grid size by placing the tools in the
    space beside the board. The transparent middle of the header must pass
    taps through to the top row. Results and the rulebook retain normal flow. */
-@media (max-height: 545px) and (min-aspect-ratio: 7/5) {
+@media (max-height: 545px) and (min-aspect-ratio: 7/5), (max-height: 545px) and (min-width: 470px) and (min-aspect-ratio: 6/5) {
   #modal .inlaid.board-layout {
     --rail: clamp(108px, 18.7vw, 190px);
     --inset: 3.2%;
@@ -5172,4 +5173,286 @@ body.still #modal > .panel {
     0 2px 0 #190d05,
     0 4px 3px #3e210db8,
     2px 6px 6px #3e210d52;
+}
+/* Three of a Kind. No extra controls or generated ranks. The dice
+   continue to be ordinary keyboard- and touch-operable move buttons. */
+.inlaid[data-game="dice"][data-phase="turn"] .hand {
+  position: relative;
+  isolation: isolate;
+  width: fit-content;
+  padding-inline: clamp(12px, 4vw, 28px);
+  margin-block: clamp(5px, 2.3dvh, 25px);
+}
+.inlaid[data-game="dice"][data-phase="turn"] .hand:before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  z-index: -1;
+  inset: -20% 0 -29%;
+  border-radius: 12% / 35%;
+  background:
+    linear-gradient(128deg, #38736127, #06211f3b 33%, #13383524), #0003;
+  border: 1px solid #d3aa7088;
+  box-shadow:
+    inset 0 0 0 3px #0e2921,
+    inset 0 0 0 4px #c499625c,
+    inset 1px 5px 10px #05020085,
+    0 1px 0 #ecc7833b;
+}
+.inlaid[data-game="dice"] .hand .die:not(:focus-visible):not(:active) {
+  rotate: var(--angle, 0deg);
+}
+.inlaid[data-game="dice"] .hand .die:nth-child(1) {
+  --angle: -2.1deg;
+}
+.inlaid[data-game="dice"] .hand .die:nth-child(2) {
+  --angle: 1deg;
+}
+.inlaid[data-game="dice"] .hand .die:nth-child(3) {
+  --angle: -1.25deg;
+}
+.inlaid[data-game="dice"] .hand .die:nth-child(4) {
+  --angle: 2deg;
+}
+.inlaid[data-game="dice"] .hand .die .diceFace {
+  width: 77%;
+  height: 77%;
+}
+.inlaid[data-game="dice"] .last-play {
+  width: 100%;
+}
+.inlaid .last-throw,
+.inlaid .hand.keep-throw {
+  --die: clamp(23px, min(10.2vw, 6.4dvh), 72px);
+  display: flex;
+  flex-flow: row nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(14px, min(6vw, 11dvh), 88px);
+}
+.inlaid .throw-row {
+  display: grid;
+  align-content: start;
+  place-items: center;
+  min-width: 0;
+  max-width: 46%;
+  gap: clamp(5px, 1.2dvh, 13px);
+  text-align: center;
+}
+.inlaid .throw-name {
+  width: 100%;
+  color: #f5e8cc;
+  font:
+    500 clamp(13px, 2.2dvh, 23px)/1.25 VesperUI,
+    sans-serif;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.inlaid .throw-dice {
+  display: grid;
+  grid-template-columns: repeat(3, var(--die));
+  gap: calc(var(--die) * 0.13);
+  padding-bottom: 3px;
+}
+.inlaid .throw-dice .pip-die {
+  width: 100%;
+  max-height: none;
+}
+.inlaid .throw-class {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  white-space: nowrap;
+  color: #f7e6c6;
+  font:
+    500 clamp(13px, min(4vw, 2.6dvh), 25px)/1.22 VesperSerif,
+    Georgia,
+    serif;
+}
+.inlaid .throw-caption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  max-width: 100%;
+  min-width: 0;
+}
+.inlaid .throw-caption .throw-earned {
+  display: block;
+  white-space: nowrap;
+  font:
+    600 clamp(13px, 2dvh, 23px)/1 VesperUI,
+    sans-serif;
+  color: #ffce70;
+  letter-spacing: -0.04em;
+}
+.inlaid .took-point .throw-name,
+.inlaid .took-point .throw-class {
+  color: #ffdb98;
+}
+.inlaid .felt .hand.keep-throw {
+  gap: clamp(24px, 9vw, 90px);
+  align-items: start;
+}
+.inlaid .hand.keep-throw .throw-row {
+  max-width: 70%;
+}
+.inlaid .hand.keep-throw .kept-face .pip-die {
+  width: 100%;
+  max-height: none;
+}
+.inlaid .hand.keep-throw .kept-face {
+  width: var(--die);
+  margin: 0;
+  filter: sepia(0.2) brightness(0.72);
+  rotate: -10deg;
+}
+@media (max-height: 600px) {
+  .inlaid[data-game="dice"] .last-throw {
+    gap: 32px;
+  }
+  .inlaid[data-game="dice"] .throw-row {
+    gap: 4px;
+  }
+}
+@media (max-height: 450px) {
+  .inlaid[data-game="dice"][data-phase="turn"] .hand {
+    margin-block: 3px;
+  }
+  .inlaid[data-game="dice"][data-phase="turn"] .hand:before {
+    inset: -10% 0 -19%;
+  }
+}
+
+.record-dice {
+  display: flex;
+  justify-content: center;
+  gap: clamp(6px, 2vw, 13px);
+  padding: 4px 0 12px;
+}
+.record-dice .pip-die {
+  width: clamp(32px, 12vw, 56px);
+}
+.record-dice .dropped {
+  transform: translateY(6px) rotate(-5deg);
+  background-color: #edb797;
+  background-blend-mode: multiply;
+  outline: 2px solid #a04929;
+  outline-offset: -1px;
+}
+/* Folded and short phones. Preserve targets by bringing the tools
+   alongside the title and reclaiming the decorative margins. */
+@media (max-width:315px) {
+  #modal .inlaid[data-game=tower] .hand .move {min-height:32px;padding-block:4px}
+  .regalia .royal-caption {left:36.5%}
+  .regalia .royal-caption h2 {font-size:16px}
+  .regalia .royal-bar .btn, .regalia .royal-bar .btn:not(:has(span)) {width:33px;min-height:33px}
+}
+@media (max-height:545px) and (orientation:portrait), (max-width:520px) and (min-aspect-ratio:6/5) {
+  #modal .inlaid .seatTop .btn {width:32px;min-height:32px;padding:0;gap:0;font-size:0}
+  #modal .inlaid .seatTop .ico {width:16px;height:16px}
+  #modal .inlaid .seatTop .row {gap:4px}
+}
+@media (max-height:545px) and (orientation:portrait) {
+  .regalia .royal-result {top:49%;gap:2cqh}
+  .regalia .royal-result .row {gap:5px}
+  .regalia .royal-result .btn {min-height:33px}
+  #modal .inlaid {position:relative}
+  #modal .inlaid .seatTop {position:absolute;inset:7px 0 auto;z-index:1;pointer-events:none;min-height:34px;padding-block:0}
+  #modal .inlaid .seatTop .btn {pointer-events:auto}
+  #modal .inlaid .matchTitle {margin:0 auto;max-width:calc(100% - 120px);transform:translateX(-16px);padding:0 0 6px;gap:0}
+  #modal .inlaid .matchTitle h2 {font-size:17px;line-height:1.08}
+  #modal .inlaid .matchTitle .mobile-edition {font-size:9px;letter-spacing:.055em}
+  #modal .inlaid .matchTitle > span {font-size:12px}
+  #modal .inlaid .felt {gap:7px;padding-block:16px}
+  #modal .inlaid .felt .hint {font-size:16px}
+  #modal .inlaid .felt .instrument {display:none}
+  #modal .inlaid:is([data-game=memory],[data-game=cubes],[data-game=sum],[data-game=mirror]) .hand .move {min-height:34px;padding-block:3px}
+  #modal .inlaid .seatBottom {padding-block:4px;gap:6px}
+  #modal .inlaid .seatBottom .btn {min-height:32px;padding-block:4px}
+  #modal .inlaid[data-phase=result] .felt .grid.lineGame {--sz:min(calc(42dvh / var(--rows)), calc(74vw / var(--n)))}
+  #modal .inlaid.board-layout:has(.hand) .felt .grid:not(.lights):not(.lineGame) {--sz:clamp(24px,min(calc(32dvh / var(--rows)), calc(76vw / var(--n))),48px)}
+  #modal .inlaid.board-layout[data-game=sum] .hand .move {min-width:32px;min-height:28px;padding-inline:2px}
+  #modal .inlaid.board-layout[data-game=sum] .felt {gap:4px;padding-block:11px}
+  #modal .inlaid.board-layout[data-game=rect] .felt {gap:5px}
+  #modal .inlaid[data-game=doubt] .hand .move {min-height:27px;padding-block:2px}
+  #modal .inlaid[data-game=doubt] .hand {row-gap:4px}
+  #modal .inlaid[data-game=doubt] .felt .strip .chip {width:33px}
+}
+@media (max-width:520px) and (min-aspect-ratio:6/5) {
+  .regalia .royal-result {max-width:98%;width:98%;gap:3cqh}
+  .regalia .royal-result .row {gap:6px}
+  .regalia .royal-result .btn {width:auto;min-height:34px;font-size:12px;padding:6px 10px}
+  #modal .inlaid.board-layout {
+    --rail:17.7vw;
+    --inset:2.3%;
+    --board:min(calc(100dvh - 55px),calc(94vw - 2 * var(--rail) - 22px));
+  }
+  #modal .inlaid.board-layout .matchTitle h2 {font-size:13px}
+  #modal .inlaid.board-layout .matchTitle .mobile-edition {font-size:9px;letter-spacing:.02em}
+  #modal .inlaid.board-layout .matchTitle > span {font-size:11px}
+  #modal .inlaid.board-layout .felt .score:not(.group) .rival {font-size:11px;gap:3px}
+  #modal .inlaid.board-layout .felt .score:not(.group) .rival strong {width:25px;font-size:14px}
+  #modal .inlaid.board-layout .felt .score .piece-count small {font-size:10px}
+  #modal .inlaid[data-game=small] .hand .wager {min-width:0;width:7vw}
+  #modal .inlaid[data-game=small] .hand {gap:3px}
+  #modal .inlaid[data-game=twenty] .felt .score:not(.group){padding-inline:4%}
+}
+@media(max-width:640px) and (min-aspect-ratio:6/5) {
+  #modal .inlaid:not(.board-layout):is([data-game=memory],[data-game=oracle]) .felt .score:not(.group) {padding-inline:4%}
+  #modal .inlaid:not(.board-layout):is([data-game=memory],[data-game=oracle]) .felt .score:not(.group) .rival {max-width:13%}
+}
+@media (max-height:320px) and (min-aspect-ratio:6/5) {
+  #modal .inlaid:not(.board-layout) .felt .score:not(.group) {padding-inline:4%;top:7%}
+  #modal .inlaid:not(.board-layout) .felt .score:not(.group) .rival {font-size:11px;max-width:17%}
+  #modal .inlaid:not(.board-layout) .felt .score:not(.group) .rival strong {width:29px;min-width:0}
+  #modal .inlaid:not(.board-layout) .felt .hand .card:not(.memorize .card) {width:min(9.35vw,17dvh)}
+  #modal .inlaid[data-game=dice] .felt .hand .die {width:min(15.5vw,25dvh)}
+  #modal .inlaid[data-game=gems] .hand .move {width:min(7vw,37px)}
+}
+@media (max-height:310px) and (min-aspect-ratio:6/5) {
+  #modal .inlaid:not(.board-layout) .matchTitle > span {font-size:12px}
+  #modal .inlaid:not(.board-layout) .felt {min-height:64dvh}
+  #modal .inlaid:not(.board-layout) .seatBottom .logs {height:30px;line-height:15px}
+  #modal .inlaid:not(.board-layout) .seatBottom {min-height:32px;margin:0}
+  #modal .inlaid:not(.board-layout) .seatBottom .btn {min-height:32px;padding-block:4px}
+  #modal .inlaid[data-game=bingo] .felt .grid:not(.lights) {--sz:min(9.4dvh,42px)}
+}
+@media (max-height:310px) and (min-aspect-ratio:6/5), (max-width:520px) and (min-aspect-ratio:6/5) {
+  #modal .inlaid:not(.board-layout) .seatTop {min-height:47px}
+  #modal .inlaid:not(.board-layout) .matchTitle {height:44px;gap:0;padding-bottom:2px}
+  #modal .inlaid:not(.board-layout) .matchTitle h2 {font-size:17px}
+  #modal .inlaid:not(.board-layout) .seatBottom {gap:4px; padding-block:1px}
+  #modal .inlaid:not(.board-layout) .felt {gap:4px;padding-block:8px 10px}
+  #modal .inlaid:not(.board-layout) .felt .hint {font-size:15px}
+  #modal .inlaid:not(.board-layout) .felt .hand.memorize .card {width:100%;max-width:none}
+  #modal .inlaid:not(.board-layout) .felt .hand.memorize {gap:4px}
+  #modal .inlaid[data-game=oracle] .hand .questions {display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+  #modal .inlaid[data-game=oracle] .hand .questions .move {font-size:11px;padding:1px;line-height:1.1;min-width:0;min-height:29px}
+  #modal .inlaid[data-game=oracle] .hand .move {min-height:25px;padding-block:2px}
+  #modal .inlaid[data-game=oracle] .hand .numbers {grid-template-columns:repeat(8,minmax(0,1fr))}
+  #modal .inlaid:is([data-game=gems],[data-game=bid],[data-game=bells]) .hand .move {width:min(7.45vw,37px);min-height:0}
+  #modal .inlaid:is([data-game=gems],[data-game=bid],[data-game=bells]) .hand {gap:3px}
+  #modal .inlaid:is([data-game=gems],[data-game=bid],[data-game=bells]) .strip .chip {width:25px}
+  #modal .inlaid[data-game=doubt] .hand .move {min-height:26px;padding-block:2px}
+  #modal .inlaid[data-game=doubt] .felt .strip .chip {width:30px}
+}
+/* At the smallest dimensions an eleven-cell row needs 264px before
+   any trim. Spoken coordinates remain on each square. */
+@media (max-width:315px) and (orientation:portrait),(max-height:545px) and (orientation:portrait),(max-height:310px) and (min-aspect-ratio:6/5),(max-width:564px) and (min-aspect-ratio:6/5) {
+  #modal .inlaid.board-layout[data-game='five'] .felt .grid.lineGame:not(.lights) {
+    --sz:24px;
+    margin:0;
+    padding:0;
+    border:0;
+  }
+  #modal .inlaid.board-layout[data-game='five'] .grid .axis {display:none}
+}
+
+@media (max-height:545px) and (min-aspect-ratio:6/5) {
+  #modal .inlaid.board-layout[data-game=constellation] .matchTitle h2 {
+    font-size:clamp(13px,min(2.6vw,4.95dvh),24px);
+  }
 }

@@ -2535,6 +2535,7 @@ const historyView = reviews({
   esc,
   button,
   actions,
+  actionFace,
   icon,
   name,
   toast,
