@@ -1,0 +1,617 @@
+// Cards, bids and other head-to-head choices. Never estimate a rival's
+// private hand from an outcome that has not yet been exposed.
+import { cardNumber, poker, trio } from './scoring.js'
+import { unspent, swing, nums, piece, squares, word, maxBy, marks } from './counterplay.js'
+const sum = (a) => a.reduce((x, y) => x + y, 0)
+const nine = [
+  [0, 1, 2],
+  [3, 4, 5],
+  [6, 7, 8],
+  [0, 3, 6],
+  [1, 4, 7],
+  [2, 5, 8],
+  [0, 4, 8],
+  [2, 4, 6],
+]
+
+function cards(id, b, k) {
+  const pokerNames = [
+    'high card',
+    'a pair',
+    'two pair',
+    'three of a kind',
+    'a straight',
+    'a flush',
+    'a full house',
+    'four of a kind',
+    'a straight flush',
+  ]
+  const legal = squares(b)
+  if (id === 'dice') {
+    if (b.labels?.length !== 4) return ''
+    const dice = b.labels.map((s) => '⚀⚁⚂⚃⚄⚅'.indexOf(s) + 1)
+    const score = (i) => trio(dice.filter((_, j) => j !== i))
+    const best = maxBy(legal, score),
+      value = score(best)
+    const type =
+      value >= 90
+        ? 'three of a kind'
+        : value >= 60
+          ? 'a straight'
+          : value >= 30
+            ? 'a pair'
+            : 'high dice'
+    const total = sum(dice) - dice[best]
+    return score(k) === value
+      ? 'This kept the strongest trio, ' + type + ' totalling ' + total + '.'
+      : 'Discarding ' +
+          dice[best] +
+          ' would have kept ' +
+          type +
+          ' totalling ' +
+          total +
+          '.' +
+          (Math.floor(score(k) / 30) === Math.floor(value / 30)
+            ? ' Within the same class, that beats your total of ' + (sum(dice) - dice[k]) + '.'
+            : '')
+  }
+  if (b.strip?.length !== 3 || (id === 'river' ? b.labels?.length !== 3 : b.memorize?.length !== 6))
+    return ''
+  if (
+    !marks(b)
+      .concat(id === 'river' ? b.labels : b.memorize)
+      .every((t) => /^[A2-9TJQK][♠♥♣♦]$/.test(t))
+  )
+    return ''
+  const shared = marks(b).map(cardNumber)
+  const hand = (id === 'river' ? b.labels : b.memorize).map(cardNumber)
+  const score = (i) =>
+    poker(
+      shared.concat(
+        id === 'river' ? hand.filter((_, j) => i !== j) : [hand[Math.floor(i / 10)], hand[i % 10]],
+      ),
+    )
+  const best = maxBy(legal, score)
+  const type = pokerNames[Math.floor(score(best) / 1e7)]
+  if (score(best) === score(k))
+    return 'The strongest hand available here was ' + type + '. This choice made it.'
+  const action =
+    id === 'river'
+      ? 'Discarding ' + b.labels[best]
+      : 'Pairing positions ' + (Math.floor(best / 10) + 1) + ' and ' + ((best % 10) + 1)
+
+  if (Math.floor(score(best) / 1e7) === Math.floor(score(k) / 1e7)) {
+    // Within one category the first differing group decides the tie.
+    // Straights store only the top rank, including five for an ace-low run.
+    const rank = (n) => ['', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'][n]
+    const high = score(best) % 1e7,
+      low = score(k) % 1e7
+    for (let i = 4; i >= 0; i--) {
+      const digit = (n) => Math.floor(n / 14 ** i) % 14
+      if (digit(high) !== digit(low))
+        return (
+          action +
+          ' kept ' +
+          type +
+          ' too. The first different rank decides it, ' +
+          rank(digit(high)) +
+          ' over ' +
+          rank(digit(low)) +
+          '.'
+        )
+    }
+  }
+  return (
+    action + ' would have made ' + type + ' instead of ' + pokerNames[Math.floor(score(k) / 1e7)] + '.'
+  )
+}
+
+function risking(id, b, k, i) {
+  const hand = marks(b).map(Number),
+    total = sum(hand),
+    bank = b.score[i] + total
+  if (!total) return ''
+
+  const active = k === 'roll'
+  if (id === 'twenty') {
+    const safe = Math.min(10, 21 - total)
+    if (i === 1 && total > b.score[0])
+      return active
+        ? 'Standing on ' + total + ' already beat the first hand.'
+        : 'Standing secured a higher total than the first hand.'
+    if (i === 1 && total < b.score[0]) {
+      const wins = Math.max(0, safe - (b.score[0] - total))
+      return (
+        'Standing left you behind by ' +
+        (b.score[0] - total) +
+        '. ' +
+        word(wins, 'draw') +
+        ' out of ten would put you ahead immediately without going over 21.'
+      )
+    }
+    return safe === 10
+      ? 'Every draw was safe. Another card could only improve this hand.'
+      : word(10 - safe, 'draw') + ' out of ten would have taken ' + total + ' over 21.'
+  }
+  if (id === 'race' && bank >= 30)
+    return active
+      ? 'Banking these ' + total + ' points would have ended the race in your favour.'
+      : 'Banking reached the finish at 30 or more.'
+  if (i === 1 && b.round === { draw: 4, race: 12, risk: 3 }[id]) {
+    if (bank > b.score[0]) return 'Banking ' + total + ' was enough to finish ahead on the last turn.'
+    if (bank < b.score[0])
+      return (
+        'On the last turn, banking would leave the score ' + (b.score[0] - bank) + ' short of a draw.'
+      )
+    return (
+      'Banking guaranteed a draw. One successful ' +
+      (id === 'race' ? 'roll' : 'draw') +
+      ' and a bank would instead win, but a bust loses.'
+    )
+  }
+  // Conditional on the visible draws, compare a single further attempt
+  // followed by a bank with banking now. This is not the chance of winning.
+  const misses = id === 'draw' ? 3 : id === 'race' ? 1 : hand.length + 1
+  const left = id === 'draw' ? 11 - hand.length : id === 'race' ? 6 : 8
+  // The fixed deck contains one each of 1..8 and three voids. A die adds
+  // 2..6, and stones average three conditional on surviving.
+  const gain = id === 'draw' ? 36 - total : id === 'race' ? 20 : 3 * (8 - misses)
+  const delta = (gain - total * misses) / left
+  const attempt = id === 'race' ? 'roll' : 'draw'
+  if (misses === left)
+    return (
+      'Every remaining ' +
+      attempt +
+      ' would lose your ' +
+      word(total, 'point') +
+      '. Banking was the only way to keep them.'
+    )
+  return (
+    'Bust risk was ' +
+    misses +
+    ' in ' +
+    left +
+    '. One more ' +
+    attempt +
+    ' then banking ' +
+    (delta === 0
+      ? 'averaged the same as banking now.'
+      : 'averaged ' +
+        Math.abs(delta).toFixed(1) +
+        (delta > 0 ? ' more' : ' fewer') +
+        ' points than banking ' +
+        total +
+        ' now.')
+  )
+}
+function bid(game, b, k, seat, after, previous) {
+  const [own, rival] = nums(b.prompt)
+  if (!Number.isInteger(rival) || !Number.isInteger(own)) return ''
+  const max = game === 'bound' ? Math.min(4, rival) : rival
+  const units = game === 'bells' ? 'second' : 'coin'
+  const last = { bells: 7, gems: 8, bingo: 9, bid: 6 }[game]
+  if (game === 'bells' && b.round < last) {
+    const each = max + 1,
+      cost = each * (last - b.round + 1)
+    if (own >= cost && (k < each || own - k < cost - each))
+      return (
+        'Your rival had ' +
+        word(max, 'second') +
+        ' left. Spending ' +
+        each +
+        ' at each remaining bell would secure all ' +
+        (last - b.round + 1) +
+        ' bells, including this one.'
+      )
+  }
+  if (game === 'bid' && b.strip?.length === 6 && b.round < last) {
+    const price = +b.strip[b.round - 1].text,
+      next = +b.strip[b.round].text
+    if (next > price && own > max && own - k <= max && k > 0)
+      return (
+        'Winning ' +
+        price +
+        ' here would leave ' +
+        word(own - k, 'coin') +
+        '. The next lot was worth ' +
+        next +
+        '. Keeping ' +
+        (max + 1) +
+        ' guaranteed you could outbid any rival offer for it.'
+      )
+  }
+  if (b.round === last && k < own && k <= max) {
+    if (own > max)
+      return (
+        'Bidding ' +
+        word(max + 1, units) +
+        ' guaranteed the last ' +
+        (game === 'bells' ? 'bell' : 'lot') +
+        '. Unspent ' +
+        units +
+        's carried no points.'
+      )
+    return (
+      'Against a rival bid of ' +
+      k +
+      ', this bid ties and earns nothing. Bidding ' +
+      (k + 1) +
+      ' beats it. Unspent ' +
+      units +
+      's have no value after this turn.'
+    )
+  }
+  if (k > max + 1)
+    return (
+      'Even ' +
+      word(max + 1, units) +
+      ' would beat the rival’s maximum. The extra ' +
+      (k - max - 1) +
+      ' could have been kept.'
+    )
+  if (k > max) return 'This was the smallest bid guaranteed to beat the rival’s maximum of ' + max + '.'
+  if ((game === 'bound' || game === 'gems') && !b.strip?.[b.round - 1]) return ''
+  if (game === 'bound') {
+    const gem = marks(b)[b.round - 1],
+      counts = nums(b.hint),
+      type = 'RBY'.indexOf(gem[0])
+    if (counts.length !== 3 || type < 0) return ''
+    const prior = Math.min(...counts)
+    counts[type] += nums(gem)[0]
+    const bonus = 2 * (Math.min(...counts) - prior)
+    if (bonus)
+      return (
+        'Winning this lot adds ' +
+        bonus +
+        ' bonus points. Paying ' +
+        k +
+        ' leaves a net change of ' +
+        (bonus > k ? '+' : '') +
+        (bonus - k) +
+        '.'
+      )
+    const missing = counts.findIndex(
+      (n, j) =>
+        !n &&
+        !marks(b)
+          .slice(b.round)
+          .some((lot) => lot[0] === 'RBY'[j]),
+    )
+    if (missing >= 0)
+      return (
+        'No ' +
+        ['red', 'blue', 'yellow'][missing] +
+        ' lots remain to complete your set. A bid could still keep a lot away from your rival.'
+      )
+    const cap = counts.slice()
+    for (const lot of marks(b).slice(b.round)) cap['RBY'.indexOf(lot[0])] += nums(lot)[0]
+    if (Math.min(...cap) === prior)
+      return (
+        'Even winning every remaining lot could not increase your set bonus above ' +
+        2 * prior +
+        '. A bid could still block a rival, but every coin paid costs a point.'
+      )
+    return 'This lot alone could not raise your smallest collection. Each unspent coin is a point.'
+  }
+  if (game === 'gems') {
+    const gem = marks(b)[b.round - 1],
+      same = nums(b.hint)[['☀', '♦', '●'].indexOf(gem)]
+    const earlier = previous()
+    if (
+      same != null &&
+      earlier.length === b.round - 1 &&
+      earlier.every(
+        (e, j) =>
+          e.round === j + 1 &&
+          Number.isInteger(e.after?.score?.[1 - seat]) &&
+          Number.isInteger(e.before?.score?.[1 - seat]),
+      )
+    ) {
+      const theirs = earlier.filter(
+        (e, j) => b.strip[j].text === gem && e.after.score[1 - seat] > e.before.score[1 - seat],
+      ).length
+      if (theirs > same)
+        return (
+          'This jewel added ' +
+          word(1 + 2 * same, 'point') +
+          ' to your set if won. Your rival had ' +
+          theirs +
+          ' matching, so denying it also stopped a ' +
+          (1 + 2 * theirs) +
+          '-point gain.'
+        )
+    }
+    if (same != null)
+      return (
+        'With ' +
+        word(same, 'matching jewel') +
+        ' already held, this one was worth ' +
+        word(1 + 2 * same, 'point') +
+        ' to you.'
+      )
+  }
+  if (game === 'bingo') {
+    const tile = b.lit[0],
+      worth = (i) =>
+        1 +
+        4 *
+          nine.filter(
+            (line) => line.includes(tile) && line.every((j) => j === tile || b.cells[j] === piece(i)),
+          ).length
+    if (worth(1 - seat) > 1)
+      return (
+        'This tile was worth ' +
+        word(worth(seat), 'point') +
+        ' to you and ' +
+        worth(1 - seat) +
+        ' to your rival with the line bonus. A tie would deny both scores.'
+      )
+    if (worth(seat) > 1)
+      return 'Winning this tile was worth ' + worth(seat) + ' points including the line bonus.'
+  }
+  const allPay = game === 'bells' || game === 'bingo'
+  const won = after.score[seat] > b.score[seat]
+  const remaining = own - (allPay || won ? k : 0)
+  return (
+    (allPay ? 'Both players spend their bids. ' : 'Only the winning bid is paid. ') +
+    'This left ' +
+    word(remaining, units) +
+    '.'
+  )
+}
+
+function ranks(game, b, k, seat, earlier) {
+  const rival = unspent(game, b, seat, earlier)
+  const target = nums(b.hint)[0]
+  if (!rival?.length || (game !== 'stairs' && !target)) return ''
+  if (game === 'small') {
+    const high = rival.filter((j) => j > target).length,
+      low = rival.filter((j) => j < target).length
+    const edge =
+      Math.floor(k / 2) === target
+        ? 'You blocked their prediction. '
+        : b.legal.includes(String(target * 2))
+          ? 'Matching ' + target + ' guaranteed one and blocked their call. '
+          : ''
+    return (
+      edge +
+      'Your ' +
+      (k % 2 ? 'high' : 'low') +
+      ' call covered ' +
+      (k % 2 ? high : low) +
+      ' of ' +
+      rival.length +
+      ' unspent cards. Calling ' +
+      (k % 2 ? 'low' : 'high') +
+      ' covered ' +
+      (k % 2 ? low : high) +
+      '.'
+    )
+  }
+  const payoff = (x, y) => swing(game, x, y, target)
+  const wins = rival.filter((y) => payoff(k, y) > 0)
+  if (rival.length === 1) {
+    const result = payoff(k, rival[0])
+    return (
+      'Only ' +
+      rival[0] +
+      ' remained across the table. ' +
+      (result === 0
+        ? 'The tie scored nothing.'
+        : 'This gave ' +
+          word(Math.abs(result), 'point') +
+          ' to ' +
+          (result > 0 ? 'you.' : 'your rival.'))
+    )
+  }
+  for (const x of squares(b)) {
+    if (!rival.every((y) => payoff(x, y) >= payoff(k, y))) continue
+    const y = rival.find((y) => payoff(x, y) > payoff(k, y))
+    if (y != null)
+      return (
+        'For this round alone, ' +
+        x +
+        ' did at least as well against every unspent rank as ' +
+        k +
+        '. Against ' +
+        y +
+        ' it improved your margin by ' +
+        word(payoff(x, y) - payoff(k, y), 'point') +
+        '.'
+      )
+  }
+  const caught = game === 'stairs' ? k - 1 : target - k
+  const example =
+    game === 'stairs' && rival.includes(caught)
+      ? ' The ' + caught + ' could undercut it for three.'
+      : game === 'weights'
+        ? ' Loads above ' + target + ' favour the lighter weight.'
+        : ''
+  const list = wins.length ? ' (' + wins.join(', ') + ')' : ''
+  return (
+    'Your ' +
+    k +
+    ' beat ' +
+    wins.length +
+    ' of ' +
+    rival.length +
+    ' unspent ranks' +
+    list +
+    '.' +
+    example
+  )
+}
+
+export function tableLesson(game, b, id, i, after, previous, complete, round) {
+  const k = Number(id)
+  if (['claim', 'doubt'].includes(game) && !b.strip?.length) return ''
+  if (complete && ['stairs', 'weights', 'small'].includes(game)) {
+    const tip = ranks(game, b, k, i, previous())
+    if (tip) return tip
+  }
+  switch (game) {
+    case 'dice':
+    case 'river':
+    case 'memory':
+      return cards(game, b, k)
+    case 'risk':
+    case 'draw':
+    case 'race':
+    case 'twenty':
+      return risking(game, b, id, i)
+    case 'bells':
+    case 'bid':
+    case 'bingo':
+    case 'gems':
+    case 'bound':
+      return bid(game, b, k, i, after, previous)
+    case 'stock': {
+      const rows = previous()
+      const earlier = rows.find((e) => e.round === round - 3)
+      const first = round <= 3
+      const prices = first ? after.note : (earlier?.after?.note ?? b.log?.[2])
+      if (typeof prices !== 'string') return ''
+      const quote = prices.match(/Silk \/ Salt \/ Tea\s+(\d+) · (\d+) · (\d+)/)
+      if (!quote) return ''
+      const values = quote.slice(1).map(Number),
+        high = values.indexOf(9)
+      if (high < 0 || !values.includes(5) || !values.includes(2)) return ''
+      const firm = ['Silk', 'Salt', 'Tea'][high]
+      if (first)
+        return (
+          firm +
+          ' paid nine. This was the first look at prices that will return on day ' +
+          (round + 3) +
+          '.'
+        )
+      const middle = ['Silk', 'Salt', 'Tea'][values.indexOf(5)]
+      return (
+        firm +
+        ' repeated at nine. If both invest, each gets four. Switching alone to ' +
+        middle +
+        ' earns five but leaves all nine to your rival.'
+      )
+    }
+    case 'stairs': {
+      const trap = k > 1 ? k - 1 : null
+      return trap
+        ? 'If still unspent, a ' + trap + ' could undercut your ' + k + ' for three points.'
+        : 'Only the 2 lets the 1 score its three-point bonus.'
+    }
+    case 'small': {
+      const dealer = nums(b.hint)[0]
+      return Math.floor(k / 2) === dealer
+        ? 'Meeting the dealer scored one and blocked the rival’s prediction.'
+        : b.legal.includes(String(dealer * 2))
+          ? 'Matching ' + dealer + ' would have guaranteed one point and blocked their prediction.'
+          : ''
+    }
+    case 'weights': {
+      const limit = nums(b.hint)[0]
+      if (k >= limit)
+        return 'Every rival weight would take this load over the limit. The lighter side wins unless the weights tie.'
+      if (limit - k >= 7)
+        return 'No rival weight could take this load over the limit. The heavier side wins unless the weights tie.'
+      return (
+        'With ' +
+        k +
+        ' on the scales, a rival weight above ' +
+        (limit - k) +
+        ' makes the lighter side win. Equal weights never score.'
+      )
+    }
+    case 'pact': {
+      const margin = b.score[i] - b.score[1 - i]
+      if (b.round === 6 && margin === 0)
+        return 'You entered the last round level. Sharing could draw or lose. Betraying could win or draw.'
+      if (b.round === 6 && margin === 5)
+        return 'You led by five. Sharing against a betrayal would give up the entire lead.'
+      if (b.round === 6 && margin === -5)
+        return 'Down five, the only way to draw was to betray while your rival shared.'
+
+      const swingLeft = (7 - b.round) * 5
+      if (Math.abs(margin) === swingLeft)
+        return (
+          (margin > 0
+            ? 'Your rival could only draw if you shared and they betrayed'
+            : 'You could only draw if you betrayed and they shared') +
+          ' in every remaining round. Each such round changes the gap by five.'
+        )
+      const mutual = after.score[i] - b.score[i] === after.score[1 - i] - b.score[1 - i]
+      if (mutual)
+        return k
+          ? 'You both betrayed for one each. Sharing together would have earned three each, with the same margin.'
+          : 'You both gained three. A single betrayal would have swung the lead by five.'
+      return k
+        ? 'Your partner shared. Betrayal gave you all five points, but they can remember that choice.'
+        : 'Your partner betrayed. A second betrayal would have kept the score gap unchanged.'
+    }
+    case 'veil': {
+      const spy = b.round % 2,
+        keeper = 1 - spy
+      const hit = after.score[spy] - b.score[spy] === 3
+      const bonus = after.score[keeper] - b.score[keeper] - (hit ? 0 : 1)
+      if (i === keeper)
+        return (
+          (hit
+            ? 'The Spy found the seal and scored three. '
+            : 'You earned one because the Spy missed. ') +
+          (bonus
+            ? 'Predicting their guess earned you one more.'
+            : 'Your prediction missed their guess.')
+        )
+      return (
+        (hit ? 'Finding the seal earned you three. ' : 'Your miss gave the Keeper one. ') +
+        (bonus
+          ? 'They also predicted your guess for one point.'
+          : 'Your guess escaped their prediction.')
+      )
+    }
+    case 'claim':
+      if (id === 'trust' || id === 'check') {
+        const claim = nums(b.hint)[0]
+        if (!claim) return ''
+        if (claim === 1)
+          return 'A claim of one cannot be inflated. Trust gives the witness one point. A challenge gives them eight.'
+        if (claim >= 8)
+          return (
+            'Trust gives the witness ' +
+            claim +
+            '. A challenge gives them at most eight and earns you six if they lied.'
+          )
+        // Challenge changes the score gap by +6 on a bluff or −8 on
+        // truth. Trust changes it by −claim. This is a threshold, not
+        // an estimate of the rival’s behaviour.
+        return (
+          'Trust gives away ' +
+          claim +
+          '. A challenge improves your average score margin if more than ' +
+          (8 - claim) +
+          ' in 14 such claims are bluffs.'
+        )
+      }
+      return k === +marks(b)[0]
+        ? 'A challenge to this truthful claim would earn eight.'
+        : 'This claim exceeded the private number. A challenge would award six to the other player.'
+    case 'doubt': {
+      const [amount, face] = id === 'check' ? nums(b.hint) : [Math.ceil(k / 6), 1 + ((k - 1) % 6)]
+      const need = Math.max(0, amount - marks(b).filter((x) => +x === face).length)
+      if (!Number.isInteger(need) || !face) return ''
+      if (!need) return 'Your own dice alone supported this claim.'
+      if (need > 3) return 'Even three matching dice across the table could not make this claim true.'
+      // At least 1, 2 or 3 matches in three ordered rolls of fair dice.
+      return (
+        'This claim needed at least ' +
+        need +
+        ' more showing ' +
+        face +
+        '. Ignoring the bids, ' +
+        [0, 91, 16, 1][need] +
+        ' of 216 possible rolls across the table ' +
+        (need === 3 ? 'meets' : 'meet') +
+        ' that count.'
+      )
+    }
+  }
+  return ''
+}
