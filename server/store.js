@@ -3,19 +3,36 @@ import { createDelivery } from './stream.js'
 // One writer per local house. Confirmations wait for the same-turn commands
 // that produced them and any completed reviews to commit together. Preview
 // profiles still receive their signed receipts synchronously.
-export function commitQueue(store, state, house, deliver = createDelivery()) {
+export function commitQueue(store, state, house, deliver) {
   let events = []
   let scheduled = null
   let publication = null
   let count = 0
   let failed
 
+  // With a durable store, compute each ordered protocol delta against a
+  // capture-only peer. Its emit method can only enqueue, never acknowledge.
+  // One facade per actual connection preserves the delivery cache boundary.
+  // If a write fails the entire queue (including this cache) is terminal.
+  const peers = store && !deliver ? new WeakMap() : null
+  const encode = deliver || createDelivery()
+  function hold(socket, name, value) {
+    const snapshot =
+      !store || name === 'people' || name === 'roster' ? value : structuredClone(value)
+    events.push({ socket, name, snapshot })
+  }
   function emit(socket, name, value) {
     if (failed) throw failed
-    // A roster is already an immutable snapshot shared by its recipients.
-    // Private views may still reference hands, offers or other live arrays.
-    const snapshot = !store || name === 'people' ? value : structuredClone(value)
-    events.push({ socket, name, snapshot })
+    if (!peers) return hold(socket, name, value)
+    let peer = peers.get(socket)
+    if (!peer) {
+      peer = {
+        handshake: socket.handshake,
+        emit: (event, data) => hold(socket, event, data),
+      }
+      peers.set(socket, peer)
+    }
+    encode(peer, name, value)
   }
 
   function send() {
@@ -23,7 +40,8 @@ export function commitQueue(store, state, house, deliver = createDelivery()) {
     events = []
     for (const { socket, name, snapshot } of sending) {
       if (name === 'replaced') socket.disconnect(true)
-      else deliver(socket, name, snapshot)
+      else if (peers) socket.emit(name, snapshot)
+      else encode(socket, name, snapshot)
     }
   }
 
