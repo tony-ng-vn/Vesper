@@ -394,6 +394,7 @@ const life = createHouseLife({
   escape: esc,
   settings,
   graphics: () => !roomsOnly,
+  busy: () => !!(data.match || data.lobby || data.season),
   photo: saveCamera,
 })
 function saveCamera() {
@@ -437,8 +438,10 @@ function escapeLabel(p) {
 }
 function roomAccess(r) {
   const current = walkingTo()
+  const item = !current && life.nearbyObject(r)
   const key = [
     r.id,
+    item?.room,
     seated()?.id,
     data.me.holding,
     current?.id,
@@ -488,8 +491,9 @@ function roomAccess(r) {
           '…</p>' +
           actions(button('Arrive now', 'arrive', '', 'primary'), button('Stop walking', 'interact'))
         : list || button('Enter the Orangery', 'visit', 'orangery', 'primary')) +
+    (!busy && !current ? life.roomAction(r.id) : '') +
     actions(button(icon('map') + ' Map', 'map'), button(icon('book') + ' Journal', 'book'))
-  near = current || table(seated()?.table || r.games[0])
+  near = current || (item ? null : table(seated()?.table || r.games[0]))
 }
 function frame(now, r) {
   if (soundscape && !settings.muted && !document.hidden && !film.open)
@@ -694,11 +698,12 @@ function frame(now, r) {
     near = table(cursor.table)
     if (near) markers[near.id].hidden = true
   }
+  const item = !near && !walkingTo() && life.nearbyObject(r)
   const entrance =
     r.id === 'promenade' && !near && !data.match && !data.season && !data.lobby && !walkingTo()
   let w = walkingTo(),
     key =
-      (entrance ? 'south' : near?.id || '') +
+      (entrance ? 'south' : near?.id || item?.room || '') +
       (cursor?.id || '') +
       (near?.id === 'seal' && data.me.open ? 'open' : '') +
       (w ? 'walking' : '') +
@@ -720,9 +725,11 @@ function frame(now, r) {
                 : 'Inspect lock'
               : entrance
                 ? 'Enter the Orangery'
-                : cursor
-                  ? 'Play'
-                  : 'Take a seat'
+                : item
+                  ? item.action
+                  : cursor
+                    ? 'Play'
+                    : 'Take a seat'
     const showTitle = near && !w && !data.match && !data.lobby && !data.season
     const target = showTitle
       ? '<span class="target"><strong>' +
@@ -733,7 +740,7 @@ function frame(now, r) {
       : ''
     $('#focus').innerHTML = cursor
       ? '<div class="guided seated">' +
-        (cursor.table || data.match || data.lobby || data.season
+        (cursor.table || item || data.match || data.lobby || data.season
           ? '<button class="key" data-do="interact">' +
             target +
             '<span class="verb"><kbd>E</kbd>' +
@@ -806,7 +813,7 @@ function close() {
 function panel(id, tag, title, html, cls = '') {
   leavePortrait()
   document.body.classList.remove('clean')
-  if (['life', 'seating', 'service'].includes(id)) $('#toast').classList.remove('visible')
+  if (['life', 'seating', 'service', 'object'].includes(id)) $('#toast').classList.remove('visible')
   const same = mode === id && (id === 'lobby' || id === 'social' || id === 'season')
   mode = id
   stop()
@@ -1008,6 +1015,7 @@ function resume() {
   else if (data.season) season()
   else if (walkingTo()) stop()
   else if (near) approach(near.id === 'seal' && data.me.open ? 'eclipse' : near.id)
+  else if (life.nearbyObject()) dispatch('object', roomAt(me.x, me.z).id)
   else if (roomAt(me.x, me.z)?.id === 'promenade') dispatch('visit', 'orangery')
   else toast('Approach a table or select a destination on the map.')
 }
@@ -2240,6 +2248,8 @@ function dispatch(verb, val) {
         matchView()
       }
       break
+    case 'recentDecision':
+      return historyView.recent()
     case 'recordsPage':
       return historyView.open('', Number(val) || 0)
     case 'review':

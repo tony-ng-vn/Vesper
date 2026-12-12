@@ -2,10 +2,13 @@
 // The room is authoritative. Never show an occupied chair or a carried
 // object locally until the server acknowledges it.
 import { roomAt, distance, sight, room } from './plan.js'
+import { objectIn, openObject } from './objects.js'
 import { places, placeById, refreshments, gestures, seatsAt } from './life.js'
 import { me, seated, setSeat, walk, walkingTo, stop } from './world.js'
 
 const paths = {
+  book: 'M12 6Q7 2 2 4v15q5-2 10 2 5-4 10-2V4q-5-2-10 2v15',
+  trunk: 'M3 10V8q0-3 3-3h12q3 0 3 3v11H3ZM3 11h18M7 5v14M17 5v14M11 11v3h2v-3',
   wardrobe: 'M9 6q0-5 4-3t-1 6v2L2 17v2h20v-2l-10-6',
   wave: 'M8 21c-4-2-4-5-6-8-1-2 1-3 2-2l3 3L5 5q0-2 2-1l3 7-1-8q1-2 2 0l2 7V4q1-2 2 0l1 7 1-4q1-2 2 0v9q-1 5-6 6M19 2q3 1 3 5M2 4q-2 2 0 4',
   nod: 'M9 5a3 3 0 1 1 0 6 3 3 0 0 1 0-6Zm-6 15v-2q6-9 12 0v2M16 5q5 2 4 8m-3-3 3 3 2-4',
@@ -50,6 +53,7 @@ export function createHouseLife({
   settings,
   photo,
   graphics,
+  busy,
 }) {
   const nearest = (items) => items.slice().sort((a, b) => distance(me, a) - distance(me, b))[0]
   const inside = (p) => p.room === locator()?.id
@@ -59,6 +63,10 @@ export function createHouseLife({
         (p) => p.kind === 'service' && inside(p) && distance(me, p) <= 5 && sight(me, p, locator()),
       ),
     )
+  const diningChair = () => {
+    const p = seated()
+    return p?.kind === 'stool' && p.room === 'kitchen' && p.id === self()?.rest && inside(p) ? p : null
+  }
   const occupant = (p) => guests().find((g) => g.rest === p.id && g.id !== self()?.id)
   const nearby = () => places.filter((p) => p.kind !== 'service' && inside(p))
   const free = (p) => !occupant(p)
@@ -70,6 +78,53 @@ export function createHouseLife({
       id,
       'visit-stop',
     )
+  const nearbyObject = (r = locator()) => {
+    if (busy()) return
+    const p = objectIn(r?.id)
+    if (!p) return
+    if (seated()) {
+      if (diningChair()) return { room: 'kitchen', action: drink(self()?.holding) || 'Order a tray' }
+      return
+    }
+    if (p.room === 'kitchen' && self()?.holding) return
+    const d = distance(me, p)
+    if (d > 2.15) return
+    const bearing = Math.atan2(me.x - p.x, me.z - p.z)
+    if (Math.cos(me.yaw - bearing) > 0.68) return p
+  }
+  const roomAction = (id) => {
+    const p = objectIn(id)
+    if (!p || busy()) return ''
+    if (p.room === 'kitchen') {
+      if (self()?.holding) return btn(mark('tea') + drink(self().holding), 'life')
+      if (diningChair()) return btn(mark('tea') + 'Order a tray', 'service')
+    }
+    return btn(
+      mark(p.room === 'dorm' ? 'trunk' : p.room === 'kitchen' ? 'tea' : 'book') + p.action,
+      'object',
+      p.room,
+    )
+  }
+  function inspect(id) {
+    const p = objectIn(id)
+    if (!p || !inside(p) || busy()) return
+    if (id === 'kitchen' && diningChair()) return service()
+    const read = () => {
+      if (busy() || !inside(p)) return
+      const eye = seated() || me
+      const d = distance(eye, p)
+      if (d > 2.15) return toast('Walk closer to the ' + p.label.toLowerCase() + '.')
+      me.yaw = Math.atan2(eye.x - p.x, eye.z - p.z)
+      me.pitch = Math.atan2(p.y - (seated() ? eye.height + 0.837 : 1.81), d)
+      sync()
+      if (id === 'kitchen') service()
+      else openObject(p, self(), settings, { panel, btn, escape, name })
+    }
+    if (distance(seated() || me, p) <= 2.15) {
+      stop()
+      read()
+    } else travel(p, read, true)
+  }
   const menu = () => {
     const held = self()?.holding,
       r = locator(),
@@ -93,6 +148,17 @@ export function createHouseLife({
         btn('Put away', 'returnCup') +
         '</div></div>'
     html += '<div class="house-stops">'
+    const item = objectIn(r.id)
+    if (item && r.id !== 'kitchen' && !busy()) {
+      const near = distance(seated() || me, item) <= 2.15
+      html += row(
+        r.id === 'dorm' ? 'trunk' : 'book',
+        item.label,
+        (near ? '' : 'Walk over · ') + item.action,
+        'object',
+        r.id,
+      )
+    }
     if (rest) html += row('chair', 'Stand up', houseName(rest) + ' · ' + rest.label, 'rise')
     else if (choice)
       html += row('chair', 'Sit nearby', houseName(choice) + ' · ' + choice.label, 'place', choice.id)
@@ -106,8 +172,8 @@ export function createHouseLife({
     if (!held)
       html += row(
         'tea',
-        'Tea & supper',
-        counter()?.label || 'Find a counter or sit down to eat',
+        diningChair() ? 'Order a tray' : 'Tea & supper',
+        diningChair()?.label || counter()?.label || 'Visit a counter or take a Refectory dining chair',
         'service',
       )
     html += row(
@@ -186,14 +252,23 @@ export function createHouseLife({
     )
   }
   function service() {
-    const spot = counter()
+    if (self()?.holding) return menu()
+    const seat = diningChair()
+    const spot = seat || counter()
     let html
     if (spot) {
       html =
-        '<p>Choose something to take with you.</p><div class="tray">' +
+        (seat
+          ? '<p>We’ll bring your tray to ' + escape(seat.label) + '.</p>'
+          : '<p>Choose something to take with you.</p>') +
+        '<div class="tray">' +
         refreshments
-          .map((p, i) =>
-            btn('<span class="plate ' + p.id + '"><i></i></span>' + p.label, 'serve', p.id),
+          .map((p) =>
+            btn(
+              '<span class="plate ' + p.id + '"><i></i></span>' + p.label,
+              seat ? 'orderTray' : 'serve',
+              seat ? p.id + '/' + seat.id : p.id,
+            ),
           )
           .join('') +
         '</div>'
@@ -212,14 +287,17 @@ export function createHouseLife({
     panel(
       'service',
       spot ? locator().name : 'House service',
-      spot?.label || 'Tea & supper',
+      seat ? 'Order a tray' : spot?.label || 'Tea & supper',
       html + btn('House actions', 'life', '', 'wide'),
       'life-panel',
     )
+    const heading = document.querySelector('.life-panel h2')
+    heading?.setAttribute('tabindex', '-1')
+    heading?.focus({ preventScroll: true })
   }
-  function travel(p, callback) {
+  function travel(p, callback, alwaysWalk = false) {
     close()
-    if (distance(me, p) < 2.08 && inside(p) && sight(me, p, locator())) {
+    if (!alwaysWalk && distance(me, p) < 2.08 && inside(p) && sight(me, p, locator())) {
       stop()
       sync()
       callback()
@@ -266,6 +344,9 @@ export function createHouseLife({
   }
   function dispatch(verb, id) {
     switch (verb) {
+      case 'object':
+        inspect(id)
+        break
       case 'life':
         menu()
         break
@@ -303,6 +384,13 @@ export function createHouseLife({
       case 'counter':
         travel(placeById(id), service)
         break
+      case 'orderTray': {
+        const [item, tray] = id.split('/')
+        close()
+        sync()
+        send('serve', { id: item, tray })
+        break
+      }
       case 'serve':
         close()
         sync()
@@ -387,5 +475,5 @@ export function createHouseLife({
       )
     }
   }
-  return { dispatch, join, quick, changed, peers, seating }
+  return { dispatch, join, quick, changed, peers, seating, roomAction, nearbyObject }
 }

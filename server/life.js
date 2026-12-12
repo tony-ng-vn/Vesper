@@ -92,9 +92,23 @@ export function sharedLife(entries, sockets) {
         return true
       }
       case 'serve': {
-        if (!menu.has(d.id) || state.serveAfter > now) return false
+        if (!menu.has(d.id)) return false
         if (state.holding) return reject('Finish or return what you are holding first.')
-        if (!services.some((place) => nearby(p, place, 5))) return reject('Walk closer to the counter.')
+        if (state.serveAfter > now) return reject('One moment. Try ordering again in a second.')
+        if (d.tray !== undefined) {
+          // Bind supper to the current reservation. A delayed click after
+          // standing or switching chairs must not deliver an unattended tray.
+          const place = placeById(state.rest)
+          if (
+            !place ||
+            place.kind !== 'stool' ||
+            place.room !== 'kitchen' ||
+            place.id !== d.tray ||
+            !nearby(p, place, 6)
+          )
+            return reject('Take a dining chair to order supper.')
+        } else if (!services.some((place) => nearby(p, place, 5)))
+          return reject('Walk closer to the counter.')
         state.holding = d.id
         state.serveAfter = now + 1200
         if (state.motion?.item) delete state.motion

@@ -1054,8 +1054,10 @@ th {
   background: #fdf0be8a;
   box-shadow: inset 0 0 0 2px #af4621;
 }
-.cell:hover:not(:disabled) {
-  background: #fff0bcab;
+@media (hover: hover) {
+  .cell:hover:not(:disabled) {
+    background: #fff0bcab;
+  }
 }
 .stone {
   display: block;
@@ -1657,9 +1659,11 @@ th {
     inset 0 0 18px #ffbc6133,
     0 0 12px #ffa93842;
 }
-.grid.lights .cell:not(:disabled):hover {
-  border-color: #ffe3a2;
-  filter: brightness(1.22);
+@media (hover: hover) {
+  .grid.lights .cell:not(:disabled):hover {
+    border-color: #ffe3a2;
+    filter: brightness(1.22);
+  }
 }
 #modal:has(.tabletop) {
   backdrop-filter: none;
