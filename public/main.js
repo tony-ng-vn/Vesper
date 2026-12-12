@@ -1,7 +1,7 @@
 import { residentVoice } from './resident-voice.js'
 import { nameplates } from './nameplates.js'
 import { onStream, wire, bookFormat, installCatalog } from './stream.js'
-import { renewalDelay, seatRecovery } from './renewal.js'
+import { renewalDelay, seatRecovery, syncPosition } from './renewal.js'
 import { houseTime } from './horology.js'
 import { guestStyles } from './wardrobe.js'
 import { createHouseLife, mark } from './rituals.js'
@@ -32,6 +32,7 @@ import {
   arrive,
   stop,
   placeMe,
+  replaceWalker,
   people,
   project,
 } from './view.js'
@@ -811,11 +812,7 @@ function frame(now, r, pose, heading = me.yaw, castMoved = false) {
   }
 }
 function sync() {
-  let sig = [me.x, me.z, me.yaw].join()
-  if (sig !== lastSent && socket.connected) {
-    lastSent = sig
-    send('move', { x: me.x, z: me.z, yaw: me.yaw })
-  }
+  if (socket.connected) lastSent = syncPosition(lastSent, me, send)
 }
 function ready() {
   if (loaded && painted) {
@@ -2659,6 +2656,7 @@ function receiveState(s) {
   }
   let old = data
   data = s
+  if (restored) replaceWalker(old.me, s.me)
   historyView.connected(s.me.id, restored)
   refreshInvites()
   if (mode === 'profile' && old.me?.training !== s.me.training) profile()
