@@ -2982,7 +2982,10 @@ window.onkeydown = (e) => {
     else if (!mode || act === 'chat') dispatch(act)
   }
 }
-window.onkeyup = (e) => keys.delete(keyAlias[e.code] || e.code)
+// Returning false cancels the native Space action on buttons and checkboxes.
+window.onkeyup = (e) => {
+  keys.delete(keyAlias[e.code] || e.code)
+}
 window.onblur = () => stop()
 let drag = null,
   startX = 0,

@@ -77,7 +77,7 @@ test(
     await button('study').waitFor()
     assert(!files.some((s) => s.startsWith('/dice-')))
     await check('seat')
-    await button('study').click()
+    await button('study').press('Space')
     await page.locator('#scoutClaim').selectOption('2')
     await page.waitForFunction(() =>
       Array.from(document.styleSheets).some((s) => s.href?.endsWith('/dice-study.css')),
@@ -136,9 +136,11 @@ test(
     await page.locator('#studyBid').selectOption('36')
     assert.equal(await page.locator('.study-odds tbody tr').count(), 3)
     assert.match(await page.locator('.counter-study').innerText(), /challenge/)
-    await page.locator('.compare-study input').check()
+    await page.locator('.compare-study input').press('Space')
     assert.match(await page.locator('.study-odds').innerText(), /93\.75%/)
     await check('redraw')
+    await page.locator('.compare-study input').uncheck()
+    assert.match(await page.locator('.study-odds').innerText(), /96\.65%/)
     await button('repeatStudy').click()
     await page.locator('[data-game=doubt] .hand [data-v="1"]').waitFor()
     // Every book challenges six sixes. Picking either name is a mistake,
