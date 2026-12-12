@@ -1,7 +1,11 @@
 import * as T from '/lib/three.module.min.js'
 let seed = 27
 export function rand() {
-  seed = (seed * 16807) % 2147483647
+  // Park–Miller modulo 2³¹−1. Fold the high bits into the low 31 bits.
+  // The product fits exactly into a JS number. This preserves every sample.
+  const product = seed * 16807
+  seed = (product & 0x7fffffff) + ((product / 2147483648) | 0)
+  if (seed >= 2147483647) seed -= 2147483647
   return seed / 2147483647
 }
 const tau = Math.PI * 2
@@ -35,8 +39,13 @@ function poly(c, r, n, off = 0) {
   c.stroke()
 }
 function fleck(c, w, h, count, intensity) {
+  let previous
   for (let i = 0; i < count; i++) {
-    c.fillStyle = rand() > 0.55 ? '#fff' : '#000'
+    const white = rand() > 0.55
+    if (previous !== white) {
+      c.fillStyle = white ? '#fff' : '#000'
+      previous = white
+    }
     c.globalAlpha = rand() * intensity
     c.fillRect(rand() * w, rand() * h, 1 + rand() * 2, rand() * 2)
   }
@@ -71,9 +80,10 @@ export function textures() {
       a.width = a.height = n
       let b = a.getContext('2d', { willReadFrequently: true })
       let im = b.createImageData(n, n)
-      for (let i = 0; i < n * n; i++) {
-        let v = rand() * 256
-        im.data.set([v, v, v, 255], i * 4)
+      const pixels = im.data
+      for (let i = 0; i < pixels.length; i += 4) {
+        pixels[i] = pixels[i + 1] = pixels[i + 2] = rand() * 256
+        pixels[i + 3] = 255
       }
       b.putImageData(im, 0, 0)
       c.globalAlpha = n === 512 ? 0.38 : 0.26
