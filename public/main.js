@@ -2753,7 +2753,14 @@ function receiveState(s) {
   historyView.connected(s.me.id, restored)
   refreshInvites()
   if (mode === 'profile' && old.me?.training !== s.me.training) profile()
-  if (film.open && s.match?.key !== old.match?.key) film.close()
+  const changedTable = s.match?.key !== old.match?.key
+  const settled = s.match?.over && !old.match?.over
+  // A match can end while the guide is open, without changing its key.
+  // Show the result instead of leaving a stopped turn clock over the table.
+  if (changedTable || settled) {
+    guideOpen = false
+    if (film.open) film.close()
+  }
   if (!loaded) {
     loaded = true
     if (!guest.saved) toast('Site storage unavailable. Keep this tab open to keep playing.')
@@ -2807,7 +2814,6 @@ function receiveState(s) {
       : s.me.rest
         ? 'Seated'
         : 'Exploring'
-  if (s.match?.key !== old.match?.key) guideOpen = false
   if (s.match && !old.match && (s.season || placeById(s.me.rest)?.table !== s.match.id)) {
     const dest = tableArrival(s.match.id, s.season ? undefined : me)
     if (dest) {
@@ -2826,13 +2832,8 @@ function receiveState(s) {
   }
   if (s.match?.reveal && s.match.round !== old.match?.round && !s.match.over && old.match)
     tone('reveal')
-  if (s.match?.over && !old.match?.over)
-    tone(seatResult(s.match.winner, s.match.seat, games[s.match.id]?.coop))
-  if (
-    s.match &&
-    (mode === 'match' || s.match.key !== old.match?.key || (s.match.over && !old.match.over))
-  )
-    matchView()
+  if (settled) tone(seatResult(s.match.winner, s.match.seat, games[s.match.id]?.coop))
+  if (s.match && (mode === 'match' || changedTable || settled)) matchView()
   else if (!s.match && s.lobby && (mode === 'lobby' || !old.lobby)) lobby()
   else if (
     !s.match &&
