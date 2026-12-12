@@ -1,6 +1,6 @@
 // One coaching point, computed locally from a participant's own decision.
 // Do not use a later position or a hidden simulator state to judge a move.
-import { cellName as square, signal } from './patterns.js'
+import { cellName as square, signal, seenTiles, oracleTests } from './patterns.js'
 import { cardNumber, poker, trio } from './scoring.js'
 
 const range = (n) => Array.from({ length: n }, (_, k) => k)
@@ -139,6 +139,20 @@ function lines(id, b, k, seat, history, complete) {
     return threats[0] === k
       ? 'This blocked the opponent’s immediate winning line.'
       : 'A stone at ' + square(threats[0], n) + ' would have blocked an immediate winning line.'
+  // With an immediate line for either side already handled, check
+  // whether this move created one winning square or a genuine fork.
+  board[k] = seat
+  const threatsNext = legal.filter((j) => j !== k && win(j, seat))
+  if (threatsNext.length > 1)
+    return (
+      'This opened two ways to finish, ' +
+      square(threatsNext[0], n) +
+      ' and ' +
+      square(threatsNext[1], n) +
+      '. One reply cannot cover both.'
+    )
+  if (threatsNext.length)
+    return square(threatsNext[0], n) + ' would complete your line next turn. Watch for a block there.'
   return ''
 }
 function territory(id, b, k, i) {
@@ -229,6 +243,24 @@ function mover(id, b, k, seat) {
             '.'
           )
       }
+      // A safe destination can still leave a jump into the vacated space.
+      for (const target of [from, k]) {
+        if (target == null) continue
+        for (const line of b.lines) {
+          if (!line.includes(target)) continue
+          const goat = line[0] === target ? line[1] : line[0]
+          const tiger = 2 * goat - target
+          if (goat === from || b.cells[goat] !== '♙' || b.cells[tiger] !== '♜') continue
+          if (!b.lines.some((edge) => edge.includes(goat) && edge.includes(tiger))) continue
+          return target === k
+            ? 'Filling ' + square(k, 5) + ' blocked a jump over the goat at ' + square(goat, 5) + '.'
+            : 'Leaving ' +
+                square(from, 5) +
+                ' opened a landing space for the tiger on ' +
+                square(tiger, 5) +
+                '.'
+        }
+      }
     }
     return ''
   }
@@ -243,6 +275,19 @@ function mover(id, b, k, seat) {
   const mill = squares(b).find((j) => makes(j, seat))
   if (mill != null) return square(mill, 7) + ' would have completed a mill on this turn.'
   if (makes(k, 1 - seat)) return 'This square interrupted two opposing stones on the same mill line.'
+  for (const [a, z] of b.lines) {
+    const line = [a, (a + z) / 2, z]
+    if (!line.includes(k)) continue
+    const other = line.filter((j) => j !== k)
+    if (!other.some((j) => j !== from && b.cells[j] === piece(seat))) continue
+    const gap = other.find((j) => j === from || b.cells[j] === '·')
+    if (gap != null)
+      return (
+        'Two stones now line up with ' +
+        square(gap, 7) +
+        ' open. Completing a mill there requires a third stone from outside this line.'
+      )
+  }
   return ''
 }
 
@@ -366,9 +411,31 @@ function bid(game, b, k, seat, after) {
     const prior = Math.min(...counts)
     counts[type] += nums(gem)[0]
     const bonus = 2 * (Math.min(...counts) - prior)
-    return bonus
-      ? 'Winning this lot would raise the set bonus by ' + bonus + ' before paying the bid.'
-      : 'This lot alone could not raise your smallest collection. Each unspent coin is a point.'
+    if (bonus)
+      return (
+        'Winning this lot adds ' +
+        bonus +
+        ' bonus points. Paying ' +
+        k +
+        ' leaves a net change of ' +
+        (bonus > k ? '+' : '') +
+        (bonus - k) +
+        '.'
+      )
+    const missing = counts.findIndex(
+      (n, j) =>
+        !n &&
+        !marks(b)
+          .slice(b.round)
+          .some((lot) => lot[0] === 'RBY'[j]),
+    )
+    if (missing >= 0)
+      return (
+        'No ' +
+        ['red', 'blue', 'yellow'][missing] +
+        ' lots remain to complete your set. A bid could still keep a lot away from your rival.'
+      )
+    return 'This lot alone could not raise your smallest collection. Each unspent coin is a point.'
   }
   if (game === 'gems') {
     const gem = marks(b)[b.round - 1],
@@ -560,10 +627,23 @@ function study(game, b, k, id, i, after) {
         ' makes the lighter side win. Equal weights never score.'
       )
     }
-    case 'pact':
+    case 'pact': {
+      const margin = b.score[i] - b.score[1 - i]
+      if (b.round === 6 && margin === 0)
+        return 'You entered the last round level. Sharing could draw or lose. Betraying could win or draw.'
+      if (b.round === 6 && margin === 5)
+        return 'You led by five. Sharing against a betrayal would give up the entire lead.'
+      if (b.round === 6 && margin === -5)
+        return 'Down five, the only way to draw was to betray while your rival shared.'
+      const mutual = after.score[i] - b.score[i] === after.score[1 - i] - b.score[1 - i]
+      if (mutual)
+        return k
+          ? 'You both betrayed for one each. Sharing together would have earned three each, with the same margin.'
+          : 'You both gained three. A single betrayal would have swung the lead by five.'
       return k
-        ? 'Two betrayals earn one point each. Betraying a partner who shares earns five.'
-        : 'Sharing earns three each only when the partner shares too.'
+        ? 'Your partner shared. Betrayal gave you all five points, but they can remember that choice.'
+        : 'Your partner betrayed. A second betrayal would have kept the score gap unchanged.'
+    }
     case 'veil':
       return b.hint.startsWith('Keeper')
         ? 'The bonus depends on predicting the spy’s guess, even when that guess is wrong.'
@@ -587,16 +667,37 @@ function study(game, b, k, id, i, after) {
         : 'This claim required at least ' + need + ' of the other three dice to show ' + face + '.'
     }
     case 'oracle': {
-      const available = squares(b).length
-      return available === 1
-        ? 'Only one candidate was left.'
-        : 'There were ' +
-            available +
-            ' possible numbers. The middle question divides them into groups of ' +
-            Math.ceil(available / 2) +
-            ' and ' +
-            Math.floor(available / 2) +
-            '.'
+      const possible = squares(b),
+        n = possible.length
+      if (n === 1) return 'Only ' + possible[0] + ' fit the clues. A direct guess would settle it.'
+      if (b.round >= 23)
+        return 'This was your last turn. A question could narrow the list, but only a guess could win.'
+      if (id.startsWith('q')) {
+        const [, test] = oracleTests(possible)[+id[1]]
+        const yes = possible.filter(test).length
+        if (!yes || yes === n)
+          return 'Every number left gave the same answer. Asking about the middle value would split the list.'
+        return (
+          'This question left ' +
+          yes +
+          ' possibilities for yes and ' +
+          (n - yes) +
+          ' for no. The most even split here was ' +
+          Math.floor(n / 2) +
+          ' and ' +
+          Math.ceil(n / 2) +
+          '.'
+        )
+      }
+      if (n <= 3)
+        return 'A direct guess could win at once. A miss would leave ' + word(n - 1, 'candidate') + '.'
+      return (
+        'A miss removes one of ' +
+        n +
+        ' numbers. A question at the middle removes at least ' +
+        Math.floor(n / 2) +
+        '.'
+      )
     }
     case 'hunt': {
       const valid = squares(b).filter((j) => b.cells.every((c, t) => !c || distance(t, j, 6) === +c))
@@ -711,34 +812,72 @@ export function coach(record, event, moveIndex) {
     case 'stock': {
       const rows = previous()
       const earlier = rows.find((e) => e.round === event.round - 3)
-      const quote = earlier?.after?.note?.match(/Silk \/ Salt \/ Tea\s+(\d+) · (\d+) · (\d+)/)
+      const first = event.round <= 3
+      const prices = first ? after.note : (earlier?.after?.note ?? b.log?.[2])
+      const quote = prices?.match(/Silk \/ Salt \/ Tea\s+(\d+) · (\d+) · (\d+)/)
       if (!quote) return ''
       const values = quote.slice(1).map(Number),
         high = values.indexOf(9)
       if (high < 0 || !values.includes(5) || !values.includes(2)) return ''
-      return (
-        ['Silk', 'Salt', 'Tea'][high] +
-        ' paid nine three days earlier. It pays nine again here, or four if both invest.'
-      )
+      const firm = ['Silk', 'Salt', 'Tea'][high]
+      if (first)
+        return (
+          firm +
+          ' paid nine. This was the first look at prices that will return on day ' +
+          (event.round + 3) +
+          '.'
+        )
+      return firm + ' paid nine three days earlier. It pays nine again here, or four if both invest.'
     }
     case 'pairs': {
       const first = b.lit?.[0]
-      if (first == null) return ''
-      const glyph = b.cells[first]
       const past = previous()
-      const known = past.find((e) => {
+      const seen = seenTiles([
+        ...(b.log || []),
+        ...past.flatMap((e) => e.before?.log || []),
+        ...past.map((e) => e.after?.note).filter(Boolean),
+      ])
+      // A guest may remember their own first flip in an older partial review.
+      for (const e of past) {
         const j = e.before?.lit?.[0]
-        return j != null && b.legal.includes(String(j)) && e.before.cells[j] === glyph
-      })
-      if (known)
+        if (j != null) seen.set(j, e.before.cells[j])
+      }
+      const legal = squares(b)
+      if (first == null) {
+        const pair = legal.find(
+          (j) => seen.has(j) && legal.some((z) => z !== j && seen.get(j) === seen.get(z)),
+        )
+        if (pair == null) return ''
+        const other = legal.find((j) => j !== pair && seen.get(j) === seen.get(pair))
+        return (
+          square(pair, 4) +
+          ' and ' +
+          square(other, 4) +
+          ' had both shown ' +
+          seen.get(pair) +
+          '. A match keeps the turn.'
+        )
+      }
+      const glyph = b.cells[first]
+      const mate = legal.find((j) => seen.get(j) === glyph)
+      if (mate != null)
         return (
           'The earlier reveal at ' +
-          square(known.before.lit[0], 4) +
+          square(mate, 4) +
           ' matched ' +
           glyph +
           ' at ' +
           square(first, 4) +
           '.'
+        )
+      if (seen.has(k) && legal.some((j) => !seen.has(j)))
+        return (
+          square(k, 4) +
+          ' had shown ' +
+          seen.get(k) +
+          '. An unseen tile could have matched ' +
+          glyph +
+          ' or given you a new clue.'
         )
       return (
         square(first, 4) +
