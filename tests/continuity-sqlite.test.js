@@ -2,11 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
 import { openStore } from '../server/sqlite.js'
-import { mkdtempSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { tmpdir } from 'node:os'
+import { testDirectory } from './test-directory.js'
 import { join } from 'node:path'
-const file = () => join(mkdtempSync(join(tmpdir(), 'vesper-private-')), 'house.sqlite')
+const file = (t) => join(testDirectory(t), 'house.sqlite')
 const state = (matches = {}) => ({ users: {}, lobbies: {}, seasons: {}, matches })
 const row = (id, guest = 'a', ended = 1, action = '2') => ({
   header: { id, ended },
@@ -25,7 +24,7 @@ function damage(path, count = 1) {
 }
 
 test('SQLite damage fallback detaches newer reviews from a still-running game without losing original bytes', (t) => {
-  const path = file(),
+  const path = file(t),
     original = openStore(path)
   original.commit(state(), [row('earlier')])
   original.commit(state({ X: { sealed: 7 } }))
@@ -56,7 +55,7 @@ test('SQLite damage fallback detaches newer reviews from a still-running game wi
 })
 
 test('rolling back two revisions hides results created entirely inside the lost interval', (t) => {
-  const path = file(),
+  const path = file(t),
     db = openStore(path)
   db.commit(state(), [row('keep')])
   db.commit(state(), [row('unconfirmed')])
@@ -78,8 +77,8 @@ test('rolling back two revisions hides results created entirely inside the lost 
   again.close()
 })
 
-test('legacy archives gain a guest timeline without rebuilding profiles or mixing owners', () => {
-  const path = file(),
+test('legacy archives gain a guest timeline without rebuilding profiles or mixing owners', (t) => {
+  const path = file(t),
     legacy = new DatabaseSync(path)
   legacy.exec(
     'CREATE TABLE vesper_records(id text primary key, ended integer not null, owners text not null, header text not null, body text not null); CREATE TABLE revisions(id integer primary key, body text not null, hash text not null, created integer not null)',
@@ -122,8 +121,8 @@ test('legacy archives gain a guest timeline without rebuilding profiles or mixin
   check.close()
 })
 
-test('three damaged revisions refuse to start, while writer contention preserves the first writer', () => {
-  const path = file(),
+test('three damaged revisions refuse to start, while writer contention preserves the first writer', (t) => {
+  const path = file(t),
     first = openStore(path),
     second = openStore(path)
   first.commit(state(), [row('real')])
@@ -141,7 +140,7 @@ test('three damaged revisions refuse to start, while writer contention preserves
 })
 
 test('a second damaged write after recovery can still use the third verified snapshot', (t) => {
-  const path = file(),
+  const path = file(t),
     original = openStore(path)
   original.commit(state({ initial: {} }), [row('keep')])
   original.commit(state({ one: {} }), [row('one')])

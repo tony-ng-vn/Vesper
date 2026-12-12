@@ -2,29 +2,26 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  mkdtempSync,
+  copyFileSync,
+  linkSync,
   writeFileSync,
   readFileSync,
   readdirSync,
   existsSync,
   mkdirSync,
-  rmSync,
-  copyFileSync,
+  statSync,
   symlinkSync,
 } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, relative, resolve, sep } from 'node:path'
 import { execFileSync } from 'node:child_process'
+import { testDirectory } from './test-directory.js'
+
 test('published entry point links all flat browser dependencies, omitting private and test fixtures', (t) => {
-  const home = mkdtempSync(join(tmpdir(), 'vesper-publish-'))
-  t.after(() => rmSync(home, { recursive: true, force: true }))
+  const home = testDirectory(t)
   const folder = (name) => join(home, name)
-  for (const sub of ['public', 'server', 'public/materials', 'public/lessons']) mkdirSync(folder(sub))
+  mkdirSync(folder('server'))
   symlinkSync(resolve('node_modules'), folder('node_modules'), 'dir')
-  const browser = readdirSync('public', { withFileTypes: true })
-    .filter((e) => e.isFile())
-    .map((e) => e.name)
-  for (const id of browser) copyFileSync('public/' + id, folder('public/' + id))
+  const assets = stagePublic(home)
   for (const name of ['.secret.js', 'guest.sqlite', 'render.log', '_dev.js'])
     writeFileSync(folder('public/' + name), 'private')
   writeFileSync(folder('server/preview.js'), 'export default null\n')
@@ -50,10 +47,60 @@ test('published entry point links all flat browser dependencies, omitting privat
     'preview.js',
   ])
     assert.equal(existsSync(dist(forbidden)), false, forbidden)
-  for (const name of browser.filter((name) => /\.(js|css|svg)$/.test(name))) {
-    assert.ok(existsSync(dist(name)), name)
-    if (!name.endsWith('.js')) continue
-    for (const [, src] of read(name).matchAll(/\bfrom\s+['"](?:\.\/|\/)([^'"]+\.js)['"]/g))
-      assert.ok(existsSync(dist(src)), name + ' needs ' + src)
+
+  // Dynamic game and film asset URLs cannot all be inferred from source
+  // text. Check the entire media inventory against the files that shipped.
+  for (const [name, size] of assets) {
+    if (name !== 'index.html') assert.equal(statSync(dist(name)).size, size, name)
+    if (/\.(?:css|html)$/.test(name)) checkReferences(name, read(name), dist)
   }
+  execFileSync(process.execPath, ['--experimental-vm-modules', resolve('tests/published-imports.js')], {
+    cwd: dist(''),
+    env,
+  })
 })
+
+// The build only reads its media inputs. Link those files to avoid a second
+// full copy of all the films when the temporary directory shares a device.
+function stagePublic(home) {
+  const assets = new Map()
+  for (const file of readdirSync('public', { recursive: true, withFileTypes: true })) {
+    if (!file.isFile()) continue
+    const src = join(file.parentPath, file.name)
+    const name = relative('public', src).split(sep).join('/')
+    const media = /^(?:materials|lessons)\//.test(name)
+    if (!media && name !== 'index.html' && !/^[a-z][\w-]*\.(?:js|css|svg)$/.test(name)) continue
+    const dest = join(home, 'public', name)
+    mkdirSync(dirname(dest), { recursive: true })
+    assets.set(name, statSync(src).size)
+    if (media) {
+      try {
+        linkSync(src, dest)
+        continue
+      } catch (e) {
+        if (!['EXDEV', 'EPERM', 'EACCES', 'ENOTSUP', 'EMLINK'].includes(e.code)) throw e
+      }
+    }
+    copyFileSync(src, dest)
+  }
+  return assets
+}
+
+function checkReferences(name, source, dist) {
+  const page = new URL(name, 'https://vesper.test/')
+  function check(path) {
+    const url = new URL(path, page)
+    if (url.origin === page.origin)
+      assert.ok(existsSync(dist(url.pathname)), name + ' needs ' + url.pathname)
+  }
+  if (name.endsWith('.html')) {
+    for (const [, path] of source.matchAll(
+      /<(?:script|link|img)\b[^>]*?\b(?:src|href)=["']([^"']+)["']/gi,
+    ))
+      check(path)
+    source = [...source.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1]).join('\n')
+  }
+  const styles = source.replace(/\/\*[\s\S]*?\*\//g, '')
+  for (const [, path] of styles.matchAll(/(?:url\(\s*["']?|@import\s+["'])([^"')]+)["']?/gi))
+    check(path.trim())
+}
