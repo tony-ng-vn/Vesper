@@ -1,10 +1,49 @@
 # Clockwork arena
 
+[Open the current 200-toy comparison](checks/FX-200/index.html) · [Revised data](checks/FX-200/metrics.json) · [Revised CSV](checks/FX-200/frames.csv) · [Baseline data](checks/FX-200/before.json) · [Baseline CSV](checks/FX-200/before.csv)
+
+**Neither renderer reached 120 or 240 Hz here.** All 384 frames missed both the 8.33 ms and 4.17 ms deadlines. The fastest completed frame took 158.16 ms. This machine uses ANGLE SwiftShader on a shared CPU. The timings describe this isolated toy study only. No effects are added to the playable house. A physical GPU and high-refresh display are still untested.
+
+## Current 200-toy study
+
+The same 1,600 moving parts, 4,800 sparks, 200 local lights, shadows, floor and camera run in both versions. The revision shares a single pose stream across all six batches and their shadows. The pooled renderer now uploads two dynamic buffers per frame, down from eight. Its dynamic attribute traffic falls from 160,000 to 108,800 bytes, a 32% reduction. One extra instrumented draw after timing verifies the actual calls and byte counts. Both renderers also omit 16,800 triangles enclosed inside their rigid parts. That brings the scene to 163,602 triangles. All 24 saved JPEGs matched the corresponding 2.4 image hashes exactly.
+An [independent comparison of raw RGBA pixels](checks/FX-200/pixel-checks.json) found zero differences across 13 frames at 960 × 540, three frames at 1920 × 1080 and three frames at 3840 × 2160. The larger buffers were visual checks only.
+
+Each version ran twice in fresh Chromium sessions, reversing basic and pooled order. We ran the original, then both revised sessions, then the original again. Each case used a true 960 × 540 buffer with no multisampling, a compile draw, six warm-up frames, 48 completed frames and ten separate browser callback intervals. The launches used two logical CPUs at low priority. All 384 graphics timer queries returned results. The table combines both orders per renderer. The interactive report shows the revised sessions.
+
+| Version | Renderer | Frames | Physics mean ms | Submit mean ms | Graphics mean ms | p50 ms | p95 ms | p99 ms | Serial FPS | Peak JS heap MiB |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original | Basic | 96 | 1.01 | 18.07 | 1273.66 | 663.15 | 5124.78 | 8427.93 | 0.77 | 19.18 |
+| Original | Pooled | 96 | 0.42 | 1.64 | 762.68 | 449.73 | 3329.88 | 3740.93 | 1.29 | 13.29 |
+| Revised | Basic | 96 | 0.29 | 9.23 | 252.17 | 226.40 | 534.20 | 714.02 | 3.71 | 19.41 |
+| Revised | Pooled | 96 | 1.31 | 1.43 | 654.65 | 308.59 | 2567.41 | 5108.24 | 1.49 | 13.50 |
+
+**Geometry and upload costs fell. Throughput is inconclusive.** Shared CPU scheduling varied sharply. Pooled throughput was 3.69 and 0.78 FPS in the original sessions and 2.97 and 1.00 FPS in the revised sessions. Software graphics dominated frame time. A hardware run should repeat both orders and inspect both the completion distribution and the unsynchronised callback trace.
+
+A [separate check](checks/FX-200/paired.json) alternated which pooled renderer drew first at each of 24 identical physics ticks. The median time from draw submission through completion was 380.61 ms for the original and 405.69 ms for the revision. The revised renderer finished sooner on 13 ticks. The timer excluded simulation. The main table excludes this supplementary check.
+
+## Reproduce the current report
+
+Run these commands with the project dependencies installed. The test uses a temporary loopback server. Set `CHROME` if the browser is outside `/usr/bin/chromium`.
+
+```sh
+node --test tests/effects.test.js
+export ADAPTER=software COUNTS=200 FRAMES=48 WARMUP=6 PACED=10 SIZES=960x540
+ORDER=pooled,basic SHOTS=captures/pooled-first node tests/effects.js
+ORDER=basic,pooled SHOTS=captures/basic-first node tests/effects.js
+SHOTS=captures/current node tests/effects-merge.js captures/basic-first captures/pooled-first
+unset ADAPTER COUNTS FRAMES WARMUP PACED SIZES
+```
+
+## Archived 2.4 results
+
+The original comparison below used different CPU availability and a longer workload. It remains available for visual reference and historical measurements.
+
 [Open the interactive comparison](checks/FX/index.html) · [Raw measurements](checks/FX/metrics.json) · [Per-frame CSV](checks/FX/frames.csv)
 
 This isolated WebGL 2 study releases the parts of 20, 100 or 200 wind-up toy cars at the same instant. Select a row in the comparison to see the assembled models, the release and the scattered parts. The HTML file contains all the stills and both data downloads. It works offline.
 
-## Results
+### Original measurements
 
 **SwiftShader did not sustain 120 FPS at any load.** The fastest completed frame took 18.66 ms. This cloud machine ran the graphics commands on the CPU with a four-core quota shared with other work. No physical GPU or high-refresh display was tested.
 
@@ -19,7 +58,7 @@ The table combines two independent launches of Chromium. The second reversed ren
 | 200 | Basic | 4.09 | 142.14 | 136.60 | 210.23 | 6.69 | 19.57 |
 | 200 | Pooled | 0.54 | 148.97 | 132.91 | 245.62 | 6.54 | 13.74 |
 
-**Batching consistently reduced submission time.** At 200 toys it saved about 87% of that cost. Each frame still submitted 180,402 triangles and 4,800 points, and the pooled renderer uploaded 160,000 dynamic attribute bytes compared with 108,800 for basic. The graphics work dominated completion time. Physics averaged 0.43 ms and submission 0.54 ms for the pooled 200-toy scene.
+**Batching consistently reduced submission time.** At 200 toys it saved about 87% of that cost. Each 200-toy frame submitted 180,402 triangles and 4,800 points, and the pooled renderer uploaded 160,000 dynamic attribute bytes compared with 108,800 for basic. The graphics work dominated completion time. Physics averaged 0.43 ms and submission 0.54 ms for the pooled 200-toy scene.
 
 **Overall throughput varied by run.** The 100-toy case improved in both orders. At 20 toys, pooled throughput moved from 19.01 to 36.19 FPS between launches. At 200 toys, it moved from 7.74 to 5.66 FPS. Shared CPU contention and the small number of trials limit the conclusions. The results support batching for submission efficiency. They do not establish a universal frame rate benefit.
 
@@ -64,7 +103,7 @@ ADAPTER=software SHOTS=captures/effects node tests/effects.js
 ORDER=pooled,basic SIZES=960x540,1920x1080 SHOTS=captures/effects-device node tests/effects.js
 ```
 
-To reproduce the combined report, keep the default buffer and workload for two independent browser sessions.
+To compare all three loads on current code, keep the default buffer and workload for two independent browser sessions.
 
 ```sh
 ADAPTER=software SHOTS=captures/basic-first node tests/effects.js

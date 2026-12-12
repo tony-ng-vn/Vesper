@@ -66,7 +66,8 @@ for (const r of a.runs) {
       const repeatSHA256 = hash(dirs[1], other.stills[k].file)
       const sharedImage = images.get(image)
       if (!sharedImage) images.set(image, s.file)
-      return { ...s, imageSHA256: image, repeatSHA256, sharedImage }
+      const repeatRGBA = other.stills[k].rgbaSHA256
+      return { ...s, imageSHA256: image, repeatSHA256, repeatRGBA, sharedImage }
     }),
   }
   run.summary = summarize(run)

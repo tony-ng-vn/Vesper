@@ -79,3 +79,63 @@ test('Both renderers retain equal geometry, 480 points and fixed transform stora
   }
   assert.equal(check(true), check(false))
 })
+
+test('Every moving part and shadow reads one coherent pose stream at 200 toys', async () => {
+  const { effects } = await import('./effects-scene.js')
+  const model = arena(200)
+  let scene
+  const pass = effects(
+    {
+      getDrawingBufferSize: (size) => size.set(960, 540),
+      render: (s) => {
+        scene = s
+      },
+      renderLists: { dispose() {} },
+    },
+    model,
+    true,
+  )
+  pass.render(-1)
+  const solids = scene.children.filter((o) => o.geometry.attributes.turn)
+  const shadows = scene.children.filter(
+    (o) => o.geometry.attributes.offset && !o.geometry.attributes.turn,
+  )
+  assert.equal(shadows.length, 1)
+  const stream = shadows[0].geometry.attributes.offset.data
+  assert.equal(shadows[0].geometry.instanceCount, 1600)
+  assert.equal(stream.array, model.bodies)
+  assert.equal(stream.stride, 8)
+  assert.equal(solids.length, 6)
+  let cursor = 0
+  for (const mesh of solids) {
+    const { offset, turn } = mesh.geometry.attributes
+    assert.equal(offset.data, stream)
+    assert.equal(turn.data, stream)
+    assert.equal(offset.offset, cursor)
+    assert.equal(turn.offset, cursor + 4)
+    cursor += mesh.geometry.instanceCount * stream.stride
+  }
+  assert.equal(cursor, model.bodies.length)
+  const particles = scene.children.find((o) => o.isPoints)
+  assert.equal(particles.geometry.attributes.position.array.buffer, model.points.buffer)
+  assert.equal(particles.geometry.attributes.position.count, 4800)
+  assert.equal(pass.uploads, 2)
+  assert.equal(pass.bytesUploaded, 108800)
+  const version = stream.version
+  model.advance()
+  pass.render(model.time)
+  assert.equal(stream.version, version + 1)
+  pass.dispose()
+})
+
+test('Completed frames count equality at both high-refresh budgets', async () => {
+  const { summarize } = await import('./effects-report.js')
+  const samples = [1, 1000 / 240, 7, 1000 / 120, 10].map((frameMs) => ({ frameMs }))
+  const stats = summarize({ samples, raf: [], totalMs: 31 })
+  assert.equal(stats.at120, 4 / 5)
+  assert.equal(stats.at240, 2 / 5)
+  assert.equal(stats.frameMs.p50, 7)
+  assert.equal(stats.frameMs.p99, 10)
+  assert.equal(stats.rafMs, null)
+  assert.equal(stats.gpuMs, null)
+})

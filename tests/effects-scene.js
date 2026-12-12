@@ -58,7 +58,7 @@ function dieCast(kind) {
       }
     }
   }
-  function box(x, y, z, w, h, d, m) {
+  function box(x, y, z, w, h, d, m, buried = null) {
     const a = w * 0.5,
       b = h * 0.5,
       c = d * 0.5
@@ -67,14 +67,17 @@ function dieCast(kind) {
       y + (i & 2 ? b : -b),
       z + (i & 4 ? c : -c),
     ])
-    for (const [a, b, c, d] of [
-      [0, 1, 3, 2],
-      [4, 6, 7, 5],
-      [0, 2, 6, 4],
-      [1, 5, 7, 3],
-      [0, 4, 5, 1],
-      [2, 3, 7, 6],
+    for (const [side, a, b, c, d] of [
+      ['-z', 0, 1, 3, 2],
+      ['+z', 4, 6, 7, 5],
+      ['-x', 0, 2, 6, 4],
+      ['+x', 1, 5, 7, 3],
+      ['-y', 0, 4, 5, 1],
+      ['+y', 2, 3, 7, 6],
     ]) {
+      // Omit a face only when all its corners lie inside a convex
+      // solid of this same rigid piece. No exposed edges are removed.
+      if (side === buried) continue
       face(corners[a], corners[c], corners[b], m)
       face(corners[a], corners[d], corners[c], m)
     }
@@ -94,8 +97,11 @@ function dieCast(kind) {
         e = ring(l, j + 1)
       face(a, e, c, m)
       face(e, d, c, m)
-      face([l, 0, 0], e, a, m)
-      face([b, 0, 0], c, d, m)
+      // The small concentric hub cylinders overlap. The inward disk of
+      // each sits completely inside the larger cylinder. They move as
+      // one rigid piece, so neither disk can be exposed during the test.
+      if (x <= 0) face([l, 0, 0], e, a, m)
+      if (x >= 0) face([b, 0, 0], c, d, m)
     }
   }
   if (kind === 0) {
@@ -105,7 +111,7 @@ function dieCast(kind) {
       box(0.745 * side, 0.041, 0, 0.038, 0.037, 1.31, metal)
       box(0.75 * side, 0.063, -0.27, 0.044, 0.041, 0.215, chrome)
     }
-    box(0, 0.037, 1.474, 0.82, 0.123, 0.045, iron)
+    box(0, 0.037, 1.474, 0.82, 0.123, 0.045, iron, '-z')
     // The exposed interior under the detachable cabin remains a single
     // rigid chassis. Inlaid seats and brass ribs break up its flat plate.
     function inlay(x, y, z, w, d, m) {
@@ -135,7 +141,7 @@ function dieCast(kind) {
       depth = front ? 0.799 : 0.649
     solid(0, 0, 0, 1.426, 0.202, depth, 0.09, paint, 0.94)
     for (const side of [-1, 1]) {
-      box(0.094 * side, 0.104, 0, 0.099, 0.013, depth * 0.915, 0xf8e6c3)
+      box(0.094 * side, 0.104, 0, 0.099, 0.013, depth * 0.915, 0xf8e6c3, '-y')
       box(
         0.515 * side,
         0.004,
@@ -146,7 +152,7 @@ function dieCast(kind) {
         front ? 0xffde93 : 0xad241c,
       )
     }
-    if (!front) box(0, 0.056, -0.331, 0.681, 0.064, 0.059, metal)
+    if (!front) box(0, 0.056, -0.331, 0.681, 0.064, 0.059, metal, '+z')
   } else {
     wheel(0, 0.313, 0.227, rubber, 12)
     wheel((kind < 6 ? -1 : 1) * 0.11, 0.198, 0.047, metal, 10)
@@ -257,14 +263,15 @@ ${finish}
 varying vec2 p;
 uniform float cars;
 void main(){
- vec2 board=p/pitch+.5*grid;
- vec2 cell=floor(board),q=(fract(board)-.5)*pitch;
- float id=cell.x+grid.x*cell.y;
  vec2 border=grid*pitch*.5-abs(p);
  float edge=min(border.x,border.y);
  float aa=length(fwidth(p))*.48;
- vec3 c=vec3(.018,.037,.051)*(1.+.095*cos(p.x*2.2)+.041*sin(p.y*3.));
+ vec3 c;
  if(edge>=0.){
+   vec2 board=p/pitch+.5*grid;
+   vec2 cell=floor(board),q=(fract(board)-.5)*pitch;
+   float id=cell.x+grid.x*cell.y;
+   c=vec3(.018,.037,.051)*(1.+.095*cos(p.x*2.2)+.041*sin(p.y*3.));
    float line=max(abs(q.x),abs(q.y));
    float seam=1.-smoothstep(.023,.026+aa,pitch*.5-line);
    c*=1.-.52*seam;
@@ -393,11 +400,11 @@ export function effects(renderer, sim, pooled) {
       amount = k >= 4 ? 2 * count : count
     if (pooled) {
       const batch = instanced(g, amount)
-      const range = upload(
-        new T.InstancedInterleavedBuffer(bodies.subarray(k * count * 8, (k * count + amount) * 8), 8),
-      )
-      batch.setAttribute('offset', new T.InterleavedBufferAttribute(range, 4, 0))
-      batch.setAttribute('turn', new T.InterleavedBufferAttribute(range, 4, 4))
+      // The shadow pass and all six castings read the same pose buffer.
+      // InstanceCount bounds each draw. Attribute offsets are in floats.
+      const base = k * count * poses.stride
+      batch.setAttribute('offset', new T.InterleavedBufferAttribute(poses, 4, base))
+      batch.setAttribute('turn', new T.InterleavedBufferAttribute(poses, 4, base + 4))
       add(new T.Mesh(batch, body), 0)
     } else {
       for (let i = 0; i < amount; i++) {

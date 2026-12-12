@@ -4,7 +4,7 @@ import { summarize, writeReport } from './effects-report.js'
 import { chromium } from 'playwright-core'
 import { createServer } from 'node:http'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
-import { cpus, loadavg, totalmem } from 'node:os'
+import { availableParallelism, cpus, loadavg, totalmem } from 'node:os'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
@@ -85,7 +85,13 @@ for (const [filename, bytes] of files)
 const report = {
   limits,
   source,
-  host: { cpu: cpus()[0]?.model, cores: cpus().length, memory: totalmem(), load: loadavg() },
+  host: {
+    cpu: cpus()[0]?.model,
+    cores: cpus().length,
+    available: availableParallelism(),
+    memory: totalmem(),
+    load: loadavg(),
+  },
   config: { tiny, frames, warmup, paced, sizes, counts, order },
   errors: [],
   runs: [],
@@ -172,7 +178,11 @@ try {
         assert.equal(a.points.mean, count * 24)
         assert.equal(a.draws.min, mode === 'pooled' ? 9 : 9 * count + 2)
         assert.equal(a.draws.min, a.draws.max)
+        assert.equal(run.resources.uploadProbe.bytes, run.resources.uploadBytes)
+        assert.equal(run.resources.uploadProbe.calls, run.resources.uploadBuffers)
         assert.equal(run.resources.afterPrograms, 0)
+        assert.equal(run.resources.afterTextures, 0)
+        assert.equal(run.resources.uploadBytes, (8 * run.total + 3 * run.sparks) * 4)
         assert.deepEqual([run.w, run.h], [width, height])
         assert.equal(run.resources.afterGeometries, 0)
         assert.deepEqual(report.errors, [])
@@ -194,6 +204,9 @@ try {
   await page.setContent(archive)
   await page.locator('button[data-step]').last().click()
   await page.locator('select').selectOption('0')
+  const targetLabel = await page.locator('#target').innerText()
+  assert.match(targetLabel, /120 Hz/)
+  assert.match(targetLabel, /240 Hz/)
   const shot = await page.evaluate(async () => {
     const image = document.querySelector('#photo')
     await image.decode()
