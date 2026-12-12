@@ -7,7 +7,7 @@ import { guestStyles } from './wardrobe.js'
 import { createHouseLife, mark } from './rituals.js'
 import { placeById } from './life.js'
 import { openFolio } from './folio.js'
-import { dressTable } from './tabletop.js'
+import { dressTable, tableImage } from './tabletop.js'
 import { cellName, signal } from './patterns.js'
 import { seatResult } from './scoring.js'
 import { houseAudio } from './acoustics.js'
@@ -995,9 +995,9 @@ function seat(id) {
   let content =
     '<div class="displayCase ' +
     art +
-    '" aria-hidden="true"><div class="engraving"></div><img src="/materials/' +
-    art +
-    '.webp" alt=""></div>' +
+    '" aria-hidden="true"><div class="engraving"></div>' +
+    tableImage(art) +
+    '</div>' +
     '<div class="players">' +
     icon('social') +
     '<b>' +
@@ -2019,7 +2019,7 @@ function matchView() {
       hands.sort((a, b) => Number(a.id) - Number(b.id))
     if (!m.over && ['bells', 'scale', 'bid'].includes(m.id)) {
       const object = { bells: 'timekeeper', scale: 'balance', bid: 'stakes' }[m.id]
-      center += '<img class="instrument" alt="" src="/materials/' + object + '.webp">'
+      center += tableImage(object, 'instrument')
     }
     if (m.hint && !m.over) center += '<h3 class="hint">' + esc(m.hint) + '</h3>'
     if (m.strip?.length)

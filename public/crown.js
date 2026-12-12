@@ -1,3 +1,5 @@
+import { tableImage } from './tabletop.js'
+
 // The game server owns legal actions and sealed state. This renderer only
 // projects one seat's view, including the last publicly resolved prize.
 export function crownTable(
@@ -83,7 +85,7 @@ export function crownTable(
     '">' +
     (ash
       ? '<div class="brazier" aria-hidden="true"></div>'
-      : '<img class="diadem" src="/materials/diadem.webp" alt="">') +
+      : tableImage('diadem', 'diadem')) +
     '<h3>' +
     (m.over ? title : (ash ? 'Ash' : 'Crown') + ' <b>+' + m.prize + '</b>') +
     '</h3>' +

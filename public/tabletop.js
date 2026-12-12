@@ -3,6 +3,25 @@
 import { cellName } from './patterns.js'
 import { trio } from './scoring.js'
 
+// Serve the same transparent piece in the doorway and on the actual
+// board. CSS sizes the artwork, so swapping density never moves a control.
+export function tableImage(name, kind = '') {
+  const full = '/materials/' + name + '.webp'
+  const compact = '/materials/compact/' + name + '.webp'
+  let variants = ''
+  if (name === 'diadem') {
+    // The narrow layout uses at most 156 CSS pixels of painted crown,
+    // fitting two device pixels per CSS pixel in the 312px plate.
+    variants =
+      ' sizes="(max-width: 480px) and (max-height: 940px) 156px, ' +
+      '(max-aspect-ratio: 5/4) and (min-height: 1920px) 624px, 312px"' +
+      ' srcset="' + compact + ' 312w, ' + full + ' 624w"'
+  } else if (['timekeeper', 'balance', 'stakes'].includes(name)) {
+    variants = ' srcset="' + compact + ' 1x, ' + full + ' 2x"'
+  }
+  return '<img alt=""' + (kind ? ' class="' + kind + '"' : '') + variants + ' src="' + full + '">'
+}
+
 const faces = '⚀⚁⚂⚃⚄⚅'
 const symbols = { '☀': 'amber', '♦': 'jade', '●': 'onyx' }
 const boardKinds = {
