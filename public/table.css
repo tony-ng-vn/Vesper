@@ -4894,7 +4894,7 @@ body.still #modal > .panel {
 @media (max-width: 640px) and (orientation: portrait) and (min-height: 546px) and (max-height: 705px) {
   #modal .inlaid[data-game='bingo'] .score:not(.group) .rival {
     font-size: 12px;
-    max-width: 29%;
+    max-width: 25%;
   }
 }
 @media (min-width: 850px) and (min-height: 601px) {
@@ -5690,5 +5690,13 @@ body.still #modal > .panel {
   }
   #modal .inlaid[data-game='weights'] .hand:has(:nth-child(5)):not(:has(:nth-child(7))) {
     width: calc(3 * var(--load) + 16px);
+  }
+}
+
+@media (max-width: 319px) and (orientation: portrait) {
+  /* Keep two-digit bids and the token on one line on small screens. */
+  #modal .inlaid[data-game='bingo'] .hand .move {
+    white-space: nowrap;
+    font-size: 13px;
   }
 }

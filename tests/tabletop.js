@@ -13,12 +13,17 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROME || '/usr/bin/chromium',
   args: ['--no-sandbox', '--disable-webgl'],
 })
-const page = await browser.newPage({ reducedMotion: 'reduce' })
+// TOUCH=1 SIZES=320x568,375x667,390x844,430x932,844x390 node tests/tabletop.js
+const touch = process.env.TOUCH === '1'
+const solos = new Set(catalog().filter((g) => g.solo).map((g) => g.id))
+const page = await browser.newPage({ reducedMotion: 'reduce', isMobile: touch, hasTouch: touch })
 const errors = []
 const shots = new Set(process.argv.slice(2))
 const jobs = []
 function add(s, step, seat = 0, patch = {}) {
   const m = structuredClone({ ...view(s, seat), key: s.id + 'test', ...patch })
+  if (touch && m.names.length === 2 && !solos.has(s.id) && !step.startsWith('legacy'))
+    m.portraits ??= [0, 2]
   jobs.push({ m, step })
 }
 for (const { id, solo } of catalog()) {
@@ -181,6 +186,13 @@ for (const ties of [true, false]) {
   add(s, ties ? 'tied' : 'opponent', 1)
   if (!ties) add(s, 'legacy', 1, { key: 'restored-dice', trios: undefined })
 }
+// Exercise a ten on a multi-index traditional face and at every position size.
+for (const id of ['river', 'memory']) {
+  const s = start(id, ['Alexandra', 'Montgomery'])
+  const front = [5, 6, 8, 9, 22, 35, 48, 11, 12]
+  s.deck = [...front, ...s.deck.filter((n) => !front.includes(n))]
+  add(s, 'ten')
+}
 if (process.env.NO_MATERIALS) await page.route('**/materials/**', (r) => r.abort())
 page.on('pageerror', (e) => errors.push(e.message))
 page.setDefaultTimeout(90000)
@@ -223,13 +235,46 @@ await page.route('**/main.js', async (route) => {
       })
       const wanted = m.names.map((_,i)=>m.portraits?.[m.names.length>2 ? i : i ? 1-m.seat : m.seat] ?? null)
       if (faces.join() !== wanted.join()) record('seat order',faces,wanted)
+      const centre = root.querySelector('.royal-focus .diadem,.royal-focus .brazier')
+      if (!centre || r(centre).width<10 || r(centre).height<10) record('missing centrepiece')
+      if (!m.over && all('.prize.lit').length!==1) record('wrong lit prize')
+      for (const mark of all('.hand .ivory .mark'))
+        if (mark.clientWidth && parseFloat(getComputedStyle(mark).fontSize)<11.9) record('small suit')
+      const seats = all('.royal-seat .seat-number')
+      if (m.names.length>2 && seats.length!==m.names.length) record('seat labels')
       for (const [i, prize] of all('.prize').entries()) {
         const winner = m.awards?.[i+1] ?? (m.reveal?.round === i+1 ? m.reveal.winner : undefined)
         const expected = winner === -1 ? 'burned' : winner === m.seat ? 'own' : winner != null ? 'other' : ''
         if (expected ? !prize.classList.contains(expected) : prize.querySelector('em')) record('prize owner', i+1)
+        if (expected==='other' && m.names.length>2) {
+          const tag = prize.querySelector('em')
+          if (tag?.textContent !== '#'+(winner+1) || tag?.textContent !== seats[winner]?.textContent)
+            record('ambiguous prize',i+1)
+        }
         if (winner != null && !prize.getAttribute('aria-label')?.includes(winner === -1 ? 'burned' : 'won')) record('prize label', i+1)
       }
       if (step === 'legacy' && all('.prize em').length !== 1) record('legacy prize history')
+    }
+    if (m.id==='memory' && ['start','ten'].includes(step)) {
+      const cards=all('.memorize .card')
+      if (cards.length!==6) record('memory count')
+      for (const [i,card] of cards.entries()) {
+        const pos=card.querySelector('small'), rank=card.querySelector('.card-index')
+        if (!rank || pos?.textContent!==String(i+1) || !card.getAttribute('aria-label')?.startsWith('Position '+(i+1)+',')) {
+          record('missing position',i)
+          continue
+        }
+        if (r(pos).bottom>r(rank).top+1 || r(rank).bottom>r(card).bottom+1) record('position overlap',i)
+      }
+    }
+    if (m.id==='river' && step==='ten') {
+      for (const value of all('.hand .rank,.hand .single,.hand .card-index b'))
+        if (!value.textContent.startsWith('10')) record('inconsistent ten')
+    }
+    if (m.id==='weights' && step==='start' && innerWidth<375 && innerHeight>innerWidth) {
+      const cards=all('.hand button.indexed')
+      if (cards.length!==7 || cards.filter((c)=>Math.abs(r(c).y-r(cards[0]).y)<1).length!==4)
+        record('orphaned weight')
     }
     if (m.reserve && ['mill', 'goats'].includes(m.id)) {
       for (const [i, seat] of [m.seat,1-m.seat].entries()) {
