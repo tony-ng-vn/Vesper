@@ -43,6 +43,30 @@ function roster(before, after) {
   return changes
 }
 
+// Tournament membership, public standings, and private notes often
+// outlive dozens of changing clocks. Diff the projected sheet per guest.
+// Never retain the mutable arrays behind a previous projection.
+function changedBoard(board, prior, changes) {
+  const saved = {}
+  const delta = {}
+  let changed = false
+  for (const key of Object.keys(board)) {
+    if (board[key] === undefined) continue
+    const value = JSON.stringify(board[key])
+    saved[key] = value
+    if (prior?.[key] !== value) {
+      changed = true
+      delta[key] = board[key]
+    }
+  }
+  // Start with an intact board. Replacing it also removes obsolete fields
+  // (for example the last duel's pair) without leaving stale UI state.
+  if (!prior || prior.key !== saved.key || Object.keys(prior).some((k) => !Object.hasOwn(saved, k)))
+    changes.season = board
+  else if (changed) changes.board = delta
+  return saved
+}
+
 // Only committed views reach this boundary. Track private snapshots per
 // *connection*, never per room. Keep immutable field signatures because
 // a player's ledger, hands, alliances and history may change in place.
@@ -71,6 +95,15 @@ export function createDelivery() {
     const changes = { now: value.now }
     for (const key of Object.keys(value)) {
       if (key === 'now') continue
+      if (key === 'season' && value.season) {
+        const previous = prior.state?.season
+        signatures.season = changedBoard(
+          value.season,
+          typeof previous === 'object' ? previous : null,
+          changes,
+        )
+        continue
+      }
       if (key === 'receipt') {
         // Receipts are opaque immutable strings. Preserve nonce rotation
         // and avoid resending a large identical token on a clock update.

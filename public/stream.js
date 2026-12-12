@@ -1,6 +1,6 @@
 // Socket.IO preserves order within a connection. Every new connection gets
 // full snapshots first, including after an interrupted turn or a deployment.
-export const wire = 4
+export const wire = 5
 
 // The hint lives only for the page that installed this exact catalogue.
 // Clearing stale entries also handles a deployment that removed a game.
@@ -41,5 +41,8 @@ export function onStream(socket, dispatch) {
     }
     dispatch('people', (people = next))
   })
-  socket.on('update', (fields) => dispatch('state', (state = { ...state, ...fields })))
+  socket.on('update', ({ board, ...fields }) => {
+    if (board) fields.season = { ...state.season, ...board }
+    dispatch('state', (state = { ...state, ...fields }))
+  })
 }
