@@ -1,4 +1,5 @@
 import { onStream, wire } from './stream.js'
+import { renewalDelay, seatRecovery } from './renewal.js'
 import { guestStyles } from './wardrobe.js'
 import { createHouseLife, mark } from './rituals.js'
 import { placeById } from './life.js'
@@ -167,6 +168,7 @@ const games = {},
   talk = $('#talk'),
   canvas = $('#view')
 const hosted = document.documentElement.dataset.host === 'vercel'
+const chairReturn = seatRecovery()
 const socket = io({
   auth: {
     wire,
@@ -185,7 +187,10 @@ if (hosted) {
   // Leave time for the next handshake before a temporary function's 60 s limit.
   socket.on('connect', () => {
     clearTimeout(renewal)
-    renewal = setTimeout(() => socket.io.engine?.close(), 43000)
+    const engine = socket.io.engine
+    renewal = setTimeout(() => {
+      if (socket.connected && socket.io.engine === engine) engine.close()
+    }, renewalDelay())
   })
 }
 // A seat has at most one unconfirmed move. Recheck its owner, match,
@@ -213,6 +218,7 @@ function submitPending(s) {
   if (resuming) socket.emit('do', proposed)
 }
 const send = (verb, opts = {}) => {
+  chairReturn.note(verb)
   const command = { owner: data.me?.id, verb, ...opts }
   if (verb === 'act') {
     if (!data.match?.play || !data.match.actions.some((a) => a.id === opts.id)) return false
@@ -2532,6 +2538,7 @@ socket.on('disconnect', (reason) => {
 })
 function receiveState(s) {
   const restored = !synchronized
+  const returning = restored && resuming
   synchronized = true
   if (Number.isFinite(s.now)) serverOffset = s.now - Date.now()
   submitPending(s)
@@ -2615,6 +2622,10 @@ function receiveState(s) {
     }
   }
   if (!old.match && s.match && !s.season && !s.me.rest) life.join(s.match.id)
+  if (returning) {
+    const request = chairReturn.request(old, s, !roomsOnly && settings.quality !== 'rooms' && !walkingTo())
+    if (request) send('sit', request)
+  }
   if (settings.fromChair && chairAvailable(s.match) && (old.me?.rest !== s.me.rest || !old.match)) {
     me.yaw = seated().yaw
     me.pitch = -0.135

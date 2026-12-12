@@ -1,6 +1,6 @@
 // A browser receipt is solely for the no-database preview. Never apply it to
 // an authoritative store. It cannot restore a second guest's secret hand.
-import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
 import { deflateRawSync, inflateRawSync } from 'node:zlib'
 
 const maxLength = 60000
@@ -11,25 +11,33 @@ const maxCompressed = (maxLength / 4) * 3 - 28
 // A blocked IndexedDB write must not discard the last personal review when
 // the player leaves a table. Include only the newest unconfirmed pieces that
 // fit, always prioritizing the live match and avoiding a second copy of it.
-function pack(payload, pending) {
+function pack(payload, pending, token, previous) {
   let unsaved = pending
     ? [...pending.values()].filter((r) => !payload.matches[r.id]?.reviews?.[payload.me.id])
     : []
-  while (unsaved.length) {
-    const raw = Buffer.from(JSON.stringify({ ...payload, unsaved }))
-    if (raw.length <= maxOutputLength) {
+  for (;;) {
+    const raw = Buffer.from(JSON.stringify(unsaved.length ? { ...payload, unsaved } : payload))
+    if (!unsaved.length || raw.length <= maxOutputLength) {
+      // Short-lived gestures and private human moves do not change the
+      // recovery payload. Reuse only a previously authenticated envelope
+      // for the same token and identical serialized bytes. A changed save
+      // always generates a fresh random nonce.
+      const digest = createHash('sha256').update(token).update(raw).digest('base64url')
+      if (previous?.digest === digest) return previous
       const bytes = deflateRawSync(raw)
-      if (bytes.length <= maxCompressed) return bytes
+      if (!unsaved.length || bytes.length <= maxCompressed) return { bytes, digest }
     }
     unsaved = unsaved.slice(Math.ceil(unsaved.length / 2))
   }
-  return deflateRawSync(JSON.stringify(payload))
 }
 
 export function receipts(hex) {
   if (!/^[a-f0-9]{64}$/i.test(hex || ''))
     throw Error('Set VESPER_SAVE_KEY to 32 random bytes encoded as hex')
   const key = Buffer.from(hex, 'hex')
+  // Bound retained ciphertext per preview instance. Never retain plaintext
+  // keys, hands or unencrypted reviews in this cache.
+  const recent = new Map()
   return {
     seal(db, p, pending) {
       const { token, invitations, lastInvite, ...me } = p
@@ -49,11 +57,18 @@ export function receipts(hex) {
         season: alone ? t : null,
         lobby: waiting ? l : null,
       }
+      const packed = pack(payload, pending, token, recent.get(p.id))
+      if (packed.receipt) return packed.receipt
       const iv = randomBytes(12),
         cipher = createCipheriv('aes-256-gcm', key, iv)
       cipher.setAAD(Buffer.from(token))
-      const bytes = cipher.update(pack(payload, pending))
-      return Buffer.concat([iv, bytes, cipher.final(), cipher.getAuthTag()]).toString('base64url')
+      const bytes = cipher.update(packed.bytes)
+      const receipt = Buffer.concat([iv, bytes, cipher.final(), cipher.getAuthTag()]).toString(
+        'base64url',
+      )
+      if (receipt.length <= maxLength) recent.set(p.id, { digest: packed.digest, receipt })
+      if (recent.size > 128) recent.delete(recent.keys().next().value)
+      return receipt
     },
     recover(db, token, receipt, onUnsaved) {
       if (!/^[a-f0-9]{48}$/.test(token) || typeof receipt !== 'string' || receipt.length > maxLength)
