@@ -35,6 +35,7 @@ function run(b, n, i, p) {
   )
 }
 function lineGame(n, goal, kind) {
+  const available = (s, i, k) => (kind === 'stack' ? s.stack[k].length < 3 && s.b[k] !== i : s.b[k] < 0)
   return {
     setup(s) {
       s.b = seq(n * n, () => -1)
@@ -43,8 +44,7 @@ function lineGame(n, goal, kind) {
       s.tint = seq(n * n, () => pick(['◆', '✦', '✤', '✧']))
     },
     view(s, i) {
-      let legal =
-        kind === 'stack' ? seq(n * n).filter((j) => s.stack[j].length < 3 && s.b[j] !== i) : free(s)
+      let legal = seq(n * n).filter((k) => available(s, i, k))
       return {
         hint: 'You play ' + tokens[i] + '  ·  Connect ' + goal + ' in a line',
         ...grid(
@@ -71,7 +71,7 @@ function lineGame(n, goal, kind) {
       if (s.score[i] >= goal) return finish(s, i, goal + ' in a row')
       s.turn = 1 - i
       s.round++
-      if (!this.view(s, s.turn).actions.length) finish(s, -1, 'No legal spaces remain')
+      if (!s.b.some((_, k) => available(s, s.turn, k))) finish(s, -1, 'No legal spaces remain')
     },
   }
 }
@@ -204,6 +204,14 @@ const millLinks = (k) =>
   )
 const inMill = (s, p, k) => mills.some((m) => m.includes(k) && m.every((a) => s.b[a] === p))
 function mover(goat) {
+  const connections = goat
+    ? seq(25).flatMap((i) =>
+        nearby(i, 5, i % 2 === 0)
+          .filter((j) => j > i)
+          .map((j) => [i, j]),
+      )
+    : mills.map((m) => [dots[m[0]], dots[m[2]]])
+
   function dest(s, i, k) {
     if (!goat) return (s.score[i] === 3 ? free(s) : millLinks(k)).filter((t) => s.b[t] === -1)
     let adj = nearby(k, 5, k % 2 === 0)
@@ -261,13 +269,9 @@ function mover(goat) {
       if (s.from != null) out.actions.push(act('back', 'Change piece'))
       return {
         ...out,
-        lines: goat
-          ? seq(25).flatMap((i) =>
-              nearby(i, 5, i % 2 === 0)
-                .filter((j) => j > i)
-                .map((j) => [i, j]),
-            )
-          : mills.map((m) => [dots[m[0]], dots[m[2]]]),
+        // Return mutable copies of the static graph so a view cannot
+        // mutate another caller's available lines.
+        lines: connections.map((edge) => edge.slice()),
         hint: (goat ? ['Goats ♙', 'Tigers ♜'][i] : tokens[i]) + ' · ' + state,
       }
     },

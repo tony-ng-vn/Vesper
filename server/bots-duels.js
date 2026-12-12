@@ -22,19 +22,25 @@ const rails = new Map()
 export function crownMix(hand, other, pots, diff, expert) {
   const late = pots.length <= 4
   const rail = pots.join(',')
-  let memo = late ? new Map() : rails.get(rail)
+  let memo = rails.get(rail)
   if (!memo) {
     if (rails.size >= 12) rails.delete(rails.keys().next().value)
     rails.set(rail, (memo = new Map()))
   }
   function value(a, b, d) {
     if (!a) return late ? Math.sign(d) * 32 + d : d
+    // Single cards have no strategic choice. Since each mask is a single
+    // power of two, its order is exactly the order of its remaining rank.
+    if (!(a & (a - 1))) {
+      const end = d + Math.sign(a - b) * pots.at(-1)
+      return late ? Math.sign(end) * 32 + end : end
+    }
     if (a === b && d === 0) return 0
     if (a > b || (a === b && d < 0)) return -value(b, a, -d)
     const key = (a * 128 + b) * 64 + (late ? d : 0)
     if (memo.has(key)) return memo.get(key)
     const result = mix(a, b, d, false).value
-    memo.set(key, result)
+    if (memo.size < 4096) memo.set(key, result)
     return result
   }
   function mix(a, b, d, root) {
@@ -58,7 +64,7 @@ function crown(v, { prior, expert, nerve }) {
   const pots = v.strip
     .slice(v.round - 1)
     .map((x) => numbers(x.text)[0] * (x.text.includes('♨') ? -1 : 1))
-  const left = v.names.map((_, i) => faces.filter((a) => !spent(prior, i).includes(a)))
+  const left = v.names.map((_, i) => masks[127 & ~mask(spent(prior, i))])
   if (
     v.names.length === 2 &&
     prior.length === v.round - 1 &&
@@ -76,6 +82,23 @@ function crown(v, { prior, expert, nerve }) {
   return groupCrown(v, h, left, pots, expert, nerve)
 }
 
+// This model depends only on the public unspent ranks and which prizes
+// outrank this one. Reuse at most 128 hands × 2 signs × 7 orders.
+// Different rivals may have identical odds, but still count individually.
+const odds = []
+function bidOdds(hand, sign, order) {
+  const index = mask(hand) * 14 + (sign < 0 ? 7 : 0) + order
+  if (odds[index]) return odds[index]
+  const ranks = sign > 0 ? hand.slice().reverse() : hand
+  const weights = ranks.map((_, i) => Math.exp(-Math.abs(i - order) / 1.04))
+  const total = sum(weights)
+  const p = new Float64Array(8),
+    below = new Float64Array(8)
+  for (let i = 0; i < ranks.length; i++) p[ranks[i]] = 0.43 / ranks.length + (0.57 * weights[i]) / total
+  for (const a of faces) for (const x of ranks) if (sign * (a - x) > 0) below[a] += p[x]
+  return (odds[index] = { p, below, ranks })
+}
+
 // In larger groups the same greedy ranking at every seat burns the entire
 // rail. Estimate independent opponent bids over unspent public ranks. A
 // collision for first burns the prize. A tied lower rank is immaterial.
@@ -88,28 +111,14 @@ function groupCrown(v, h, left, pots, expert, nerve) {
     const sign = Math.sign(pot),
       amount = Math.abs(pot)
     const order = pots.filter((x) => sign * x > amount).length
-    const estimates = rivals.map((seat) => {
-      const ranks = left[seat].slice().sort((x, y) => sign * (y - x))
-      const weights = ranks.map((r, i) => Math.exp(-Math.abs(i - order) / 1.04))
-      const total = sum(weights)
-      const p = Float64Array.from(range(8), (r) => {
-        const i = ranks.indexOf(r)
-        if (i < 0) return 0
-        return 0.43 / ranks.length + (0.57 * weights[i]) / total
-      })
-      const below = Float64Array.from(range(8), (a) => {
-        let chance = 0
-        for (const x of ranks) if (sign * (a - x) > 0) chance += p[x]
-        return chance
-      })
-      return { p, below, seat, ranks }
-    })
+    const estimates = rivals.map((seat) => bidOdds(left[seat], sign, order))
     const swing = new Float64Array(8)
-    for (const estimate of estimates) {
-      const urgency = (v.score[estimate.seat] === high ? 0.35 : 0.12) * (j ? 0.5 : 1)
+    for (let i = 0; i < estimates.length; i++) {
+      const estimate = estimates[i]
+      const urgency = (v.score[rivals[i]] === high ? 0.35 : 0.12) * (j ? 0.5 : 1)
       for (const r of estimate.ranks) {
         let wins = estimate.p[r]
-        for (const other of estimates) if (other !== estimate) wins *= other.below[r]
+        for (let j = 0; j < estimates.length; j++) if (j !== i) wins *= estimates[j].below[r]
         swing[r] += urgency * wins
       }
     }
@@ -256,40 +265,48 @@ function bound(v, { prior, expert }) {
     if (m[v.seat] < m[1 - v.seat])
       them[lots[i + v.round - 1 - prior.length][0]] += lots[i + v.round - 1 - prior.length][1]
   })
-  function utility(a, b, cash, other, k) {
-    // Include the option of winning a missing colour later. Once that
-    // colour is exhausted, unused coins are often worth more than a bid.
-    const expected = [0, 0, 0]
-    for (const [j, q] of lots.slice(k)) expected[j] += q
-    const projected = (cache, x, y) =>
-      x + 2 * Math.min(...cache.map((z, i) => z + (expected[i] * x) / (x + y + 2)))
-    return projected(a, cash, other) - projected(b, other, cash)
+  // Future colour totals are independent of both bids. Compute them once
+  // for every round in this hand, rather than at every leaf of the tree.
+  const remaining = Array(lots.length + 1)
+  remaining[lots.length] = [0, 0, 0]
+  for (let k = lots.length - 1; k >= v.round - 1; k--) {
+    const [colour, amount] = lots[k]
+    remaining[k] = remaining[k + 1].slice()
+    remaining[k][colour] += amount
   }
-  // All losing bids have identical continuations. Each price only needs
-  // one evaluation per winner. A tie advances without payment or a lot.
+  function projected(held, cash, total, rest) {
+    return (
+      cash +
+      2 *
+        Math.min(
+          held[0] + (rest[0] * cash) / total,
+          held[1] + (rest[1] * cash) / total,
+          held[2] + (rest[2] * cash) / total,
+        )
+    )
+  }
+  // All losing bids have identical continuations. Evaluate each possible
+  // winning price once per side and reuse it in the payoff matrix.
   function matrix(a, b, cash, other, k, depth) {
     const [j, q] = lots[k]
-    const next = new Map()
     function future(delta) {
-      if (next.has(delta)) return next.get(delta)
       const aa = a.slice(),
         bb = b.slice()
       if (delta > 0) aa[j] += q
       if (delta < 0) bb[j] += q
-      const left = cash - Math.max(0, delta),
-        right = other + Math.min(0, delta)
-      let value
-      if (k === 5) {
-        const d = utility(aa, bb, left, right, k + 1)
-        value = Math.sign(d) * 12 + d
-      } else if (depth > 1) value = mixture(matrix(aa, bb, left, right, k + 1, depth - 1), 32).value
-      else value = utility(aa, bb, left, right, k + 1)
-      next.set(delta, value)
-      return value
+      const x = cash - Math.max(0, delta),
+        y = other + Math.min(0, delta)
+      const last = k === lots.length - 1
+      if (!last && depth > 1) return mixture(matrix(aa, bb, x, y, k + 1, depth - 1), 32).value
+      const rest = remaining[k + 1]
+      const d = projected(aa, x, x + y + 2, rest) - projected(bb, y, x + y + 2, rest)
+      return last ? Math.sign(d) * 12 + d : d
     }
-    return range(Math.min(4, cash, other + 1) + 1).map((x) =>
-      range(Math.min(4, other, cash + 1) + 1).map((y) => future(x > y ? x : x < y ? -y : 0)),
-    )
+    const wins = [future(0)],
+      losses = [wins[0]]
+    for (let x = 1; x <= Math.min(4, cash, other + 1); x++) wins.push(future(x))
+    for (let y = 1; y <= Math.min(4, other, cash + 1); y++) losses.push(future(-y))
+    return wins.map((win, x) => losses.map((loss, y) => (x > y ? win : x < y ? loss : wins[0])))
   }
   const pay = matrix(us, them, own, rival, v.round - 1, expert ? 3 : 2)
   return sample(mixture(pay).policy)
@@ -389,20 +406,10 @@ function draw(v, { expert, nerve }) {
       if (pot < need) return 'roll'
       return pot >= 16 ? stand() : 'roll'
     }
-    // Against a rational second hand, compute the average match outcome
-    // for each standing total and work back to the current total.
-    const values = Array(32).fill(-1)
-    for (let target = 21; target >= pot; target--) {
-      const chase = Array(32).fill(1)
-      for (let j = target + 1; j <= 21; j++) chase[j] = -1
-      for (let j = target; j >= 0; j--) {
-        const roll = sum(chase.slice(j + 1, j + 11)) / 10
-        chase[j] = j === target ? Math.min(0, roll) : roll
-      }
-      const next = sum(values.slice(target + 1, target + 11)) / 10
-      if (target === pot) return chase[0] >= next ? 'bank' : 'roll'
-      values[target] = Math.max(chase[0], next)
-    }
+    // With uniform draws from 1–10 and a perfect second hand, the first
+    // hand should stand at 17. The backward calculation for every possible
+    // total lives in tests/bot-latency.test.js.
+    return pot >= 17 ? 'bank' : 'roll'
   }
   if (expert) return stopping(v.id, v.seat, v.round, mine, rival, hand)
   const race = v.id === 'race'
@@ -419,26 +426,11 @@ function draw(v, { expert, nerve }) {
     return safe > bust ? 'roll' : 'bank'
   }
   if (nerve > 0 && pot <= 5 && v.round < 3) return 'roll'
-  if (v.id === 'draw') {
-    const unseen = range(8)
-      .map((x) => x + 1)
-      .filter((x) => !hand.includes(x))
-    const memo = new Map()
-    function expected(rem, bank) {
-      if (!rem) return bank
-      if (memo.has(rem)) return memo.get(rem)
-      let options = 3,
-        total = 0
-      for (let j = 0; j < unseen.length; j++)
-        if (rem & (1 << j)) {
-          options++
-          total += expected(rem ^ (1 << j), bank + unseen[j])
-        }
-      memo.set(rem, Math.max(bank, total / options))
-      return memo.get(rem)
-    }
-    return expected((1 << unseen.length) - 1, pot) > pot ? 'roll' : 'bank'
-  }
+  // Unseen safe cards sum to 36 - pot. The three voids each cost the
+  // whole pot, so the next draw has positive expectation iff 36 > 4*pot.
+  // A safe card only increases the pot. Once banking is at least as good
+  // as drawing once, every longer continuation is also dominated.
+  if (v.id === 'draw') return pot >= 9 ? 'bank' : 'roll'
   const next = ((pot + 3) * (7 - hand.length)) / 8
   return next > pot ? 'roll' : 'bank'
 }
