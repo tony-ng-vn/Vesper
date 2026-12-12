@@ -66,6 +66,10 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
   // Preview only. Keep unacknowledged pieces in memory and in the owner's
   // bounded encrypted receipt. Never include these in a public view or DB.
   const awaitingReview = new Map()
+  // In a database-free preview, ordinary walking updates the public roster
+  // but not the owner's encrypted checkpoint. Reuse the house tick so no
+  // guest owns a separate timer. Durable stores already commit movement.
+  const walking = vault ? new Map() : null
   function sendReview(owner, review) {
     let pending = awaitingReview.get(owner)
     if (!pending) awaitingReview.set(owner, (pending = new Map()))
@@ -210,6 +214,7 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
       l = lobbies[p.lobby],
       s = seasons[p.season]
     if (vault) {
+      walking.delete(p.id)
       const part = checkpoint(m, p.id)
       if (part) sendReview(p.id, part)
     }
@@ -635,6 +640,12 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
       if (d.x === p.x && d.z === p.z && d.yaw === p.yaw) return
       Object.assign(p, { x: d.x, z: d.z, yaw: d.yaw })
       dirty = true
+      if (walking && !busy) {
+        const now = Date.now()
+        const trip = walking.get(id)
+        if (trip) trip.idle = now + 750
+        else walking.set(id, { idle: now + 750, due: now + 5000 })
+      }
       if (life.walk(id, p)) update(p, false)
       broadcast()
       return
@@ -908,6 +919,7 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
   }
   function disconnect(sock) {
     if (sockets.get(sock.user) !== sock) return
+    walking?.delete(sock.user)
     sockets.delete(sock.user)
     life.leave(sock.user)
     if (batch) dirty = true
@@ -997,6 +1009,21 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
         m.think = clock(0.64)
         if (m.s.over) settle(key)
         else publishMove(m, prior)
+      }
+    }
+    // A normal state update, ownership handoff or arrival at a table takes
+    // precedence. Never send an earlier captured pose to a later connection.
+    if (walking?.size) {
+      let remaining = 16
+      for (const [id, trip] of walking) {
+        const p = users[id]
+        if (!p || !sockets.has(id) || p.lobby || p.match || p.season) walking.delete(id)
+        else if (now >= trip.idle || now >= trip.due) {
+          update(p, false)
+          // A large party may stop moving together. End the sweep early
+          // after expensive saves. Returning walkers rejoin at the end.
+          if (--remaining === 0 || Date.now() - now >= 8) break
+        }
       }
     }
   }
