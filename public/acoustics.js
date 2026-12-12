@@ -1,6 +1,6 @@
 // Recorded banks come from studio/audio_bank.py. Each MP3 is one
 // gapless mono bank of guarded slices. The score is performed here.
-import { room, roomAt, setting } from './plan.js'
+import { room, roomAt, setting, level as floorHeight } from './plan.js'
 import { makeFoley } from './foley.js'
 import { openOrgan } from './organ.js'
 
@@ -48,6 +48,17 @@ for (const [bank, [stride, names]] of Object.entries(banks)) {
 const guard = 0.08
 const scenes = banks.spaces[1].split(' ')
 for (const name of scenes) durations['spaces-' + name] = banks.spaces[0] + 2 * guard
+
+// Centre frequency and level of the temporary noise source while each
+// loop is arriving. Keep the stand-in in the same band as the recorded
+// sound. White noise has less energy in a fixed band at higher sample rates.
+const airTone = {
+  hall: [172, 2.15],
+  air: [154, 2.5],
+  forge: [134, 2.58],
+  wind: [297, 1.72],
+  water: [495, 1.18],
+}
 
 // Surface underfoot, reverb send, background recording and low-pass cutoff.
 // Soft furnishings absorb more of the top end than the open galleries.
@@ -572,7 +583,13 @@ export function houseAudio(c, settings = {}) {
     if (v.stopping) return
     v.stopping = true
     const now = c.currentTime
-    slew(v.level.gain, 0, now, seconds)
+    if (v.source.loop) {
+      // A sustained loop may still be approaching a target gain. Explicitly
+      // anchor the ramp at the playing value before releasing the source.
+      const level = v.level.gain
+      level.setValueAtTime(level.value, now)
+      level.linearRampToValueAtTime(0, now + seconds)
+    } else slew(v.level.gain, 0, now, seconds)
     v.source.stop(now + seconds + 0.002)
   }
   function quiet(keepFountains = false, keepAir = false) {
@@ -677,10 +694,17 @@ export function houseAudio(c, settings = {}) {
   }
   function object(name, group, t, level, pan = 0, rate = 1, cutoff) {
     if (sample(name, group, t, level, pan, rate, cutoff)) return
+    if (name === 'click') {
+      // A short oak contact, then the stop catching 21 ms later.
+      scrape(group, t, 2180, level * 0.37, 0.037, pan)
+      tone(group, t, 255 * rate, level * 0.42, 0.18, pan, 1, 0.0012)
+      tone(group, t, 446 * rate, level * 0.39, 0.096, pan, 1, 0.001)
+      tone(group, t + 0.021, 684 * rate, level * 0.24, 0.154, pan, 1, 0.0009)
+      return
+    }
     const pitch =
       {
         tick: 835,
-        click: 386,
         brass: 1138,
         die: 315,
         tile: 595,
@@ -846,7 +870,8 @@ export function houseAudio(c, settings = {}) {
       source.loopEnd = recording ? source.loopStart + width : noise.duration
       const filter = c.createBiquadFilter()
       filter.type = recording ? 'lowpass' : 'bandpass'
-      filter.Q.value = 0.42
+      filter.Q.value = recording ? 0.42 : 0.92
+      if (!recording) filter.frequency.value = airTone[name][0]
       v = voice(source, 'ambience', 0, pan, filter)
       beds.set(key, v)
       source.start(now, source.loopStart + 0.5 + random() * 0.29)
@@ -860,8 +885,9 @@ export function houseAudio(c, settings = {}) {
     v.gain = volume
     v.cutoff = cutoff
     if (v.panner) v.panner.pan.setTargetAtTime(pan, now, 0.071)
-    v.filter.frequency.setTargetAtTime(recording ? cutoff : cutoff * 0.27, now, 0.11)
-    v.level.gain.setTargetAtTime(recording ? volume : volume * 0.29, now, 0.12)
+    if (recording) v.filter.frequency.setTargetAtTime(cutoff, now, 0.11)
+    const level = recording ? volume : volume * airTone[name][1] * Math.sqrt(c.sampleRate / 44100)
+    v.level.gain.setTargetAtTime(level, now, 0.12)
   }
   // Sound at an open threshold comes from the adjacent recording through
   // the central doorway. No information crosses the locked vault or a wall.
@@ -955,6 +981,10 @@ export function houseAudio(c, settings = {}) {
     object('bell', 'ambience', now + 0.008, gain, source.pan, arena ? 0.5 : 0.75, source.cutoff)
   }
   function footing(pos = listener) {
+    // The four descents meet the lower galleries on iron steps. Use the
+    // same elevation as the walking camera, including the flat landings.
+    const y = floorHeight(pos.x, pos.z)
+    if (y < 0 && y > -3.6) return 'steel'
     // Approximate the same textile footprints as the round dais, lounge
     // carpet and four pairs of beds in the 3D model.
     if (id === 'arena' && Math.hypot(pos.x, pos.z) < 3.9) return 'rug'

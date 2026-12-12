@@ -52,9 +52,7 @@ try {
       card.push(
         balance(
           energy(
-            await render(0.8, 0, (m) =>
-              m.playAction({ id: 'crown', play: true, actions: hand }, id),
-            ),
+            await render(0.8, 0, (m) => m.playAction({ id: 'crown', play: true, actions: hand }, id)),
           ),
         ),
       )
@@ -73,6 +71,20 @@ try {
       const one = await play(a)
       const two = await play(b)
       return [energy(one)[0], energy(two)[0], energy(one, two)[0]]
+    }
+    async function stairs(peer) {
+      // Same sidestep at two heights in the Undercroft. The central
+      // stair has metal treads. The lower landing is stone.
+      const take = (z) =>
+        render(0.8, peer ? 65 : 0, (m, c) => {
+          m.update('tunnel', { x: 0, z }, true)
+          c.suspend(0.24).then(() => {
+            if (peer) m.visitorStep(1, z)
+            else m.update('tunnel', { x: 1, z }, true)
+            return c.resume()
+          })
+        })
+      return energy(await take(-40), await take(-46))
     }
     const c = new AudioContext()
     let graphs = 0
@@ -101,6 +113,8 @@ try {
     await c.close()
     return {
       graphs: [resumeGraphs, graphs],
+      stair: await stairs(false),
+      guestStair: await stairs(true),
       clock,
       card,
       simultaneous,
@@ -118,6 +132,8 @@ try {
     assert.ok(left > 0 && left < 0.8)
     assert.ok(Number.isFinite(right) && right > 1.25)
   }
+  assert.ok(report.stair.every((rms) => rms > 0.001))
+  assert.ok(report.guestStair.every((rms) => rms > 0.001))
   assert.deepEqual(report.graphs, [1, 0])
   assert.deepEqual(report.simultaneous, [true, false, true])
   assert.deepEqual(report.crowded, [true, true, true, true, true, true, false, true])
