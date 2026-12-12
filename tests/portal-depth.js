@@ -3,6 +3,7 @@
 // Uses the production visibility ranges, kit and wall assembly. Ignores the
 // fill of transparent textures, moving characters and instance-only chairs.
 // Static surfaces hidden by transparent decals can be counted here too.
+import { worldSource } from '../studio/world-source.js'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import * as T from 'three'
@@ -15,10 +16,7 @@ const files = ['atelier', 'watch'].map(
   (name) => Uint8Array.from(readFileSync('public/materials/' + name + '.bin')).buffer,
 )
 function load(file) {
-  const source = readFileSync(file, 'utf8')
-    .replace(/^export const workshopReady = loadWorkshop\(\)$/m, '')
-    .replace(/^export /gm, '')
-    .replace(/^import .*$/gm, '')
+  const source = worldSource(file)
   return new Function(
     'T',
     'plan',

@@ -1,4 +1,6 @@
-import { stickInput, strideGoal, followPath, seatBlend } from './locomotion.js'
+import { seatBlend } from './locomotion.js'
+import { me, resting, stop, bindNavigation, configure, advance } from './navigation.js'
+export * from './navigation.js'
 import { unpackModel, unpackVista, unpackLight } from './asset-wire.js'
 import { houseTime, setHands, printFace } from './horology.js'
 import { coverTables } from './baize.js'
@@ -12,11 +14,10 @@ import { furnish } from './furnish.js'
 import { createCompany, strolls } from './cast.js'
 import { palace, envelope, fountains } from './palace.js'
 import * as T from '/lib/three.module.min.js'
-import { residents, rooms, roomAt, tables, level, distance, traversable, route } from './plan.js'
+import { residents, rooms, roomAt, tables, level, distance } from './plan.js'
 import { textures, sign } from './art.js'
 const deviceMotion = matchMedia('(prefers-reduced-motion: reduce)')
-let still = false,
-  direct = false
+let still = false
 const reduced = {
   get matches() {
     return still || deviceMotion.matches
@@ -832,8 +833,7 @@ let heroDetail = false,
   layers,
   compact = false,
   software = false,
-  quality = 'auto',
-  sensitivity = 1
+  quality = 'auto'
 function decal(texture, x, y, z, w, h, rot = 0, shade = 0xffffff, opacity = 1, halo = false) {
   if (compact) return
   const dst = (layers[texture.uuid + halo] ??= {
@@ -1325,7 +1325,16 @@ function wall(k) {
   if (!domestic) arch(0, 2.4 + rise, -11.66, 2.59, 0.36, 0.84, stone, 20, paired)
   if (domestic) {
     for (let side of [-1, 1])
-      box(side * 2.56, 2.43, paired ? -11.50725 : -11.552, 0.261, 4.86, paired ? 0.9855 : 1.075, walnut, 2)
+      box(
+        side * 2.56,
+        2.43,
+        paired ? -11.50725 : -11.552,
+        0.261,
+        4.86,
+        paired ? 0.9855 : 1.075,
+        walnut,
+        2,
+      )
     box(0, 4.739, paired ? -11.518 : -11.561, 5.37, 0.31, paired ? 0.964 : 1.05, oak, 2)
     box(0, 4.561, -11.058, 5.17, 0.049, 0.053, brass, 1)
   }
@@ -3280,9 +3289,16 @@ function build(r) {
       viewport,
       baked: { value: maps?.baked ?? null },
       windowPlan: {
-        value: outside || conservatory || r.id === 'library' || r.id === 'prison'
-          ? 0
-          : r.id === 'dorm' ? 4 : r.id === 'home' ? 3 : domestic ? 2 : 1,
+        value:
+          outside || conservatory || r.id === 'library' || r.id === 'prison'
+            ? 0
+            : r.id === 'dorm'
+              ? 4
+              : r.id === 'home'
+                ? 3
+                : domestic
+                  ? 2
+                  : 1,
       },
       daylight: {
         value: high
@@ -3870,41 +3886,20 @@ function visibleRooms(r, open) {
 let company,
   updateEmbers,
   castSeconds = 0
-export const me = { x: 0, z: 7.32, yaw: 0, pitch: 0.039 },
-  keys = new Set()
-let stick = { right: 0, forward: 0 }
-export function steer(x, y) {
-  stick = stickInput(x, y)
-}
-let path = [],
-  target,
-  then,
-  walking = 0,
+let walking = 0,
   weight = 0,
   prev = 0,
-  oldRoom
-// Server coordinates stay on walkable ground. Taking a chair moves the
-// eye to a separate physical pivot, preserving the exact place to stand.
-let resting = null,
-  offSeat,
+  oldRoom,
   shift = null
-export function seated() {
-  return resting
-}
-export function setSeat(id) {
-  const next = placeById(id) || null
-  if (resting === next) return
-  if (next && next.room !== roomAt(me.x, me.z)?.id) return
-  const old = resting
-  resting = next
-  if (next) stop()
-  const yaw = next?.yaw ?? me.yaw,
-    pitch = next?.table ? -0.216 : 0
+
+// Capture only the camera offset. The shared route still owns the
+// standing point and the guest's authoritative choice of chair.
+function seatTransition(seat) {
   shift =
-    !reduced.matches && cam && distance(me, next || old) < 2.7
+    !reduced.matches && quality !== 'rooms' && distance(me, seat) < 2.7
       ? {
           at: performance.now(),
-          seat: next || old,
+          seat,
           x: cam.position.x,
           y: cam.position.y,
           z: cam.position.z,
@@ -3912,15 +3907,7 @@ export function setSeat(id) {
           pitch: me.pitch,
         }
       : null
-  me.yaw = yaw
-  me.pitch = pitch
-  if (old && !next) me.pitch = 0
   renderVersion++
-}
-function leaveSeat() {
-  if (!resting) return
-  setSeat(null)
-  offSeat?.()
 }
 export function headFor(guest) {
   const f = figures.get(guest.id)
@@ -3929,61 +3916,10 @@ export function headFor(guest) {
 }
 export function preferences(settings) {
   quality = settings.quality || 'auto'
-  direct = settings.travel === 'direct'
+  configure(settings)
   const wasStill = still
   still = settings.motion === 'still'
   if (still !== wasStill) renderVersion++
-  sensitivity = { slow: 0.63, fast: 1.53 }[settings.sensitivity] || 1
-}
-export const look = (dx, dy) => {
-  me.yaw -= dx * 0.004 * sensitivity
-  me.pitch = T.MathUtils.clamp(me.pitch - dy * 0.0033 * sensitivity, -1.27, 1.22)
-}
-export function stop() {
-  path = []
-  keys.clear()
-  steer(0, 0)
-  then = null
-  target = null
-}
-export function walk(o, callback, open = false) {
-  leaveSeat()
-  stop()
-  path = route(me, o, o.radius ? o.radius + 1.54 : 1.75, open)
-  if (!path.length) return false
-  target = o
-  then = callback
-  const next = path.find((p) => roomAt(p.x, p.z) !== oldRoom)
-  if (next && !direct) prepare(roomAt(next.x, next.z))
-  prepare(roomAt(o.x, o.z))
-  if (direct) arrive(open)
-  return true
-}
-// Use only the final standing point of an existing path. Never accept a
-// coordinate from the journal or bypass a closed door or a new obstruction.
-export function arrive(open = false) {
-  if (!target || !path.length) return false
-  let last = me
-  for (const next of path) {
-    if (!traversable(last, next, open)) return false
-    last = next
-  }
-  const cb = then,
-    dest = target
-  const yaw = dest.radius ? Math.atan2(last.x - dest.x, last.z - dest.z) : 0
-  placeMe(last.x, last.z, yaw)
-  if (dest.radius) me.pitch = -0.226
-  if (cb) queueMicrotask(cb)
-  return true
-}
-export const walkingTo = () => target
-export function placeMe(x, z, yaw = 0) {
-  leavePortrait()
-  leaveSeat()
-  shift = null
-  stop()
-  prepare(roomAt(x, z))
-  Object.assign(me, { x, z, yaw, pitch: 0 })
 }
 // Queue a resident's farewell while the conversation pauses drawing.
 export function greet(id) {
@@ -4090,31 +4026,9 @@ export function project(x, y, z) {
   return [((p.x + 1) * innerWidth) / 2, ((1 - p.y) * innerHeight) / 2]
 }
 function step(dt, free, open) {
-  if (free && !target) {
-    const turn = +keys.has('KeyR') - keys.has('KeyQ')
-    const tilt = +keys.has('PageDown') - keys.has('PageUp')
-    if (turn || tilt) look(turn * dt * 380, tilt * dt * 290)
-  }
-  const priorX = me.x,
-    priorZ = me.z
-  const input = free && strideGoal(me, keys, stick, dt, open)
-  if (input) {
-    leaveSeat()
-    path = []
-    target = then = null
-    me.x = input.x
-    me.z = input.z
-  } else if (free && path.length) {
-    if (!followPath(me, path, target, dt, open)) stop()
-    else if (!path.length) {
-      const cb = then
-      target = then = null
-      if (cb) queueMicrotask(cb)
-    }
-  }
+  const stride = advance(dt, free, open)
   // Walk phase follows accepted displacement. Sliding along a pier, stopping
   // against it and releasing the keys should all settle the same way.
-  const stride = Math.hypot(me.x - priorX, me.z - priorZ)
   if (reduced.matches || resting || studioPose || !free) {
     weight = 0
   } else {
@@ -4125,10 +4039,6 @@ function step(dt, free, open) {
   }
   const sway = 0.012 * Math.sin(walking) * weight
   const r = roomAt(me.x, me.z)
-  if (oldRoom !== r && path.length) {
-    const next = path.find((p) => roomAt(p.x, p.z) !== r)
-    if (next) prepare(roomAt(next.x, next.z))
-  }
   oldRoom = r
   if (waterFeature) {
     waterFeature.fountain.visible = r.id === 'promenade' || r.id === 'orangery'
@@ -4170,9 +4080,6 @@ function step(dt, free, open) {
     heading = me.yaw
   if (resting) {
     const p = resting
-    const turn = me.yaw - p.yaw
-    heading = me.yaw =
-      p.yaw + T.MathUtils.clamp(Math.atan2(Math.sin(turn), Math.cos(turn)), -1.73, 1.73)
     cam.position.set(p.x, level(p.x, p.z) + p.height + 0.837, p.z)
   }
   if (shift) {
@@ -4675,45 +4582,32 @@ export function captureRoom(done) {
   }
   renderVersion++
 }
-export function init(canvas, hooks) {
+export function init(canvas, hooks, device = {}) {
+  software = !!device.software
+  renderer = new T.WebGLRenderer({
+    canvas,
+    antialias: !software,
+    powerPreference: 'high-performance',
+  })
   const drawHands = createHands(T),
     palmLight = new Float32Array(3),
     palmDirection = new Float32Array(3)
   let handFrame = ''
-  // Actor textures and local probes never change the static room plate.
   let castDirty = false
-  offSeat = hooks.rise
   nowInHouse = hooks.clock || Date.now
-  // Keep multisampling on devices with a real GPU. On a CPU rasterizer it
-  // competes directly with input, simulation and the compositor.
-  const probe = document.createElement('canvas').getContext('webgl2')
-  const info = probe?.getExtension('WEBGL_debug_renderer_info')
-  software = !!info && /swiftshader|llvmpipe/i.test(probe.getParameter(info.UNMASKED_RENDERER_WEBGL))
-  probe?.getExtension('WEBGL_lose_context')?.loseContext()
-  if (probe) {
-    try {
-      renderer = new T.WebGLRenderer({
-        canvas,
-        antialias: !software,
-        powerPreference: 'high-performance',
-      })
-    } catch (e) {
-      console.warn('Using room views because WebGL initialization failed.', e.message)
-    }
-  }
-  if (renderer) {
-    tex = textures()
-    renderer.info.autoReset = false
-    materials()
-    scene = new T.Scene()
-    cast = new T.Scene()
-    updateEmbers = createEmbers(T, cast)
-    scene.background = new T.Color(0x180f0d)
-    loadVistas()
-    loadProbes()
-      .then(() => { castDirty = true })
-      .catch(() => {})
-  }
+  tex = textures()
+  renderer.info.autoReset = false
+  materials()
+  scene = new T.Scene()
+  cast = new T.Scene()
+  updateEmbers = createEmbers(T, cast)
+  scene.background = new T.Color(0x180f0d)
+  loadVistas()
+  loadProbes()
+    .then(() => {
+      castDirty = true
+    })
+    .catch(() => {})
   cam = new T.PerspectiveCamera(65, innerWidth / innerHeight, 0.045, 95)
   function resize() {
     cam.aspect = innerWidth / innerHeight
@@ -4725,43 +4619,42 @@ export function init(canvas, hooks) {
   window.addEventListener('resize', resize)
   // Start control, socket sync and the fallback independently of the mesh
   // requests. A stalled download cannot hold a seat or a sealed choice.
-  let waitingForKit = !!renderer
-  const grace = performance.now() + 1150
-  if (renderer)
-    workshopReady.then(() => {
-      company = createCompany(
-        T,
-        kit,
-        scans,
-        sunlight,
-        cast,
-        figures,
-        level,
-        roomAt,
-        placeById,
-        hooks.visitorStep,
-        sampleRoomLight,
-        probeDirection,
-        hooks.residentCue,
-      )
-      // The cast can appear immediately, even on a cold network.
-      fetch('/materials/cast-ao.bin')
-        .then((response) => (response.ok ? response.arrayBuffer() : null))
-        .then((buffer) => {
-          if (buffer && company.light(buffer)) castDirty = true
-        })
-        .catch(() => {})
-      for (const [i, r] of residents.entries()) {
-        const g = company.actor(r.id, i)
-        g.position.set(r.x, level(r.x, r.z), r.z)
-        g.rotation.y = r.yaw
-      }
-      for (const [i, lane] of strolls.entries()) company.actor('visitor-' + i, i + 1, null, lane)
-      people(waitingGuests)
-      waitingGuests = []
-      waitingForKit = false
-      renderVersion++
-    })
+  let waitingForKit = true
+  const grace = device.grace ?? performance.now() + 1150
+  workshopReady.then(() => {
+    company = createCompany(
+      T,
+      kit,
+      scans,
+      sunlight,
+      cast,
+      figures,
+      level,
+      roomAt,
+      placeById,
+      hooks.visitorStep,
+      sampleRoomLight,
+      probeDirection,
+      hooks.residentCue,
+    )
+    // The cast can appear immediately, even on a cold network.
+    fetch('/materials/cast-ao.bin')
+      .then((response) => (response.ok ? response.arrayBuffer() : null))
+      .then((buffer) => {
+        if (buffer && company.light(buffer)) castDirty = true
+      })
+      .catch(() => {})
+    for (const [i, r] of residents.entries()) {
+      const g = company.actor(r.id, i)
+      g.position.set(r.x, level(r.x, r.z), r.z)
+      g.rotation.y = r.yaw
+    }
+    for (const [i, lane] of strolls.entries()) company.actor('visitor-' + i, i + 1, null, lane)
+    people(waitingGuests)
+    waitingGuests = []
+    waitingForKit = false
+    renderVersion++
+  })
   const cssSize = new T.Vector2()
   let view = '',
     last = '',
@@ -4785,34 +4678,43 @@ export function init(canvas, hooks) {
   })
 
   // Fold the first wave of image decodes into a single room capture.
+  bindNavigation({
+    rise: hooks.rise,
+    prepare,
+    seat: seatTransition,
+    relocate() {
+      leavePortrait()
+      shift = null
+    },
+  })
   let boot = 0,
-    fallback
+    fallback = device.fromRooms
   function frame(now) {
-    if (waitingForKit && !lost && quality !== 'rooms' && now < grace) {
+    if (!fallback && waitingForKit && !lost && quality !== 'rooms' && now < grace) {
       requestAnimationFrame(frame)
       return
     }
     const roomsOnly =
       lost ||
-      !renderer ||
       quality === 'rooms' ||
       waitingForKit ||
       (!!fallback && hooks.paused() && !hooks.restoreSeat?.())
     if (fallback !== roomsOnly) {
       fallback = roomsOnly
-      hooks.roomMode(roomsOnly, !renderer, waitingForKit)
+      hooks.roomMode(roomsOnly, false, waitingForKit)
       last = ''
     }
     let dt = Math.min((now - prev) * 0.001, 0.16)
     prev = now
-    localLife = hooks.life?.()
-    stageOpponent(hooks.opponent?.())
-    step(dt, hooks.free(), hooks.open())
     if (roomsOnly) {
-      hooks.paint(now, oldRoom)
+      advance(dt, hooks.free(), hooks.open())
+      hooks.paint(now, roomAt(me.x, me.z))
       requestAnimationFrame(frame)
       return
     }
+    localLife = hooks.life?.()
+    stageOpponent(hooks.opponent?.())
+    step(dt, hooks.free(), hooks.open())
     if (!boot) {
       visibleRooms(oldRoom, hooks.open())
       boot = performance.now()

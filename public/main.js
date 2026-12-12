@@ -34,7 +34,7 @@ import {
   placeMe,
   people,
   project,
-} from './world.js'
+} from './view.js'
 import {
   address,
   setting,
@@ -568,7 +568,7 @@ function frame(now, r, pose, heading = me.yaw, castMoved = false) {
     $('#markers').replaceChildren()
     nearKey = null
     hudKey = ''
-    for (let t of tables.filter((t) => t.room === r.id)) {
+    for (const t of roomsOnly ? [] : tables.filter((t) => t.room === r.id)) {
       let e = (markers[t.id] = document.createElement('button'))
       e.dataset.do = 'sit'
       e.dataset.v = t.id

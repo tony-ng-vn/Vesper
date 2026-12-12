@@ -31,7 +31,8 @@ if (flat)
     localStorage.vesperPrefs ??= JSON.stringify({ quality: 'rooms' })
   })
 const ready = () => page.waitForSelector('#loading[hidden]', { state: 'attached' })
-const camera = () => page.evaluate(async () => ({ ...(await import('/world.js')).me }))
+const camera = () =>
+  page.evaluate(async (path) => ({ ...(await import(path)).me }), flat ? '/navigation.js' : '/world.js')
 try {
   const start = Date.now()
   await page.goto('http://localhost:' + (process.env.PORT || 3000), { waitUntil: 'domcontentloaded' })

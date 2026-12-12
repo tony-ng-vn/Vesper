@@ -8,6 +8,14 @@ The local server serves a Three.js client and Socket.IO. Vercel splits static as
 
 The normal camera is first person. A route turns toward its destination. Approaching a seat brings up a rules panel over the physical room. A match uses an interactive HTML tabletop with game-specific cells, legal targets, score chips, die faces, hands, diagrams, feedback and suit colors. Input switches between walking and tabletop controls. This keeps card faces and board labels sharp on small screens. A second Crown & Ash view places the camera in a real chair while retaining the same accessible hand controls. Most physical props indicate the table’s identity. The server owns the round state. The DOM displays the current prizes and actions.
 
+### Display selection and navigation
+
+`public/navigation.js` owns the standing point, route, keys and current seat. It calls the same collision and stride functions in both displays. `public/view.js` reads the rendering preference before loading Three.js. Saved room view skips the WebGL check. If the browser cannot provide WebGL 2 the same lightweight loop draws the room and leaves the connected game in place.
+
+Only the 3D path preloads the atelier pack and imports `public/world.js`. Slow imports allow room controls after 1.15 seconds. Once initialized, the renderer owns the frame loop and can return to room controls after a context loss or quality change. Pose, travel and network state survive this handoff. For camera tools, import `/navigation.js` in room view or the re-exported controls from `/world.js` in 3D.
+
+Run `node --test tests/navigation.test.js` to walk every table and verify the vault lock. Against a local server, `node tests/displays.js` checks the initial request list and an occupied seat across two display changes. `node tests/slow-boot.js` holds the atelier pack, plays through a graphics reset and checks the saved review.
+
 ### Rendering stability
 
 The renderer uses separate scenes for static architecture and live actors. While the camera stays in place, a full-quality colour surface and its depth attachment remain cached. Each peer movement first restores both attachments to the drawing buffer, then draws the cast with depth testing. Texture completion, camera changes, display size, quality, gate state and context restoration can invalidate the cached room. A moving guest does not change the camera quality setting.

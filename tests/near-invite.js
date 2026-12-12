@@ -34,7 +34,7 @@ async function shot(p, name) {
 }
 async function position(p) {
   return p.evaluate(async () => {
-    const { me, seated } = await import('/world.js')
+    const { me, seated } = await import('/navigation.js')
     const { roomAt, clear, sight, distance, table } = await import('/plan.js')
     const r = roomAt(me.x, me.z)
     const mill = table('mill')
@@ -96,7 +96,7 @@ try {
   const seats = []
   for (const p of [host, guest]) {
     await p.waitForSelector('.tabletop[data-game="mill"]')
-    await p.waitForFunction(async () => (await import('/world.js')).seated()?.table === 'mill')
+    await p.waitForFunction(async () => (await import('/navigation.js')).seated()?.table === 'mill')
     const spot = await position(p)
     checkMill(spot, true)
     seats.push(spot)
@@ -128,7 +128,7 @@ try {
   await guest.tap('#roomAccess [data-do=map]')
   await guest.tap('[data-do=visit][data-v=home]')
   await guest.waitForFunction(async () => {
-    const { me } = await import('/world.js')
+    const { me } = await import('/navigation.js')
     return (await import('/plan.js')).roomAt(me.x, me.z)?.id === 'home'
   })
   const away = await position(guest)

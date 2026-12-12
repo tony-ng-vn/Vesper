@@ -4,7 +4,7 @@
 import { roomAt, distance, sight, room } from './plan.js'
 import { objectIn, openObject } from './objects.js'
 import { places, placeById, refreshments, gestures, seatsAt } from './life.js'
-import { me, seated, setSeat, walk, walkingTo, stop } from './world.js'
+import { me, seated, setSeat, walk, walkingTo, stop } from './navigation.js'
 
 const paths = {
   book: 'M12 6Q7 2 2 4v15q5-2 10 2 5-4 10-2V4q-5-2-10 2v15',
