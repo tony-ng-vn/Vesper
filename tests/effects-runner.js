@@ -41,7 +41,7 @@ function compare(key, w, h) {
   const ref = captures.get(key)
   if (!ref) {
     captures.set(key, data)
-    return null
+    return { data, parity: null }
   }
   let err = 0,
     peak = 0,
@@ -57,8 +57,27 @@ function compare(key, w, h) {
     if (changed) different++
   }
   captures.delete(key)
-  return { rmse: Math.sqrt(err / (w * h * 3)), peak, different }
+  return { data, parity: { rmse: Math.sqrt(err / (w * h * 3)), peak, different } }
 }
+// Probe actual dynamic writes on one already-primed draw after timing.
+// Three may share a GL buffer between multiple attribute views and draws.
+function checkUploads(draw) {
+  const send = gl.bufferSubData
+  const writes = { calls: 0, bytes: 0 }
+  try {
+    gl.bufferSubData = function (target, destination, data, start = 0, length = 0) {
+      const unit = data.BYTES_PER_ELEMENT || 1
+      writes.calls++
+      writes.bytes += length ? length * unit : data.byteLength - start * unit
+      return send.apply(this, arguments)
+    }
+    draw()
+  } finally {
+    delete gl.bufferSubData
+  }
+  return writes
+}
+
 export async function run({ width, height, count, mode, warmup, frames, paced }) {
   renderer.setSize(width, height, false)
   const w = gl.drawingBufferWidth,
@@ -164,7 +183,8 @@ export async function run({ width, height, count, mode, warmup, frames, paced })
   }
   sim.reset()
   const stills = []
-  let tick = 0
+  let tick = 0,
+    uploadProbe
   for (const [name, at] of [
     ['assembled', 0],
     ['release', 31],
@@ -174,9 +194,17 @@ export async function run({ width, height, count, mode, warmup, frames, paced })
       sim.advance()
       tick++
     }
-    model.render(at ? sim.time : -1)
-    const parity = compare([w, h, count, name].join('-'), w, h)
+    if (at) model.render(sim.time)
+    else uploadProbe = checkUploads(() => model.render(-1))
+    const { data, parity } = compare([w, h, count, name].join('-'), w, h)
+    // Hash uncompressed pixels outside the measurement window. This
+    // allows cross-version checks even if JPEG encoder versions differ.
+    const digest = await crypto.subtle.digest('SHA-256', data)
+    const rgbaSHA256 = Array.from(new Uint8Array(digest), (x) => x.toString(16).padStart(2, '0')).join(
+      '',
+    )
     stills.push({
+      rgbaSHA256,
       name,
       at,
       parity,
@@ -191,6 +219,7 @@ export async function run({ width, height, count, mode, warmup, frames, paced })
     sceneObjects: model.objects,
     uploadBuffers: model.uploads,
     uploadBytes: model.bytesUploaded,
+    uploadProbe,
     comparisonBytes: w * h * 16,
     attributeAndIndexBytes: model.bytesStored,
     geometryCount: renderer.info.memory.geometries,
@@ -200,6 +229,7 @@ export async function run({ width, height, count, mode, warmup, frames, paced })
   }
   model.dispose()
   resources.afterGeometries = renderer.info.memory.geometries
+  resources.afterTextures = renderer.info.memory.textures
   resources.afterPrograms = renderer.info.programs.length
   const error = gl.getError()
   if (error !== gl.NO_ERROR || gl.isContextLost()) throw Error('WebGL error ' + error)

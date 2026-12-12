@@ -1,0 +1,609 @@
+{
+  "limits": {
+    "cpu.max": "400000 100000",
+    "memory.max": "17179869184"
+  },
+  "source": {
+    "effects-preview.js": "10d9591b82211bfdbace8df45e0e5bef78b2f246f0ecbd47b08d225e1302d601",
+    "effects-original.js": "71e5651aebb10cf203949a70f11e06207aba8b5d44ff01e62b3a5668a5598663",
+    "effects-shared.js": "0654fc5295671473ebf72be7bd7380f3ccb5e518b8ed6ff878c02cd720616272",
+    "effects-hub.js": "516a4a51c2d8d08343fed07a662cc02e67146e99d9682860c13afe095a56f21d",
+    "effects-core.js": "952efcce2414948281eed24827da9be420bb45c9407046858fabed26e1d1c336",
+    "effects-depth.js": "886acd9fff676badd30c44815ef19bf9108f227191513e7b77b3be039e97eeb9",
+    "effects-discard.js": "5af719d7fccdcf763e2c764d0c63cce6b0c9ab8da2e5d0b130b000d856faf868",
+    "effects-lights.js": "0e69fd3de90e2bcb55d99d5ca167739d57268ba1b55b44c76f05ee10989409cb",
+    "effects-gpu.js": "de25a09464b06a700902d7190f8fe78411cfd648493a59762e65820eb7c91568",
+    "effects-runner.js": "4d1be06a22b35f9df36bd42adfcf86056782cc826a2555465593f26545e1aeb2",
+    "effects-physics.js": "5792816d065fb815457a0c70fca08aab5fb10ee40e49223e3d2463d87ee0a84b",
+    "effects-scene.js": "71e5651aebb10cf203949a70f11e06207aba8b5d44ff01e62b3a5668a5598663",
+    "three.module.min.js": "e2b5ee6bccd38fd6d8a2428546b83c5f2426d84b152ef82be8055556e3b40eb6",
+    "three.core.min.js": "61ba0df005b05991361d040d8ff670e1aadfd0ce7aeebd1fdb0725957a8957de"
+  },
+  "host": {
+    "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "cores": 5,
+    "memory": 18882637824,
+    "load": [
+      17.13,
+      16.54,
+      13.61
+    ]
+  },
+  "config": {
+    "tiny": false,
+    "frames": 24,
+    "warmup": 3,
+    "paced": 0,
+    "sizes": [
+      "960x540"
+    ],
+    "counts": [
+      200
+    ],
+    "order": [
+      "original",
+      "core"
+    ]
+  },
+  "errors": [],
+  "runs": [],
+  "adapter": {
+    "engine": "180",
+    "agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+    "threads": 2,
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "vendor": "Google Inc. (Google)",
+    "webgl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "timer": true,
+    "context": {
+      "alpha": true,
+      "antialias": false,
+      "depth": true,
+      "desynchronized": false,
+      "failIfMajorPerformanceCaveat": false,
+      "powerPreference": "high-performance",
+      "premultipliedAlpha": true,
+      "preserveDrawingBuffer": true,
+      "stencil": false,
+      "xrCompatible": false
+    }
+  },
+  "paired": {
+    "check": [
+      {
+        "tick": 1,
+        "mode": "original",
+        "position": 0,
+        "submitMs": 0.7799999937415123,
+        "renderMs": 1150.5749999955297,
+        "gpuMs": 1133.826344,
+        "draws": 9,
+        "triangles": 180402,
+        "points": 4800
+      },
+      {
+        "tick": 1,
+        "mode": "core",
+        "position": 1,
+        "submitMs": 1.8350000008940697,
+        "renderMs": 986.679999999702,
+        "gpuMs": 961.40406,
+        "draws": 9,
+        "triangles": 163602,
+        "points": 4800
+      },
+      {
+        "tick": 2,
+        "mode": "core",
+        "position": 0,
+        "submitMs": 0.5099999979138374,
+        "renderMs": 731.3449999988079,
+        "gpuMs": 727.095415,
+        "draws": 9,
+        "triangles": 163602,
+        "points": 4800
+      },
+      {
+        "tick": 2,
+        "mode": "original",
+        "position": 1,
+        "submitMs": 0.505000002682209,
+        "renderMs": 1628.2200000062585,
+        "gpuMs": 1626.707891,
+        "draws": 9,
+        "triangles": 180402,
+        "points": 4800
+      },
+      {
+        "tick": 3,
+        "mode": "original",
+        "position": 0,
+        "submitMs": 0.75,
+        "renderMs": 1572.6200000047684,
+        "gpuMs": 1569.152766,
+        "draws": 9,
+        "triangles": 180402,
+        "points": 4800
+      },
+      {
+        "tick": 3,
+        "mode": "core",
+        "position": 1,
+        "submitMs": 0.6349999979138374,
+        "renderMs": 296.36500000208616,
+        "gpuMs": 282.191577,
+        "draws": 9,
+        "triangles": 163602,
+        "points": 4800
+      },
+      {
+        "tick": 4,
+        "mode": "core",
+        "position": 0,
+        "submitMs": 4.685000002384186,
+        "renderMs": 775.1200000047684,
+        "gpuMs": 751.380213,
+        "draws": 9,
+        "triangles": 163602,
+        "points": 4800
+      },
+      {
+        "tick": 4,
+        "mode": "original",
+        "position": 1,
+        "submitMs": 0.7100000008940697,
+        "renderMs": 240.70000000298023,
+        "gpuMs": 238.691976,
+        "draws": 9,
+        "triangles": 180402,
+        "points": 4800
+      },
+      {
+        "tick": 5,
+        "mode": "original",
+        "position": 0,
+        "submitMs": 0.45000000298023224,
+        "renderMs": 442.4399999976158,
+        "gpuMs": 425.625975,
+        "draws": 9,
+        "triangles": 180402,
+        "points": 4800
+      },
+      {
+        "tick": 5,
+        "mode": "core",
+        "position": 1,
+        "submitMs": 4.344999998807907,
+        "renderMs": 400.625,
+        "gpuMs": 381.194735,
+        "draws": 9,
+        "triangles": 163602,
+        "points": 4800
+      },
+      {
+        "tick": 6,
+        "mode": "core",
+        "position": 0,
+        "submitMs": 0.45000000298023224,
+        "renderMs": 470.01500000059605,
+        "gpuMs": 466.240696,
+        "draws": 9,
+        "triangles": 163602,
+        "points": 4800
+      },
+      {
+        "tick": 6,
+        "mode": "original",
+        "position": 1,
+        "submitMs": 0.625,
+        "renderMs": 741.4200000017881,
+        "gpuMs": 729.234886,
+        "draws": 9,
+        "triangles": 180402,
+        "points": 4800
+      },
+      {
+        "tick": 7,
+        "mode": "original",
+        "position": 0,
+        "submitMs": 0.3399999961256981,
+        "renderMs": 634.0399999991059,
+        "gpuMs": 632.858349,
+        "draws": 9,
+        "triangles": 180402,
+        "points": 4800
+      },
+      {
+        "tick": 7,
+        "mode": "core",
+        "position": 1,
+        "submitMs": 0.75,
+        "renderMs": 810.2550000026822,
+        "gpuMs": 808.222875,
+        "draws": 9,
+        "triangles": 163602,
+        "points": 4800
+      },
+      {
+        "tick": 8,
+        "mode": "core",
+        "position": 0,
+        "submitMs": 0.4649999961256981,
+        "renderMs": 633.109999999404,
+        "gpuMs": 625.411602,
+        "draws": 9,
+        "triangles": 163602,
+        "points": 4800
+      },
+      {
+        "tick": 8,
+        "mode": "original",
+        "position": 1,
+        "submitMs": 0.8449999988079071,
+        "renderMs": 380.60499999672174,
+        "gpuMs": 379.165267,
+        "draws": 9,
+        "triangles": 180402,
+        "points": 4800
+      },
+      {
+        "tick": 9,
+        "mode": "original",
+        "position": 0,
+        "submitMs": 0.35499999672174454,
+        "renderMs": 281.17000000178814,
+        "gpuMs": 272.710485,
+        "draws": 9,
+        "triangles": 180402,
+        "points": 4800
+      },
+      {
+        "tick": 9,
+        "mode": "core",
+        "position": 1,
+        "submitMs": 0.4699999988079071,
+        "renderMs": 385.39000000059605,
+        "gpuMs": 382.762043,
+        "draws": 9,
+        "triangles": 163602,
+        "points": 4800
+      },
+      {
+        "tick": 10,
+        "mode": "core",
+        "position": 0,
+        "submitMs": 0.45499999821186066,
+        "renderMs": 405.6900000050664,
+        "gpuMs": 402.97084,
+        "draws": 9,
+        "triangles": 163602,
+        "points": 4800
+      },
+      {
+        "tick": 10,
+        "mode": "original",
+        "position": 1,
+        "submitMs": 2.8049999997019768,
+        "renderMs": 495.14500000327826,
+        "gpuMs": 491.36414,
+        "draws": 9,
+        "triangles": 180402,
+        "points": 4800
+      },
+      {
+        "tick": 11,
+        "mode": "original",
+        "position": 0,
+        "submitMs": 0.36500000208616257,
+        "renderMs": 507.304999999702,
+        "gpuMs": 502.354671,
+        "draws": 9,
+        "triangles": 180402,
+        "points": 4800
+      },
+      {
+        "tick": 11,
+        "mode": "core",
+        "position": 1,
+        "submitMs": 0.36499999463558197,
+        "renderMs": 498.1499999985099,
+        "gpuMs": 492.418708,
+        "draws": 9,
+        "triangles": 163602,
+        "points": 4800
+      },
+      {
+        "tick": 12,
+        "mode": "core",
+        "position": 0,
+        "submitMs": 5.2700000032782555,
+        "renderMs": 316.4100000038743,
+        "gpuMs": 308.86891,
+        "draws": 9,
+        "triangles": 163602,
+        "points": 4800
+      },
+      {
+        "tick": 12,
+        "mode": "original",
+        "position": 1,
+        "submitMs": 0.38500000536441803,
+        "renderMs": 504.5,
+        "gpuMs": 500.228669,
+        "draws": 9,
+        "triangles": 180402,
+        "points": 4800
+      },
+      {
+        "tick": 13,
+        "mode": "original",
+        "position": 0,
+        "submitMs": 1.1499999985098839,
+        "renderMs": 591.4149999991059,
+        "gpuMs": 588.804229,
+        "draws": 9,
+        "triangles": 180402,
+        "points": 4800
+      },
+      {
+        "tick": 13,
+        "mode": "core",
+        "position": 1,
+        "submitMs": 0.6500000059604645,
+        "renderMs": 850.7300000041723,
+        "gpuMs": 849.067656,
+        "draws": 9,
+        "triangles": 163602,
+        "points": 4800
+      },
+      {
+        "tick": 14,
+        "mode": "core",
+        "position": 0,
+        "submitMs": 0.2749999985098839,
+        "renderMs": 892.7099999934435,
+        "gpuMs": 889.230814,
+        "draws": 9,
+        "triangles": 163602,
+        "points": 4800
+      },
+      {
+        "tick": 14,
+        "mode": "original",
+        "position": 1,
+        "submitMs": 1.2849999964237213,
+        "renderMs": 706.4349999949336,
+        "gpuMs": 698.908567,
+        "draws": 9,
+        "triangles": 180402,
+        "points": 4800
+      },
+      {
+        "tick": 15,
+        "mode": "original",
+        "position": 0,
+        "submitMs": 0.5549999997019768,
+        "renderMs": 441.57499999552965,
+        "gpuMs": 436.888756,
+        "draws": 9,
+        "triangles": 180402,
+        "points": 4800
+      },
+      {
+        "tick": 15,
+        "mode": "core",
+        "position": 1,
+        "submitMs": 0.7099999934434891,
+        "renderMs": 293.1199999973178,
+        "gpuMs": 281.623771,
+        "draws": 9,
+        "triangles": 163602,
+        "points": 4800
+      },
+      {
+        "tick": 16,
+        "mode": "core",
+        "position": 0,
+        "submitMs": 0.2800000011920929,
+        "renderMs": 243.07999999821186,
+        "gpuMs": 241.729342,
+        "draws": 9,
+        "triangles": 163602,
+        "points": 4800
+      },
+      {
+        "tick": 16,
+        "mode": "original",
+        "position": 1,
+        "submitMs": 0.45000000298023224,
+        "renderMs": 239.0050000026822,
+        "gpuMs": 237.345236,
+        "draws": 9,
+        "triangles": 180402,
+        "points": 4800
+      },
+      {
+        "tick": 17,
+        "mode": "original",
+        "position": 0,
+        "submitMs": 0.3999999985098839,
+        "renderMs": 233.49000000208616,
+        "gpuMs": 231.705807,
+        "draws": 9,
+        "triangles": 180402,
+        "points": 4800
+      },
+      {
+        "tick": 17,
+        "mode": "core",
+        "position": 1,
+        "submitMs": 0.41499999910593033,
+        "renderMs": 222.41499999910593,
+        "gpuMs": 221.010836,
+        "draws": 9,
+        "triangles": 163602,
+        "points": 4800
+      },
+      {
+        "tick": 18,
+        "mode": "core",
+        "position": 0,
+        "submitMs": 0.3999999985098839,
+        "renderMs": 618,
+        "gpuMs": 616.482719,
+        "draws": 9,
+        "triangles": 163602,
+        "points": 4800
+      },
+      {
+        "tick": 18,
+        "mode": "original",
+        "position": 1,
+        "submitMs": 1.405000001192093,
+        "renderMs": 175.22999999672174,
+        "gpuMs": 170.538443,
+        "draws": 9,
+        "triangles": 180402,
+        "points": 4800
+      },
+      {
+        "tick": 19,
+        "mode": "original",
+        "position": 0,
+        "submitMs": 1.760000005364418,
+        "renderMs": 189.11500000208616,
+        "gpuMs": 186.349043,
+        "draws": 9,
+        "triangles": 180402,
+        "points": 4800
+      },
+      {
+        "tick": 19,
+        "mode": "core",
+        "position": 1,
+        "submitMs": 0.39500000327825546,
+        "renderMs": 176.39000000059605,
+        "gpuMs": 174.784026,
+        "draws": 9,
+        "triangles": 163602,
+        "points": 4800
+      },
+      {
+        "tick": 20,
+        "mode": "core",
+        "position": 0,
+        "submitMs": 0.5350000038743019,
+        "renderMs": 183.45000000298023,
+        "gpuMs": 181.76246,
+        "draws": 9,
+        "triangles": 163602,
+        "points": 4800
+      },
+      {
+        "tick": 20,
+        "mode": "original",
+        "position": 1,
+        "submitMs": 0.35499999672174454,
+        "renderMs": 189.63999999314547,
+        "gpuMs": 188.198384,
+        "draws": 9,
+        "triangles": 180402,
+        "points": 4800
+      },
+      {
+        "tick": 21,
+        "mode": "original",
+        "position": 0,
+        "submitMs": 0.3099999949336052,
+        "renderMs": 186.62999999523163,
+        "gpuMs": 185.472894,
+        "draws": 9,
+        "triangles": 180402,
+        "points": 4800
+      },
+      {
+        "tick": 21,
+        "mode": "core",
+        "position": 1,
+        "submitMs": 0.5500000044703484,
+        "renderMs": 185.8800000026822,
+        "gpuMs": 183.685629,
+        "draws": 9,
+        "triangles": 163602,
+        "points": 4800
+      },
+      {
+        "tick": 22,
+        "mode": "core",
+        "position": 0,
+        "submitMs": 0.25,
+        "renderMs": 192.60999999940395,
+        "gpuMs": 191.559327,
+        "draws": 9,
+        "triangles": 163602,
+        "points": 4800
+      },
+      {
+        "tick": 22,
+        "mode": "original",
+        "position": 1,
+        "submitMs": 0.5450000017881393,
+        "renderMs": 184.89499999582767,
+        "gpuMs": 183.189613,
+        "draws": 9,
+        "triangles": 180402,
+        "points": 4800
+      },
+      {
+        "tick": 23,
+        "mode": "original",
+        "position": 0,
+        "submitMs": 0.3099999949336052,
+        "renderMs": 190.25,
+        "gpuMs": 189.008645,
+        "draws": 9,
+        "triangles": 180402,
+        "points": 4800
+      },
+      {
+        "tick": 23,
+        "mode": "core",
+        "position": 1,
+        "submitMs": 0.6700000017881393,
+        "renderMs": 709.8700000047684,
+        "gpuMs": 704.109867,
+        "draws": 9,
+        "triangles": 163602,
+        "points": 4800
+      },
+      {
+        "tick": 24,
+        "mode": "core",
+        "position": 0,
+        "submitMs": 53.70999999344349,
+        "renderMs": 611.1299999952316,
+        "gpuMs": 504.154894,
+        "draws": 9,
+        "triangles": 163602,
+        "points": 4800
+      },
+      {
+        "tick": 24,
+        "mode": "original",
+        "position": 1,
+        "submitMs": 0.42000000178813934,
+        "renderMs": 248.57499999552965,
+        "gpuMs": 245.401885,
+        "draws": 9,
+        "triangles": 180402,
+        "points": 4800
+      }
+    ],
+    "final": {
+      "tick": 24,
+      "hash": "e349365c",
+      "contacts": 200,
+      "grounded": 399
+    }
+  }
+}
