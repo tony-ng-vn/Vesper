@@ -776,7 +776,9 @@ function lamp(x, y, z, s = 1) {
   glow(x, y, z + 0.18 * s, 3.9 * s, undefined, 0.56)
   glow(x, y, z + 0.18 * s, 1.1 * s, undefined, 0.72)
 }
-function arch(x, y, z, r, width, depth, c, n = 20) {
+function arch(x, y, z, r, width, depth, c, n = 20, shared = false) {
+  // Paired vaults have the same soffit. End the arch and its raised stone
+  // band at the wall centre while leaving the visible faces in place.
   for (let i = 0; i < n; i++) {
     let a = (pi * (i + 0.5)) / n
     if (!quick && !domestic && r > 1.8) {
@@ -784,10 +786,10 @@ function arch(x, y, z, r, width, depth, c, n = 20) {
       box(
         x + Math.cos(a) * u,
         y + Math.sin(a) * u,
-        z + 0.112,
+        z + (shared ? 0.1175 : 0.112),
         0.125,
         (u * pi) / n + 0.008,
-        depth + 0.086,
+        depth + (shared ? 0.075 : 0.086),
         i % 2 ? 0x9b7f5a : 0x88745c,
         0,
         a,
@@ -807,10 +809,10 @@ function arch(x, y, z, r, width, depth, c, n = 20) {
     box(
       x + Math.cos(a) * r,
       y + Math.sin(a) * r,
-      z,
+      shared ? z + 0.04 : z,
       width,
       2 * (r + width * 0.5) * Math.tan((pi / n) * 0.5),
-      depth,
+      shared ? depth - 0.08 : depth,
       i === n / 2 ? 0x997f5a : c,
       0,
       a,
@@ -982,8 +984,14 @@ function wall(k) {
   place(0, 0, (k * pi) / 2)
   let r = roomAt(room.x - Math.round(Math.sin(angle)) * 24, room.z - Math.round(Math.cos(angle)) * 24)
   let H = high ? 14 : domestic ? 5.6 : 8
+  // Two adjacent rooms own opposite halves of a shared wall. Keep each
+  // interior face at 11.76 m and meet on the grid line. Outer facades and
+  // the glazed nave have no matching shell, so retain their full depth.
+  const shared = r && r.id !== 'orangery' && r.id !== 'promenade'
+  const center = shared ? -11.88 : -12
+  const thickness = shared ? 0.24 : 0.48
   for (let side of [-1, 1]) {
-    box(7.23 * side, H / 2, -12, 9.5, H, 0.48, cold ? 0x515866 : 0x756962)
+    box(7.23 * side, H / 2, center, 9.5, H, thickness, cold ? 0x515866 : 0x756962)
     if (domestic) {
       residenceWall(side, k)
       continue
@@ -1060,11 +1068,16 @@ function wall(k) {
   }
   const rise = room.v === -2 && k === 2 ? 3.6 : 0
   const lintel = 4.78 + rise
-  if (lintel < H) box(0, (H + lintel) / 2, -12, 5, H - lintel, 0.48, 0x615245)
-  if (!domestic) arch(0, 2.4 + rise, -11.66, 2.59, 0.36, 0.84, stone)
+  // The lower stairwell has no header above its rising landing.
+  const stairs = room.v === -1 && r?.v === -2
+  if (lintel < H)
+    box(0, (H + lintel) / 2, stairs ? -12 : center, 5, H - lintel, stairs ? 0.48 : thickness, 0x615245)
+  const paired = shared && domestic === ['home', 'kitchen', 'dorm'].includes(r.id)
+  if (!domestic) arch(0, 2.4 + rise, -11.66, 2.59, 0.36, 0.84, stone, 20, paired)
   if (domestic) {
-    for (let side of [-1, 1]) box(side * 2.56, 2.43, -11.552, 0.261, 4.86, 1.075, walnut, 2)
-    box(0, 4.739, -11.561, 5.37, 0.31, 1.05, oak, 2)
+    for (let side of [-1, 1])
+      box(side * 2.56, 2.43, paired ? -11.50725 : -11.552, 0.261, 4.86, paired ? 0.9855 : 1.075, walnut, 2)
+    box(0, 4.739, paired ? -11.518 : -11.561, 5.37, 0.31, paired ? 0.964 : 1.05, oak, 2)
     box(0, 4.561, -11.058, 5.17, 0.049, 0.053, brass, 1)
   }
   if (rise) for (let a of [-1, 1]) box(a * 2.55, 3, -11.66, 0.33, 6, 0.84, stone)
