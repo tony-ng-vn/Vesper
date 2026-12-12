@@ -4,7 +4,7 @@ export * from './navigation.js'
 import { unpackModel, unpackVista, unpackLight } from './asset-wire.js'
 import { houseTime, setHands, printFace } from './horology.js'
 import { coverTables } from './baize.js'
-import { loadProbes, probe as sampleRoomLight, probeDirection } from './probes.js'
+import { lightRooms, loadProbes, probe as sampleRoomLight, probeDirection } from './probes.js'
 import { viewpoints } from './lens.js'
 import { guestStyles } from './wardrobe.js'
 import { createHands } from './hands.js'
@@ -3729,10 +3729,24 @@ function through(bounds, axis, dist, sign, center, eyePoint = me, half = 2.65) {
 // share a few hundred kilobytes of quantised architectural triangles. They
 // are not photographs. Looking sideways through arches still gives parallax.
 const distant = new Map()
-async function loadVistas() {
-  if (!globalThis.DecompressionStream) return
+const sightJobs = new Map()
+let distantMaterial
+// Request real parallax geometry along this room's open axes. A failed
+// individual response falls back to the complete older package once.
+function loadVistas(id = '') {
+  if (!globalThis.DecompressionStream || (id && distant.has(id))) return Promise.resolve()
+  const pending = sightJobs.get('') || sightJobs.get(id)
+  if (pending) return pending
+  const request = readVista(id)
+    .then((ok) => (!ok && id ? loadVistas() : ok))
+    .finally(() => sightJobs.delete(id))
+  sightJobs.set(id, request)
+  return request
+}
+async function readVista(expected) {
   try {
-    const buffer = await readAsset('/materials/vistas.vst', 12000, {
+    const path = expected ? '/materials/views/' + expected + '.vst' : '/materials/vistas.vst'
+    const buffer = await readAsset(path, 12000, {
       priority: 'low',
       gzip: true,
     })
@@ -3740,7 +3754,7 @@ async function loadVistas() {
     const data = new DataView(buffer)
     const packed = data.getUint32(0) === 0x56535432
     if (!packed && data.getUint32(0) !== 0x56535431) return
-    const face = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })
+    distantMaterial ??= new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })
     let pos = 4
     while (pos < buffer.byteLength) {
       const length = data.getUint8(pos),
@@ -3749,8 +3763,13 @@ async function loadVistas() {
       if (count > 48000 || pos + length + count * 21 > buffer.byteLength) return
       const id = new TextDecoder().decode(new Uint8Array(buffer, pos, length))
       const r = rooms.find((r) => r.id === id)
-      if (!r) return
+      if (!r || (expected && (id !== expected || pos + length + count * 21 !== buffer.byteLength)))
+        return
       pos += length
+      if (distant.has(id)) {
+        pos += count * 21
+        continue
+      }
       const points = packed ? unpackVista(buffer, pos, count) : new Int16Array(count * 9),
         colors = new Uint8Array(count * 9)
       if (packed) pos += count * 18
@@ -3764,7 +3783,7 @@ async function loadVistas() {
       const g = new T.BufferGeometry()
       g.setAttribute('position', new T.BufferAttribute(points, 3))
       g.setAttribute('color', new T.BufferAttribute(colors, 3, true))
-      const mesh = new T.Mesh(g, face)
+      const mesh = new T.Mesh(g, distantMaterial)
       mesh.position.set(r.x, r.v <= -2 ? -3.6 : 0, r.z)
       mesh.scale.setScalar(0.001)
       mesh.updateMatrix()
@@ -3774,10 +3793,23 @@ async function loadVistas() {
       scene.add(mesh)
       distant.set(id, mesh)
     }
-    renderVersion++
+    return expected ? distant.has(expected) : distant.size === rooms.length
   } catch {
     // Optional. A slow connection must never hold the first room open.
   }
+}
+// A far room is only visible through collinear doors, up to four
+// grid intervals. Budget mode also uses neighbors during travel.
+function sightlines(r, open, quick) {
+  const selected = []
+  for (const a of rooms) {
+    const dx = a.u - r.u,
+      dz = a.v - r.v
+    const range = Math.abs(dx) + Math.abs(dz)
+    if ((dx && dz) || range < (quick ? 1 : 2) || range > 4 || (!open && a.id === 'vault')) continue
+    selected.push(a.id)
+  }
+  return selected
 }
 function throughGalleries(r, a, dx, dz, open) {
   if ((dx && dz) || (!open && a.id === 'vault')) return false
@@ -4648,12 +4680,29 @@ export function init(canvas, hooks, device = {}) {
   cast = new T.Scene()
   updateEmbers = createEmbers(T, cast)
   scene.background = new T.Color(0x180f0d)
-  loadVistas()
-  loadProbes()
-    .then(() => {
-      castDirty = true
-    })
-    .catch(() => {})
+  let outlook
+  function surroundings(r) {
+    if (!r) return
+    const open = hooks.open()
+    const quick = quality === 'speed' || quality === 'print' || (software && quality === 'auto')
+    const key = r.id + Number(open) + Number(quick)
+    if (outlook === key) return
+    outlook = key
+    for (const nearby of lightRooms(r))
+      loadProbes(nearby.id).then((ok) => {
+        if (ok) castDirty = true
+      })
+    const jobs = []
+    for (const id of sightlines(r, open, quick)) if (!distant.has(id)) jobs.push(loadVistas(id))
+    if (jobs.length) {
+      pendingMaps++
+      Promise.all(jobs).finally(() => {
+        pendingMaps--
+        if (outlook === key) renderVersion++
+      })
+    }
+  }
+  surroundings(roomAt(me.x, me.z))
   cam = new T.PerspectiveCamera(65, innerWidth / innerHeight, 0.045, 95)
   function resize() {
     cam.aspect = innerWidth / innerHeight
@@ -4762,6 +4811,7 @@ export function init(canvas, hooks, device = {}) {
     localLife = hooks.life?.()
     stageOpponent(hooks.opponent?.())
     step(dt, hooks.free(), hooks.open())
+    surroundings(oldRoom)
     if (!boot) {
       visibleRooms(oldRoom, hooks.open())
       boot = performance.now()

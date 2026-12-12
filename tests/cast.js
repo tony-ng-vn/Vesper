@@ -43,7 +43,8 @@ await page.route('**/world.js', async (route) => {
         rig:Array.from(bone.packed),stride:body.material.uniforms.stride.value
       }
     }
-    window.faceResident=(id,d,a)=>{
+    import { placeMe } from './navigation.js'
+   window.faceResident=(id,d,a)=>{
       const r=residents.find(o=>o.id===id)
       const yaw=r.yaw+a
       placeMe(r.x+Math.sin(yaw)*d,r.z+Math.cos(yaw)*d,yaw)

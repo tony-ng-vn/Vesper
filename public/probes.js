@@ -7,7 +7,9 @@ const row = 25 * stride
 const layer = 25 * row
 const layers = 9
 const block = layers * layer
-let field, pending
+let field
+const fields = new Map(),
+  pending = new Map()
 
 function crc32(bytes) {
   const table = new Uint32Array(256)
@@ -21,13 +23,13 @@ function crc32(bytes) {
   return (x ^ -1) >>> 0
 }
 
-function decode(buffer) {
+function decode(buffer, expected) {
   const bytes = new Uint8Array(buffer)
   const header = new DataView(buffer)
   const count = bytes[4]
   const directory = 12 + layers * 4
   const start = directory + count * 12
-  if (count !== rooms.length || bytes.length !== start + block * count) return null
+  if (count !== (expected ? 1 : rooms.length) || bytes.length !== start + block * count) return null
   const version = header.getUint32(0)
   if (version === 0x56505233) {
     // VPR3 keeps direct sun as a plane of mostly solid bytes. Restore
@@ -90,7 +92,7 @@ function decode(buffer) {
     const pos = directory + i * 12
     const id = decoder.decode(bytes.subarray(pos, pos + 12)).replace(/\0+$/, '')
     const room = rooms.find((r) => r.id === id)
-    if (!room || index.has(id)) return null
+    if (!room || (expected && expected !== id) || index.has(id)) return null
     index.set(id, {
       x: room.x,
       y: room.v <= -2 ? -3.6 : 0, // fixed mesh origin, even on the sloping approaches
@@ -101,29 +103,47 @@ function decode(buffer) {
   return { bytes, index, heights }
 }
 
-// Optional enhancement. Failed or stale responses leave the neutral fallback
-// in place and the next call can retry. Avoid competing with the first view.
-export function loadProbes() {
-  if (field) return Promise.resolve(true)
-  if (!pending) {
-    pending = Promise.resolve()
-      .then(() => fetch('/materials/probes.bin', { priority: 'low' }))
-      .then(async (response) => {
-        if (!response.ok) return false
-        let bytes = await response.arrayBuffer()
-        if (bytes.byteLength >= 2 && new DataView(bytes).getUint16(0) === 0x1f8b)
-          bytes = await new Response(
-            new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')),
-          ).arrayBuffer()
-        field = decode(bytes)
-        return !!field
-      })
-      .catch(() => false)
-      .finally(() => {
-        pending = null
-      })
+// A body can only be seen in the present room or across a shared doorway.
+// Load those cells ahead of the turn. Identical requests share one decoder.
+// A complete field remains the fallback for older hosts and damaged parts.
+async function readField(id) {
+  const gate = new AbortController()
+  const timeout = setTimeout(() => gate.abort(), 7000)
+  try {
+    const path = id ? '/materials/fields/' + id + '.bin' : '/materials/probes.bin'
+    const response = await fetch(path, { priority: 'low', signal: gate.signal })
+    if (!response.ok) return false
+    let bytes = await response.arrayBuffer()
+    if (bytes.byteLength >= 2 && new DataView(bytes).getUint16(0) === 0x1f8b)
+      bytes = await new Response(
+        new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')),
+      ).arrayBuffer()
+    const next = decode(bytes, id)
+    if (!next) return false
+    if (!id) {
+      field = next
+      fields.clear()
+    } else if (!field) fields.set(id, next)
+    return true
+  } catch {
+    return false
+  } finally {
+    clearTimeout(timeout)
   }
-  return pending
+}
+export function loadProbes(id = '') {
+  if (id && !rooms.some((r) => r.id === id)) return Promise.resolve(false)
+  if (field || fields.has(id)) return Promise.resolve(true)
+  const current = pending.get('') || pending.get(id)
+  if (current) return current
+  const request = readField(id)
+    .then((ok) => (!ok && id ? loadProbes() : ok))
+    .finally(() => pending.delete(id))
+  pending.set(id, request)
+  return request
+}
+export function lightRooms(here) {
+  return rooms.filter((r) => Math.abs(r.u - here.u) + Math.abs(r.v - here.v) <= 1)
 }
 
 function plane(bytes, i, x, z) {
@@ -133,7 +153,8 @@ function plane(bytes, i, x, z) {
 }
 
 function sample(x, y, z, room, channel, out) {
-  const origin = field?.index.get(room?.id)
+  const selected = field || fields.get(room?.id)
+  const origin = selected?.index.get(room?.id)
   if (
     !origin ||
     !Number.isFinite(x) ||
@@ -146,7 +167,7 @@ function sample(x, y, z, room, channel, out) {
     out[0] = out[1] = out[2] = channel === 0 ? 1 : 0
     return out
   }
-  const { heights, bytes } = field
+  const { heights, bytes } = selected
   x = Math.max(0, Math.min(24, x - origin.x + 12))
   z = Math.max(0, Math.min(24, z - origin.z + 12))
   y -= origin.y

@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { gunzipSync, gzipSync } from 'node:zlib'
+import { crc32, gunzipSync, gzipSync } from 'node:zlib'
 const gzip = (bytes) => gzipSync(bytes, { level: 9 })
 
 function check(ok, message) {
@@ -102,19 +102,29 @@ function transfer(input) {
   return gzip(out)
 }
 
-function vista(input) {
+function* vistas(input) {
   const src = gunzipSync(input)
   check(src.toString('ascii', 0, 4) === 'VST1', 'vista format')
   const out = Buffer.from(src)
-  out.write('VST2')
+  const ids = new Set()
   for (let p = 4; p < src.length;) {
+    const start = p
     const count = src.readUInt32LE(p + 1)
     p += 5 + src[p]
     check(count <= 48000 && p + count * 21 <= src.length, 'vista size')
+    const id = src.toString('utf8', start + 5, p)
+    check(/^[a-z]+$/.test(id) && !ids.has(id), 'invalid or duplicate view')
+    ids.add(id)
     coordinates(src, out, p, count, 9, 3)
     p += count * 21
+    yield [id, out.subarray(start, p)]
   }
-  return gzip(out)
+}
+
+function vista(input) {
+  const parts = [Buffer.from('VST2')]
+  for (const [, data] of vistas(input)) parts.push(data)
+  return gzip(Buffer.concat(parts))
 }
 
 /** file is a URL path or relative path. Bin variants are normally compressed
@@ -143,6 +153,43 @@ export function wireFiles(source = 'public') {
       .map((s) => 'bounce/' + s),
   ].map((f) => 'materials/' + f)
 }
+// Each independent light field uses the existing VPR decoder, including
+// the original CRC over untouched RGB, height and incoming-light samples.
+export function roomPath(file, id) {
+  if (file === 'materials/probes.bin') return 'materials/fields/' + id + '.bin'
+  if (file === 'materials/vistas.vst') return 'materials/views/' + id + '.vst'
+}
+
+export function* roomFiles(file, raw) {
+  if (file === 'materials/vistas.vst') {
+    for (const [id, data] of vistas(raw))
+      yield [roomPath(file, id), gzip(Buffer.concat([Buffer.from('VST2'), data]))]
+  }
+  if (file !== 'materials/probes.bin') return
+  const count = raw[4]
+  const header = 12 + raw[6] * 4
+  const size = raw[5] ** 2 * raw[6] * raw[7]
+  const start = header + count * 12
+  check(
+    raw.toString('ascii', 0, 4) === 'VPR1' &&
+      raw.length === start + count * size &&
+      crc32(raw.subarray(12)) === raw.readUInt32LE(8),
+    'light field integrity',
+  )
+  const ids = new Set()
+  for (let i = 0; i < count; i++) {
+    const offset = header + i * 12
+    const name = raw.subarray(offset, offset + 12)
+    const id = name.toString('utf8').replace(/\0+$/, '')
+    check(/^[a-z]+$/.test(id) && !ids.has(id), 'invalid or duplicate light field')
+    ids.add(id)
+    const at = start + i * size
+    const single = Buffer.concat([raw.subarray(0, header), name, raw.subarray(at, at + size)])
+    single[4] = 1
+    single.writeUInt32LE(crc32(single.subarray(12)), 8)
+    yield [roomPath(file, id), gzipSync(probes(single), { level: 7 })]
+  }
+}
 export function buildWire(target, { source = 'public', gzipBins = false } = {}) {
   if (!target || resolve(source) === resolve(target)) throw new Error('Use a separate output directory')
   const rows = []
@@ -154,6 +201,11 @@ export function buildWire(target, { source = 'public', gzipBins = false } = {}) 
     mkdirSync(dirname(dest), { recursive: true })
     writeFileSync(dest, out)
     rows.push({ path, original: input.length, packed: out.length })
+    for (const [file, bytes] of roomFiles(path, input)) {
+      const part = join(target, file)
+      mkdirSync(dirname(part), { recursive: true })
+      writeFileSync(part, bytes)
+    }
   }
   return rows
 }

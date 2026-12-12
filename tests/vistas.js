@@ -32,7 +32,8 @@ await p.route('**/world.js', async (route) => {
         'window.roomsOn && !visible && throughGalleries',
       ) +
       `
- window.vistaProbe=()=>({pendingMaps,inMotion,count:distant.size,loaded:[...distant].filter(([id,m])=>m.visible).map(([id])=>id),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,buffer:[renderer.domElement.width,renderer.domElement.height]})
+ import { placeMe } from './navigation.js'
+   window.vistaProbe=()=>({pendingMaps,inMotion,count:distant.size,loaded:[...distant].filter(([id,m])=>m.visible).map(([id])=>id),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,buffer:[renderer.domElement.width,renderer.domElement.height]})
  window.setVista=(x,z,yaw,enabled)=>{window.roomsOn=enabled;placeMe(x,z,yaw);me.pitch=.012;renderVersion++}
  `,
   })

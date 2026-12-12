@@ -20,8 +20,9 @@ await page.route('**/world.js', async (route) => {
   const body =
     (await response.text()).replace(/const farArch\s*=/, 'const farArch = !window.referenceFrame && ') +
     `
+   import { placeMe } from './navigation.js'
    window.gotoView=(...args)=>{placeMe(...args);me.pitch=.035;renderVersion++}
-   window.warm=()=>!inMotion&&pendingMaps===0&&distant.size===21
+   window.warm=()=>!inMotion&&pendingMaps===0&&sightlines(roomAt(me.x,me.z),false,true).every(id=>distant.has(id))
    window.compareViews=()=>{
      const gl=renderer.getContext(),w=renderer.domElement.width,h=renderer.domElement.height
      const shot=(reference)=>{
