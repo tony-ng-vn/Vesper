@@ -1,5 +1,5 @@
 // Recorded banks come from studio/audio_bank.py. Each MP3 is one
-// gapless mono bank of equal-length slices. The score is performed here.
+// gapless mono bank of guarded slices. The score is performed here.
 import { room, roomAt, setting } from './plan.js'
 import { makeFoley } from './foley.js'
 import { openOrgan } from './organ.js'
@@ -13,36 +13,130 @@ const banks = {
   ivory: [4.5, 'bass bow pipe felt ivory glass'],
 }
 const slices = new Map()
-for (const [bank, [width, names]] of Object.entries(banks))
-  names.split(' ').forEach((name, slot) => slices.set(name, { bank, start: width * slot, width }))
+const durations = {}
+// The packer removes whole 1152-sample MP3 frames beyond each sound's
+// playback envelope. Spaces and instruments still have fixed-width slices.
+const extent = {
+  card: 0.46,
+  leaf: 0.44,
+  page: 0.74,
+  click: 0.22,
+  die: 0.61,
+  tile: 0.32,
+  brass: 0.79,
+  tick: 0.36,
+  bird: 0.65,
+  chain: 1.09,
+  drop: 0.48,
+  bell: 1.209,
+  porcelain: 1.209,
+}
+for (const [bank, [stride, names]] of Object.entries(banks)) {
+  let start = 0
+  names.split(' ').forEach((name, slot) => {
+    const length = extent[name] || 0.47
+    const frames = bank !== 'objects' || length >= 1 ? 0 : length > 0.5 ? 15 : 27
+    const width = stride - (frames * 1152) / 44100
+    slices.set(name, { bank, start, width, slot })
+    start += width
+  })
+  durations[bank] = start
+}
 
-// Coordinates in metres from the centre of each room. Effects occur in the
-// architecture, independently of anyone's hidden decisions at the tables.
-function space(floor, depth, air, event, x, z, period, volume) {
-  return { floor, depth, air, event, x, z, period, volume }
+// Encode the two loop boundaries with 80 ms of real audio from the
+// opposite side. The decoded loop is six seconds, inside both guards.
+const guard = 0.08
+const scenes = banks.spaces[1].split(' ')
+for (const name of scenes) durations['spaces-' + name] = banks.spaces[0] + 2 * guard
+
+// Surface underfoot, reverb send, background recording and low-pass cutoff.
+// Soft furnishings absorb more of the top end than the open galleries.
+function space(floor, depth, air, cutoff) {
+  return { floor, depth, air, cutoff }
 }
 const rooms = {
-  arena: space('stone', 0.61, 'hall', 'tick', 0, -10, 1, 0.063),
-  library: space('wood', 0.28, 'air', 'page', -7, 4, 9, 0.105),
-  home: space('wood', 0.15, 'hall', 'porcelain', -6, 6, 14, 0.055),
-  dorm: space('wood', 0.1, 'air', 'page', 5, 7, 22, 0.055),
-  kitchen: space('wood', 0.21, 'hall', 'porcelain', -4, -9, 7, 0.097),
-  council: space('wood', 0.18, 'hall', 'leaf', 7, 6, 10, 0.078),
-  cards: space('stone', 0.19, 'hall', 'card', 4, 5, 6, 0.118),
-  bids: space('stone', 0.45, 'hall', 'brass', -9, 6, 8, 0.096),
-  garden: space('stone', 0.43, 'air', 'drop', 8, -4, 10, 0.074),
-  prison: space('steel', 0.57, 'air', 'chain', -8, -6, 13, 0.088),
-  death: space('steel', 0.59, 'forge', 'tick', 0, -9, 2.5, 0.043),
-  workshop: space('steel', 0.47, 'forge', 'chain', -7, 3, 4, 0.12),
-  tunnel: space('stone', 0.72, 'air', 'drop', 3, -8, 5, 0.109),
-  exile: space('stone', 0.55, 'air', 'drop', -8, 0, 12, 0.091),
-  vault: space('stone', 0.73, 'air', 'bell', 0, -7, 20, 0.058),
-  scribe: space('wood', 0.26, 'air', 'page', -7, 4, 6, 0.109),
-  sky: space('stone', 0.61, 'wind', 'tick', 3, -2, 3, 0.049),
-  orangery: space('stone', 0.69, 'wind', 'bird', 0, 11, 13, 0.029),
-  horology: space('stone', 0.53, 'forge', 'tick', 0, 0, 0.5, 0.083),
-  mint: space('stone', 0.49, 'hall', 'brass', 5, 6, 6, 0.097),
-  promenade: space('path', 0.065, 'wind', 'bird', -8, 1, 8, 0.054),
+  arena: space('stone', 0.61, 'hall', 2880),
+  library: space('wood', 0.28, 'air', 1170),
+  home: space('wood', 0.15, 'hall', 1630),
+  dorm: space('wood', 0.1, 'air', 940),
+  kitchen: space('wood', 0.21, 'hall', 2320),
+  council: space('stone', 0.18, 'hall', 1790),
+  cards: space('stone', 0.19, 'hall', 1960),
+  bids: space('stone', 0.45, 'hall', 2430),
+  garden: space('stone', 0.43, 'air', 1930),
+  prison: space('stone', 0.57, 'air', 1580),
+  death: space('stone', 0.59, 'air', 1160),
+  workshop: space('stone', 0.47, 'forge', 2610),
+  tunnel: space('stone', 0.72, 'air', 1230),
+  exile: space('stone', 0.55, 'air', 1320),
+  vault: space('stone', 0.73, 'air', 1750),
+  scribe: space('stone', 0.26, 'air', 1290),
+  sky: space('stone', 0.61, 'wind', 2260),
+  orangery: space('stone', 0.69, 'wind', 2070),
+  horology: space('stone', 0.53, 'forge', 2810),
+  mint: space('stone', 0.49, 'hall', 2610),
+  promenade: space('path', 0.065, 'wind', 3490),
+}
+// The clock faces, drive wheels, orrery and palms are placed by world.js
+// and palace.js in metres relative to each room. A single beat comes from
+// the closest case, keeping the court quiet even beside four mechanisms.
+const sources = {
+  arena: [
+    'tick',
+    1,
+    0.079,
+    [
+      [0, -9.64, 9.38],
+      [0, 9.64, 9.38],
+    ],
+  ],
+  scribe: [
+    'tick',
+    1,
+    0.048,
+    [-1, 1].flatMap((x) =>
+      [-1, 1].flatMap((z) => [
+        [6.21 * x, 10.64 * z, 4.27],
+        [10.64 * x, 6.21 * z, 4.27],
+      ]),
+    ),
+  ],
+  sky: ['tick', 3, 0.049, [[0, 0, 6.51]]],
+  horology: [
+    'tick',
+    0.5,
+    0.083,
+    [-1, 1].flatMap((x) => [-1, 1].map((z) => [x * 10.109, z * 7.17, 1.27])),
+  ],
+  workshop: [
+    'chain',
+    4,
+    0.087,
+    [-1, 1].flatMap((x) =>
+      [-1, 1].flatMap((z) => [
+        [x * 6.522, z * 9.298, 4.8],
+        [x * 9.298, z * 6.522, 4.8],
+      ]),
+    ),
+  ],
+  orangery: [
+    'bird',
+    13,
+    0.032,
+    [
+      [-9.62, -8.7, 4.2],
+      [9.62, -8.7, 4.2],
+    ],
+  ],
+  promenade: [
+    'drop',
+    6,
+    0.059,
+    [
+      [-5.85, -0.6, 0.58],
+      [5.85, -0.6, 0.58],
+    ],
+  ],
 }
 const chord = (bass, third, fifth, melody) => ({ bass, third, fifth, melody })
 
@@ -149,50 +243,87 @@ function chooseSound(id, choice) {
 // A small independent noise buffer also supports immediate offline cues when
 // an audio bank is unavailable or still in transit.
 function resources(c) {
+  const rate = c.sampleRate
   let seed = 7351
   const random = () => 2 * ((seed = (seed * 16807) % 2147483647) / 2147483647) - 1
-  const impulse = c.createBuffer(2, Math.round(c.sampleRate * 0.93), c.sampleRate)
-  const noise = c.createBuffer(1, Math.round(c.sampleRate * 1.73), c.sampleRate)
+  const noise = c.createBuffer(1, Math.round(rate * 1.73), rate)
   const values = noise.getChannelData(0)
   for (let i = 0; i < values.length; i++) values[i] = random()
-  for (const side of [0, 1]) {
+  const start = Math.round(0.022 * rate)
+  const length = Math.round(rate * 0.93)
+  // The live voices must see the same random sequence whether or not
+  // the room response is ready. Skip its samples by modular exponentiation.
+  const startSeed = seed
+  let value = BigInt(seed)
+  let factor = 16807n
+  for (let n = 2 * (length - start); n > 0; n >>>= 1) {
+    if (n & 1) value = (value * factor) % 2147483647n
+    factor = (factor * factor) % 2147483647n
+  }
+  seed = Number(value)
+  let response
+  const impulse = () => (response ??= roomImpulse(c, rate, length, start, startSeed))
+  return { noise, impulse, random }
+}
+function roomImpulse(c, rate, length, start, seed) {
+  const impulse = c.createBuffer(2, length, rate)
+  const random = () => 2 * ((seed = (seed * 16807) % 2147483647) / 2147483647) - 1
+  // One decay multiplier per sample. Re-anchor every 128 frames so
+  // rounding cannot accumulate over the length of the impulse.
+  const scaleTime = 24 / (rate * 0.908)
+  const lead = 0.022 * rate
+  const decay = Math.exp(-6.94 / (rate * 0.908))
+  for (let side = 0; side < 2; side++) {
     const ir = impulse.getChannelData(side)
     let previous = 0,
-      energy = 0
-    for (let i = Math.round(0.022 * c.sampleRate); i < ir.length; i++) {
-      const t = (i / c.sampleRate - 0.022) / 0.908
+      energy = 0,
+      tail = Math.exp((-6.94 * (start / rate - 0.022)) / 0.908)
+    for (let i = start; i < ir.length; i++) {
       previous = previous * 0.692 + random() * 0.308
-      ir[i] = previous * Math.exp(-6.94 * t) * Math.min(1, t * 24)
-      energy += ir[i] ** 2
+      if ((i & 127) === 0) tail = Math.exp((-6.94 * (i / rate - 0.022)) / 0.908)
+      const onset = (i - lead) * scaleTime
+      ir[i] = previous * tail * (onset < 1 ? onset : 1)
+      tail *= decay
+      energy += ir[i] * ir[i]
     }
     const scale = 0.71 / Math.sqrt(energy)
-    for (let i = 0; i < ir.length; i++) ir[i] *= scale
+    for (let i = start; i < ir.length; i++) ir[i] *= scale
     for (const ms of [13, 18, 29, 37, 47, 61])
-      ir[Math.round(((ms + side * ((ms % 4) - 1)) * c.sampleRate) / 1000)] += 0.28 * (13 / ms) ** 0.5
+      ir[Math.round(((ms + side * ((ms % 4) - 1)) * rate) / 1000)] += 0.28 * (13 / ms) ** 0.5
   }
-  return { noise, impulse, random }
+  return impulse
 }
 
 function loadBanks(c) {
   const buffers = {}
   const requests = {}
   async function request(bank) {
-    if (buffers[bank]) return true
+    const scene = bank.startsWith('spaces-')
+    if (buffers[bank] || (scene && buffers.spaces)) return true
     const now = Date.now()
     if (requests[bank] && now < requests[bank].retry) return requests[bank].promise
     const promise = (async () => {
       const controller = new AbortController()
       const timer = setTimeout(() => controller.abort(), 9000)
       try {
-        const r = await fetch('/materials/audio/' + bank + '.mp3', {
-          signal: controller.signal,
-          priority: 'low',
-        })
+        const get = (name) =>
+          fetch('/materials/audio/' + name + '.mp3', {
+            signal: controller.signal,
+            priority: bank === 'objects' ? 'auto' : 'low',
+          })
+        let r = await get(bank === 'objects' ? 'objects-short' : bank)
+        // A mixed deployment may still serve only the five-room pack.
+        // Don't turn a connection failure into another, larger download.
+        if (r.status === 404 || r.status === 410) {
+          if (scene) return request('spaces')
+          if (bank === 'objects') r = await get('objects')
+        }
         if (!r.ok) return false
         const buffer = await c.decodeAudioData(await r.arrayBuffer())
-        const [stride, names] = banks[bank]
-        // Fall back to local synthesis on truncated or untrimmed decodes.
-        if (Math.abs(buffer.duration - stride * names.split(' ').length) > 0.016) return false
+        // Accept a cached full-length bank during a rolling deployment.
+        const legacy = bank === 'objects' && Math.abs(buffer.duration - 28.75) <= 0.016
+        if (!legacy && Math.abs(buffer.duration - durations[bank]) > 0.016) return false
+        if (legacy) buffers.fullLength = true
         buffers[bank] = buffer
         return true
       } catch {
@@ -229,12 +360,14 @@ function routing(c, impulse, levels, depth) {
   // by 1/2 after a +4.8 dB trim to preserve the headroom on coin strikes.
   const limiter = c.createWaveShaper()
   const knee = 0.56
-  limiter.curve = Float32Array.from({ length: 4097 }, (_, i) => {
-    const x = (i / 2048 - 1) * 2
-    return Math.abs(x) < knee
-      ? x
-      : Math.sign(x) * (knee + 0.316 * Math.tanh((Math.abs(x) - knee) / 0.316))
-  })
+  const curve = new Float32Array(4097)
+  for (let i = 1; i <= 2048; i++) {
+    const x = i / 1024
+    const y = x < knee ? x : knee + 0.316 * Math.tanh((x - knee) / 0.316)
+    curve[2048 + i] = y
+    curve[2048 - i] = -y
+  }
+  limiter.curve = curve
   const subsonic = c.createBiquadFilter()
   subsonic.type = 'highpass'
   subsonic.frequency.value = 24
@@ -244,8 +377,38 @@ function routing(c, impulse, levels, depth) {
   limiter.connect(c.destination)
   const reverb = c.createConvolver()
   reverb.normalize = false
-  reverb.buffer = impulse
-  reverb.connect(subsonic)
+  // Installing the impulse makes the browser build a convolution engine.
+  // The direct signal is audible immediately. Let the reflections fade
+  // in between frames instead of blocking the first gesture on that work.
+  const live = typeof c.startRendering !== 'function'
+  const wet = bus(c, live ? 0 : 1, subsonic)
+  reverb.connect(wet)
+  let pending,
+    loaded = false,
+    retired = false
+  function prime() {
+    if (loaded || pending || retired) return
+    const install = () => {
+      pending = null
+      if (retired || c.state === 'closed') return
+      reverb.buffer = impulse()
+      loaded = true
+      if (live) slew(wet.gain, 1, c.currentTime, 0.12)
+    }
+    if (!live) install()
+    else if (globalThis.requestIdleCallback) {
+      const task = globalThis.requestIdleCallback(install, { timeout: 450 })
+      pending = () => globalThis.cancelIdleCallback?.(task)
+    } else {
+      const timer = setTimeout(install, 64)
+      pending = () => clearTimeout(timer)
+    }
+  }
+  const retire = () => {
+    retired = true
+    pending?.()
+    pending = null
+  }
   const send = bus(c, depth, reverb)
   const channels = {}
   for (const key of channelNames) {
@@ -255,19 +418,34 @@ function routing(c, impulse, levels, depth) {
   }
   const air = bus(c, 1, channels.ambience)
   const score = bus(c, 1, channels.music)
-  return { main, send, channels, air, score, direct: subsonic }
+  const release = () => {
+    for (const node of [
+      air,
+      score,
+      ...Object.values(channels),
+      send,
+      reverb,
+      wet,
+      subsonic,
+      main,
+      limiter,
+    ])
+      node.disconnect()
+  }
+  return { main, send, channels, air, score, direct: subsonic, prime, retire, release }
 }
 
 // Position projected into the local right axis of the same YXZ camera that
-// drives public/world.js. Elevation is approximated by the distance floor.
-function bearing(listener, x, z) {
+// drives public/world.js. Height matters under a high clock or the orrery.
+function bearing(listener, x, z, height = 1.6) {
   const dx = x - listener.x,
     dz = z - listener.z
-  const distance = Math.max(1.7, Math.hypot(dx, dz))
+  const distance = Math.max(1.7, Math.hypot(dx, dz, height - 1.6))
   const a = listener.yaw || 0
   const pan = (Math.cos(a) * dx - Math.sin(a) * dz) / distance
   const behind = (Math.sin(a) * dx + Math.cos(a) * dz) / distance
   return {
+    distance,
     pan: pan * 0.91,
     gain: Math.min(1, 6.2 / (distance + 2)) * (1 - 0.17 * Math.max(0, behind)),
     cutoff: 7450 - 4100 * Math.max(0, behind),
@@ -305,7 +483,8 @@ export function houseAudio(c, settings = {}) {
     reminderKey,
     reminderEnd,
     reminderAt,
-    sampled = false,
+    previousClock,
+    highestHour = -Infinity,
     pulse = 0,
     scoreReady = 0,
     nextBeat = 0,
@@ -314,11 +493,20 @@ export function houseAudio(c, settings = {}) {
   function route() {
     return (mixer ??= routing(c, impulse, levels, space.depth))
   }
-  function prepare() {
+  function prepare(roomId = id) {
     const queued = []
     if (!enabled) return Promise.resolve([])
     if (levels.effects || levels.ambience) queued.push(request('objects'))
-    if (levels.ambience) queued.push(request('spaces'))
+    if (levels.ambience) {
+      // Explicit preparation before entry is used for offline mixing.
+      // A live visit loads just the room, and water when it's in earshot.
+      if (!roomId) {
+        for (const name of scenes) queued.push(request('spaces-' + name))
+      } else if (Object.hasOwn(rooms, roomId)) {
+        queued.push(request('spaces-' + rooms[roomId].air))
+        if (roomId === 'promenade' || roomId === 'orangery') queued.push(request('spaces-water'))
+      }
+    }
     if (levels.music) queued.push(request('ivory'))
     return Promise.all(queued)
   }
@@ -335,7 +523,10 @@ export function houseAudio(c, settings = {}) {
       if (mixer) slew(mixer.channels[key].gain, gainAt(value), c.currentTime)
       if (!value) {
         for (const voice of active) if (voice.key === key) stopVoice(voice, 0.027)
-        if (key === 'ambience') beds.clear()
+        if (key === 'ambience') {
+          beds.clear()
+          previousClock = undefined
+        }
       }
       if (value && !previous) {
         retry = 0
@@ -354,7 +545,13 @@ export function houseAudio(c, settings = {}) {
     enabled = on
     if (!enabled) {
       endRecital(0.014)
-      if (mixer) slew(mixer.main.gain, 0, c.currentTime, 0.012)
+      if (mixer) {
+        mixer.retire()
+        slew(mixer.main.gain, 0, c.currentTime, 0.012)
+        // Retire this exact graph after its fade. A rapid unmute may
+        // already have built another one by the time the timer runs.
+        if (realTime) setTimeout(mixer.release, 48)
+      }
       for (const voice of active) stopVoice(voice, 0.014)
       // A new graph on resume prevents a muted cue or its reverb from
       // returning when the user immediately dismisses a lesson.
@@ -365,6 +562,7 @@ export function houseAudio(c, settings = {}) {
       neighbours.clear()
       id = origin = null
       listener = null
+      previousClock = undefined
       last = -Infinity
       stride = 0
       nextBeat = retry = 0
@@ -377,22 +575,31 @@ export function houseAudio(c, settings = {}) {
     slew(v.level.gain, 0, now, seconds)
     v.source.stop(now + seconds + 0.002)
   }
-  function quiet(keepFountains = false) {
-    // Water at an open door stays phase-continuous on both sides of it.
+  function quiet(keepFountains = false, keepAir = false) {
+    // Preserve continuous sources across thresholds. The new room changes
+    // their gain and filtering without resetting the playback cursor.
+    previousClock = undefined
     for (const voice of active) {
       if (voice.key !== 'ambience') continue
       if (keepFountains && (voice === beds.get(-1) || voice === beds.get(1))) continue
+      if (keepAir && (voice === beds.get('left') || voice === beds.get('right'))) continue
       stopVoice(voice, 0.26)
     }
-    if (keepFountains) {
+    if (!keepAir) {
       beds.delete('left')
       beds.delete('right')
-    } else beds.clear()
+    }
+    if (!keepFountains) {
+      beds.delete(-1)
+      beds.delete(1)
+    }
+    beds.delete('door')
     origin = null
     stride = 0
   }
   function voice(source, group, level, pan = 0, filter = null) {
     const mix = route()
+    if (group !== 'ambience') mix.prime()
     const destination =
       group === 'ambience' ? mix.air : group === 'music' ? mix.score : mix.channels.effects
     let output = source
@@ -416,37 +623,28 @@ export function houseAudio(c, settings = {}) {
     }
     return handle
   }
-  function sample(name, group, time, level, pan = 0, rate = 1) {
-    const { bank, start, width } = slices.get(name)
+  function sample(name, group, time, level, pan = 0, rate = 1, cutoff) {
+    const { bank, start, width, slot } = slices.get(name)
     if (!buffers[bank]) return false
     const source = c.createBufferSource()
     source.buffer = buffers[bank]
     source.playbackRate.value = rate
     const offset = 0.016
-    const handle = voice(source, group, level, pan)
+    let filter
+    if (cutoff) {
+      filter = c.createBiquadFilter()
+      filter.type = 'lowpass'
+      filter.frequency.value = Math.min(c.sampleRate * 0.45, cutoff)
+      filter.Q.value = -3
+    }
+    const handle = voice(source, group, level, pan, filter)
     // Stop the silent portion of small impacts early.
-    const extent =
-      bank === 'ivory'
-        ? width - 0.021
-        : {
-            card: 0.46,
-            leaf: 0.44,
-            page: 0.74,
-            click: 0.22,
-            die: 0.61,
-            tile: 0.32,
-            brass: 0.79,
-            tick: 0.36,
-            bird: 0.65,
-            chain: 1.09,
-            drop: 0.48,
-            bell: 1.209,
-            porcelain: 1.209,
-          }[name] || 0.47
-    const end = time + extent / rate
+    const length = bank === 'ivory' ? width - 0.021 : extent[name] || 0.47
+    const at = bank === 'objects' && buffers.fullLength ? slot * banks.objects[0] : start
+    const end = time + length / rate
     handle.level.gain.setValueAtTime(level, end - 0.027)
     handle.level.gain.linearRampToValueAtTime(0, end)
-    source.start(time, start + offset, extent)
+    source.start(time, at + offset, length)
     return true
   }
 
@@ -477,8 +675,8 @@ export function houseAudio(c, settings = {}) {
     level.exponentialRampToValueAtTime(0.00001, t + length)
     source.start(t, (random() + 1) * 0.35, length)
   }
-  function object(name, group, t, level, pan = 0, rate = 1) {
-    if (sample(name, group, t, level, pan, rate)) return
+  function object(name, group, t, level, pan = 0, rate = 1, cutoff) {
+    if (sample(name, group, t, level, pan, rate, cutoff)) return
     const pitch =
       {
         tick: 835,
@@ -527,6 +725,12 @@ export function houseAudio(c, settings = {}) {
     if (!match?.play || match.over || !enabled || !levels.effects) return
     const action = match.actions?.find((a) => a.id === String(value))
     if (!action) return
+    // Crown displays the remaining hand in the legal action order.
+    if (match.id === 'crown') {
+      const offset = match.actions.indexOf(action) - (match.actions.length - 1) / 2
+      impact('card', limit(offset * 0.157, -0.55, 0.55))
+      return
+    }
     const cols = match.cols
     const index = Number(action.id)
     const pan =
@@ -622,40 +826,72 @@ export function houseAudio(c, settings = {}) {
   function bed(key, name, rate, volume, pan, cutoff) {
     let v = beds.get(key)
     const now = c.currentTime
+    const title = 'spaces-' + name
+    const recording = buffers[title] || buffers.spaces
+    if (v && v.source.buffer !== (recording || noise)) {
+      // An arriving loop replaces only its synthesized stand-in. A
+      // nearby clock, a fountain or the other room can keep playing.
+      stopVoice(v, 0.21)
+      v = null
+    }
     if (!v) {
       const source = c.createBufferSource()
       const { start, width } = slices.get(name)
-      source.buffer = buffers.spaces || noise
+      source.buffer = recording || noise
       source.loop = true
       source.playbackRate.value = rate
-      source.loopStart = buffers.spaces ? start : 0
-      source.loopEnd = buffers.spaces ? start + width : noise.duration
+      source.loopStart = buffers[title] ? guard : recording ? start : 0
+      source.loopEnd = recording ? source.loopStart + width : noise.duration
       const filter = c.createBiquadFilter()
-      filter.type = buffers.spaces ? 'lowpass' : 'bandpass'
+      filter.type = recording ? 'lowpass' : 'bandpass'
       filter.Q.value = 0.42
       v = voice(source, 'ambience', 0, pan, filter)
       beds.set(key, v)
       source.start(now, source.loopStart + 0.5 + random() * 0.29)
+    }
+    if (!recording && realTime && key === 'door' && volume > 0 && now >= (v.retry || 0)) {
+      request(title)
+      v.retry = now + 30
     }
     if (v.pan === pan && v.gain === volume && v.cutoff === cutoff) return
     v.pan = pan
     v.gain = volume
     v.cutoff = cutoff
     if (v.panner) v.panner.pan.setTargetAtTime(pan, now, 0.071)
-    v.filter.frequency.setTargetAtTime(buffers.spaces ? cutoff : cutoff * 0.27, now, 0.11)
-    v.level.gain.setTargetAtTime(buffers.spaces ? volume : volume * 0.29, now, 0.12)
+    v.filter.frequency.setTargetAtTime(recording ? cutoff : cutoff * 0.27, now, 0.11)
+    v.level.gain.setTargetAtTime(recording ? volume : volume * 0.29, now, 0.12)
+  }
+  // Sound at an open threshold comes from the adjacent recording through
+  // the central doorway. No information crosses the locked vault or a wall.
+  function doorway() {
+    const centre = room(id)
+    const dx = listener.x - centre.x,
+      dz = listener.z - centre.z
+    const sx = Math.abs(dx) > 8 && Math.abs(dz) < 3 ? Math.sign(dx) : 0
+    const sz = Math.abs(dz) > 8 && Math.abs(dx) < 3 ? Math.sign(dz) : 0
+    let next
+    if ((sx || sz) && !atTable && !concert && id !== 'vault')
+      next = roomAt(centre.x + sx * 24, centre.z + sz * 24)
+    if (next && (next.id === 'vault' || rooms[next.id].air === space.air)) next = null
+    const old = beds.get('door')
+    if (old && old.room !== next?.id) {
+      stopVoice(old, 0.14)
+      beds.delete('door')
+    }
+    if (!next) return
+    const pos = bearing(listener, centre.x + sx * 13.5, centre.z + sz * 13.5)
+    const opening = limit(3 - Math.abs(sx ? dz : dx), 0, 1)
+    const near = limit((Math.abs(sx ? dx : dz) - 8) / 4, 0, 1)
+    const other = rooms[next.id]
+    const cutoff = Math.min(other.cutoff, 740 + near * 1050, pos.cutoff)
+    bed('door', other.air, 1.024, 0.038 * opening * near * pos.gain, pos.pan, cutoff)
+    beds.get('door').room = next.id
   }
   function soundField(now) {
-    if (!sampled && buffers.spaces) {
-      quiet()
-      sampled = true
-    }
-    if (!beds.has('left')) {
-      const gain = { hall: 0.062, air: 0.077, forge: 0.061, wind: 0.088 }[space.air]
-      const low = space.air === 'air' ? 1420 : 2880
-      bed('left', space.air, 0.932, gain, -0.56, low)
-      bed('right', space.air, 1.079, gain, 0.56, low * 1.21)
-    }
+    const gain = { hall: 0.062, air: 0.077, forge: 0.061, wind: 0.088 }[space.air]
+    const low = space.cutoff
+    bed('left', space.air, 0.932, gain, -0.56, low)
+    bed('right', space.air, 1.079, gain, 0.56, low * 1.21)
     if (id === 'promenade' || id === 'orangery') {
       for (const side of [-1, 1]) {
         const source = bearing(listener, 5.85 * side, 71.4)
@@ -670,16 +906,51 @@ export function houseAudio(c, settings = {}) {
         )
       }
     }
-    if (now + 0.45 >= nextEvent) {
-      // Never replay missed ticks on a stalled graphics frame.
-      const timed = space.event === 'tick'
-      const when = Math.max(nextEvent, now + 0.008)
-      const centre = room(id)
-      const position = bearing(listener, centre.x + space.x, centre.z + space.z)
-      const rate = timed ? (tick++ % 2 ? 1 : 0.781) : 1 + random() * 0.081
-      object(space.event, 'ambience', when, space.volume * position.gain, position.pan, rate)
-      nextEvent = when + space.period * (timed ? 1 : 1 + 0.26 * random())
+    doorway()
+    const cue = sources[id]
+    // Card, page, cup and coin sounds require an actor. Keep clockwork
+    // out of matches so it cannot be confused with a decision warning.
+    if (!cue || atTable || concert || now + 0.12 < nextEvent) return
+    const [name, period, volume, points] = cue
+    const position = nearest(points)
+    const timed = name === 'tick'
+    const when = Math.max(nextEvent, now + 0.008)
+    const rate = timed ? (tick++ % 2 ? 1 : 0.781) : 1 + random() * 0.081
+    object(name, 'ambience', when, volume * position.gain, position.pan, rate, position.cutoff)
+    nextEvent = when + period * (timed ? 1 : 1 + 0.26 * random())
+  }
+  function nearest(points) {
+    const centre = room(id)
+    let distance = Infinity,
+      closest
+    for (const point of points) {
+      const d = Math.hypot(centre.x + point[0] - listener.x, centre.z + point[1] - listener.z)
+      if (d < distance) {
+        distance = d
+        closest = point
+      }
     }
+    return bearing(listener, centre.x + closest[0], centre.z + closest[1], closest[2])
+  }
+  function strikeHour(now, walking, clock) {
+    // Chicago stays an integer number of hours from UTC, including the
+    // two distinct local 1 ams on the autumn daylight-saving transition.
+    const previous = previousClock
+    const audible = walking && !atTable && (id === 'arena' || id === 'scribe')
+    previousClock = audible && Number.isFinite(clock) ? clock : undefined
+    if (!Number.isFinite(clock)) return
+    const hour = Math.floor(clock / 3600000)
+    if (hour <= highestHour) return
+    highestHour = hour
+    // Never replay the hour after joining, a tab suspension or an offset
+    // correction. Both samples must come from free walk in this room.
+    if (!audible || previous === undefined || clock - previous > 1500) return
+    const source = nearest(sources[id][3])
+    if (source.distance >= 17) return
+    const arena = id === 'arena'
+    const edge = limit((17 - source.distance) / 3, 0, 1)
+    const gain = (arena ? 0.27 : 0.19) * source.gain * edge
+    object('bell', 'ambience', now + 0.008, gain, source.pan, arena ? 0.5 : 0.75, source.cutoff)
   }
   function footing(pos = listener) {
     // Approximate the same textile footprints as the round dais, lounge
@@ -742,34 +1013,55 @@ export function houseAudio(c, settings = {}) {
       pos.gain * amplitude,
       pos.pan,
       0.94 + random() * 0.092,
+      pos.cutoff,
     )
     seen.set('visitor', now)
     return true
   }
-  function social(kind, peer) {
+  function social(kind, peer, { seat, holding } = {}) {
     if (!enabled || !levels.effects || typeof kind !== 'string') return false
     if (peer && (atTable || (peer.room && peer.room !== id))) return false
     const pos = peer ? nearby(peer.x, peer.z, 8) : { pan: 0, gain: 1, cutoff: 9900 }
     if (!pos) return false
     const now = c.currentTime
     const key = peer ? 'guest' : 'self:' + kind
-    if (now - (seen.get(key) ?? -1) < (peer ? 0.09 : 0.15)) return false
-    const cue = gesture(kind)
+    // Two different guests may clap together. Retain a guest key only
+    // for the brief debounce window on that person's current voice.
+    if (peer?.id != null) {
+      for (const voice of neighbours)
+        if (peer.id === voice.actor && now - voice.began < 0.09) return false
+    } else if (now - (seen.get(key) ?? -1) < (peer ? 0.09 : 0.15)) return false
+    const cushion = (kind === 'sit' || kind === 'rise') && (seat === 'sofa' || seat === 'bed')
+    const service = kind === 'serve' || kind === 'returnCup'
+    const cake = service && holding === 'cake'
+    const cue = gesture(kind, cushion || cake)
     if (!cue) return false
     // Skip the elapsed portion when a delayed guest pose first arrives.
     const at = peer?.motion?.id === kind ? peer.motion.at : null
     const age = Number.isFinite(at) ? Math.max(0, (Date.now() + guestClock - at) / 1000) : 0
     if (age >= cue.sample.duration - 0.04) return false
-    seen.set(key, now)
+    if (peer && neighbours.size >= 8) {
+      // A guest beside you can displace a distant voice. A slight
+      // preference for existing sounds keeps a crowd from fluttering.
+      let quietest
+      for (const v of neighbours)
+        if (!quietest || v.position.gain < quietest.position.gain) quietest = v
+      if (pos.gain < quietest.position.gain * 1.25) return false
+      stopVoice(quietest, 0.045)
+      neighbours.delete(quietest)
+    }
+    if (peer?.id == null) seen.set(key, now)
     const source = c.createBufferSource()
     source.buffer = cue.sample
-    const rate = 1 + random() * cue.tolerance
+    const vessel = service && holding === 'coffee' ? 0.95 : service && holding === 'water' ? 1.05 : 1
+    const rate = vessel * (1 + random() * cue.tolerance)
     source.playbackRate.value = rate
     const shade = c.createBiquadFilter()
     shade.type = 'lowpass'
     shade.Q.value = -3
     shade.frequency.value = pos.cutoff
-    const level = cue.peak * pos.gain * (peer ? 0.76 : 1)
+    const peak = cue.peak * (cushion ? 0.74 : cake ? 0.8 : 1) * (peer ? 0.76 : 1)
+    const level = peak * pos.gain
     const hand = voice(source, 'effects', age ? 0 : level, pos.pan, shade)
     if (age) {
       hand.level.gain.setValueAtTime(0, now)
@@ -779,7 +1071,9 @@ export function houseAudio(c, settings = {}) {
     if (peer) {
       // Keep only the physical source coordinates. A listener may turn
       // away or cross a threshold between the first and fourth clap.
-      hand.origin = { x: peer.x, z: peer.z, peak: cue.peak * 0.76 }
+      hand.origin = { x: peer.x, z: peer.z, peak }
+      hand.actor = peer.id
+      hand.began = now
       hand.position = pos
       neighbours.add(hand)
     } else if (hand.panner) {
@@ -794,6 +1088,7 @@ export function houseAudio(c, settings = {}) {
   }
   function moveGuests(now) {
     for (const v of neighbours) {
+      if (v.actor != null && now - v.began >= 0.09) v.actor = null
       const { x, z, peak } = v.origin
       const pos = !atTable && nearby(x, z, 8)
       if (!pos || v.stopping) {
@@ -911,19 +1206,20 @@ export function houseAudio(c, settings = {}) {
       if (roomId !== 'orangery' || atTable || now >= concert.finish) endRecital()
       else concert.locate(listener)
     }
-    if (realTime && now >= retry) {
-      prepare()
+    if (realTime && (now >= retry || roomId !== id)) {
+      prepare(roomId)
       retry = now + 30
     }
     const silent = !levels.effects && !levels.ambience && !levels.music
     if (id !== roomId) {
       quiet(
         (id === 'orangery' && roomId === 'promenade') || (id === 'promenade' && roomId === 'orangery'),
+        space.air === rooms[roomId].air,
       )
       id = roomId
       space = rooms[id]
       if (mixer || !silent) slew(route().send.gain, space.depth, now, 0.35)
-      nextEvent = now + (space.event === 'tick' ? 0.09 : 0.53 + Math.abs(random()) * 1.24)
+      nextEvent = now + (sources[id]?.[0] === 'tick' ? 0.09 : 0.53 + Math.abs(random()) * 1.24)
       const nextSeason = setting(id).season
       if (season && season !== nextSeason) {
         // Fade scheduled notes before changing key, even if the listener
@@ -942,7 +1238,10 @@ export function houseAudio(c, settings = {}) {
       slew(route().air.gain, busy ? 0.39 : 1, now, 0.31)
       slew(route().score.gain, busy === 2 ? 0.38 : busy ? 0.79 : 1, now, 0.28)
     }
-    if (levels.ambience) soundField(now)
+    if (levels.ambience) {
+      soundField(now)
+      strikeHour(now, walking, clock)
+    }
     reminder(match, clock)
     footsteps(now, walking)
     if (!concert && levels.music && (buffers.ivory || now >= scoreReady)) music(now, match)

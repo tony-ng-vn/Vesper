@@ -17,16 +17,17 @@ const gestures = {
 
 export function makeFoley(c) {
   const cache = new Map()
-  return (name) => {
+  return (name, soft = false) => {
     if (!Object.hasOwn(gestures, name)) return
-    if (!cache.has(name)) {
+    const key = soft ? name + ':soft' : name
+    if (!cache.has(key)) {
       const [length, peak, travel, tolerance] = gestures[name]
       const sr = 24000
       const sample = c.createBuffer(1, Math.ceil(length * sr), sr)
-      synth(name, sample.getChannelData(0), sr)
-      cache.set(name, { sample, peak, travel, tolerance })
+      synth(key, sample.getChannelData(0), sr)
+      cache.set(key, { sample, peak, travel, tolerance })
     }
-    return cache.get(name)
+    return cache.get(key)
   }
 }
 
@@ -109,6 +110,21 @@ function synth(name, data, sr) {
     }
   }
   switch (name) {
+    case 'sit:soft':
+      // Upholstery gives under the guest at the same instant as the
+      // chair frame in the standard animation, with no hard scrape.
+      silk(0.017, 0.59, 0.52, 1460)
+      grain(0.43, 251, 0.52, 0.39, 1.32, 0.45)
+      mode(0.612, 103, 0.38, 0.24, 0.64, 0.024)
+      grain(0.618, 441, 0.49, 0.33, 0.8, 0.18)
+      silk(0.699, 0.43, 0.34, 1120)
+      break
+    case 'rise:soft':
+      silk(0.02, 0.5, 0.63, 1110)
+      grain(0.076, 232, 0.5, 0.43, 0.95, 0.22)
+      mode(0.09, 117, 0.15, 0.24, 1.5, 0.038)
+      silk(0.354, 0.54, 0.42, 1640)
+      break
     case 'sit':
       silk(0.017, 0.59, 0.52, 1460)
       grain(0.26, 376, 0.53, 0.36, 2.7, 0.61)
@@ -168,6 +184,21 @@ function synth(name, data, sr) {
       mode(0.741, 1354, 0.48, 0.946)
       mode(0.742, 3406, 0.08, 0.46)
       silk(1.528, 0.51, 0.19)
+      break
+    case 'serve:soft':
+      // A paper liner and a small plate for the cake.
+      silk(0.015, 0.36, 0.43)
+      grain(0.097, 1720, 0.41, 0.22, 0.8, 0.16)
+      china(0.14, 0.32, 0.75)
+      grain(0.19, 3910, 0.26, 0.092, 0.81)
+      silk(0.53, 0.42, 0.26, 1607)
+      break
+    case 'returnCup:soft':
+      silk(0.017, 0.31, 0.43)
+      grain(0.28, 1370, 0.51, 0.173, 0.6, 0.25)
+      oak(0.326, 0.41, 1.28)
+      china(0.331, 0.3, 0.76)
+      grain(0.384, 3800, 0.21, 0.118, 0.9)
       break
     case 'serve':
       silk(0.015, 0.36, 0.43)

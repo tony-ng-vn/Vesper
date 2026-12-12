@@ -265,18 +265,45 @@ def save(name, clips, stride, loop=False):
         else:
             track[-882:] *= np.linspace(1, 0, 882)
             slot[start:start + len(track)] = track
-        slots.append(normal(slot, -3))
+        slot = normal(slot, -3)
+        if name == 'objects-short':
+            # Keep the attack and the entire sampler envelope. Trim only
+            # whole MP3 frames so the next impact keeps its codec phase.
+            if label in ('bell', 'porcelain', 'chain'):
+                frames = 0
+            elif label in ('page', 'die', 'brass', 'bird'):
+                frames = 15
+            else:
+                frames = 27
+            if frames:
+                slot = slot[:-1152 * frames]
+                slot[-1764:-882] *= np.linspace(1, 0, 882)
+                slot[-882:] = 0
+        if name.startswith("spaces-"):
+            # Guard one turn of the loop with its own preceding and
+            # following samples. No MP3 start/end padding is played.
+            guard = round(RATE * 0.08)
+            slot = np.concatenate([slot[-guard:], slot, slot[:guard]])
+        slots.append(slot)
     DEST.mkdir(parents=True, exist_ok=True)
     path = DEST / f'{name}.mp3'
+    title = 'objects' if name == 'objects-short' else name
     subprocess.run([
         'ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-f', 'f32le', '-ar', str(RATE),
         '-ac', '1', '-i', 'pipe:0', '-codec:a', 'libmp3lame', '-q:a', '3',
-        '-metadata', 'artist=Vesper', '-metadata', f'title={name}', str(path),
+        '-metadata', 'artist=Vesper', '-metadata', f'title={title}', str(path),
     ], input=np.concatenate(slots).astype("<f4").tobytes(), check=True)
-    print(f"{name}   {path.stat().st_size} bytes, {stride}s each   {' '.join(clips)}")
+    print(f"{name}   {path.stat().st_size} bytes, {sum(map(len, slots))/RATE:.3f}s total   {' '.join(clips)}")
 
 
 if __name__ == '__main__':
-    save('objects', foley(), 1.25)
-    save('spaces', textures(), 6, True)
+    effects = foley()
+    # Old clients have a fixed-width sampler. Keep its URL and timeline.
+    save('objects', {key: track.copy() for key, track in effects.items()}, 1.25)
+    save('objects-short', effects, 1.25)
+    scenes = textures()
+    # Preserve the full pack for cached players and older deployments.
+    save('spaces', {key: track.copy() for key, track in scenes.items()}, 6, True)
+    for key, track in scenes.items():
+        save('spaces-' + key, {key: track}, 6, True)
     save('ivory', keys(), 4.5)

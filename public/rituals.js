@@ -358,7 +358,11 @@ export function createHouseLife({
     if (!before) return
     const pulse = after.motion
     const gesture = pulse && pulse.at !== before.motion?.at && now() - pulse.at < 2450
-    const localSound = (kind) => audio()?.social?.(kind, peer)
+    const localSound = (kind) =>
+      audio()?.social?.(kind, peer, {
+        seat: placeById(after.rest || before.rest)?.kind,
+        holding: after.holding || before.holding,
+      })
     if (after.rest !== before.rest) {
       localSound(after.rest ? 'sit' : 'rise')
       // The match header already identifies the table. A chair notice covers it on phones.
@@ -383,7 +387,7 @@ export function createHouseLife({
       changed(
         before.find((p) => p.id === g.id),
         g,
-        { x: location.x, z: location.z, room: locator().id, motion: g.motion },
+        { id: g.id, x: location.x, z: location.z, room: locator().id, motion: g.motion },
       )
     }
   }
