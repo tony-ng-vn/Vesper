@@ -3,6 +3,7 @@ import { openings, reply } from './bots-crown.js'
 import { stopping } from './bots-stopping.js'
 import { guild, nineLines } from './bots-guild.js'
 import { tempo } from './bots-tempo.js'
+import { auctionBids } from './bots-sale.js'
 import { bellPolicy } from './bots-bells.js'
 import { best, choose, ids, margin, numbers, range, sum } from './bots-common.js'
 import { cardNumber, poker, trio } from '../public/scoring.js'
@@ -276,10 +277,10 @@ function auction(v, { prior, expert, nerve }) {
   if (v.id === 'gems') return gemAuction(v, prior, own, rival, expert)
   if (v.id === 'bingo') return tileAuction(v, prior, own, rival)
   const lots = v.strip.slice(v.round - 1).map((x) => +x.text)
+  if (expert) return sample(auctionBids(lots, own, rival, margin(v), v.stakes, nerve))
   const lot = lots[0],
     rest = sum(lots.slice(1))
-  if (rounds <= 3 && expert) return saleEndgame(own, rival, lots, margin(v))
-  if (!expert && Math.random() < 0.45)
+  if (Math.random() < 0.45)
     return Math.min(
       max,
       Math.max(0, Math.round((1.6 * own * lot) / (lot + rest) + nerve + Math.random() * 2 - 1)),
@@ -291,27 +292,6 @@ function auction(v, { prior, expert, nerve }) {
     ),
   )
   return sample(mixture(pay, 64).policy)
-}
-function saleEndgame(x, y, lots, difference) {
-  const memo = new Map()
-  function matrix(left, a, b, d) {
-    const lot = lots[lots.length - left]
-    return range(Math.min(a, b + 1) + 1).map((x) =>
-      range(Math.min(b, a + 1) + 1).map((y) => {
-        const own = a - (x > y ? x : 0),
-          rival = b - (y > x ? y : 0),
-          margin = d + Math.sign(x - y) * lot
-        if (left === 2) {
-          const end = margin + Math.sign(own - rival) * lots.at(-1)
-          return Math.sign(end) * 24 + end
-        }
-        const key = (own * 16 + rival) * 64 + margin
-        if (!memo.has(key)) memo.set(key, mixture(matrix(2, own, rival, margin), 36).value)
-        return memo.get(key)
-      }),
-    )
-  }
-  return sample(mixture(matrix(lots.length, x, y, difference)).policy)
 }
 function bound(v, { prior, expert }) {
   const [own, rival] = numbers(v.prompt)
