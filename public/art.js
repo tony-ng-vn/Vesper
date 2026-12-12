@@ -238,20 +238,58 @@ export function textures() {
         g.addColorStop(i / 3, v)
       c.fillStyle = g
       c.fillRect(0, 0, w, h)
-      c.strokeStyle = '#301e1bd0'
-      c.lineWidth = 3
-      for (let i = -300; i < 1100; i += 83) {
-        line(c, 0, i, w, i + 332)
-        line(c, 0, i, w, i - 332)
+      // Hand-set diamond lights. A small change of thickness from one
+      // pane to the next breaks up the reflected sky behind the lead.
+      for (let j = 2; j <= 26; j++)
+        for (let i = j % 2 ? 0 : 1; i <= 8; i += 2) {
+          const x = i * 32,
+            y = j * 41.5 - 300
+          const v = Math.sin(17 * i + 51.83 * j)
+          c.fillStyle = v > 0 ? '#fff5d0' : '#371c10'
+          c.globalAlpha = 0.035 + 0.105 * Math.abs(v)
+          c.beginPath()
+          c.moveTo(x, y - 41.5)
+          c.lineTo(x + 32, y)
+          c.lineTo(x, y + 41.5)
+          c.lineTo(x - 32, y)
+          c.closePath()
+          c.fill()
+        }
+      c.globalAlpha = 1
+      for (const [offset, color, width] of [
+        [2, '#ffe3a77a', 3],
+        [0, '#352019d9', 2.55],
+      ]) {
+        c.strokeStyle = color
+        c.lineWidth = width
+        for (let i = -300; i < 1100; i += 83) {
+          line(c, 0, i + offset, w, i + 332 + offset)
+          line(c, 0, i + offset, w, i - 332 + offset)
+        }
       }
-      for (let x of [5, 85, 171, 251]) {
-        c.lineWidth = 10
-        line(c, x, 0, x, h)
+      for (const [thickness, offset, color] of [
+        [14, 2, '#40211354'],
+        [11, 0, '#271c1a'],
+        [7, 0, '#735133'],
+        [4, 1, '#38261d'],
+        [1, -3, '#edc484'],
+      ]) {
+        c.lineWidth = thickness
+        c.strokeStyle = color
+        for (let x of [5, 85, 171, 251]) line(c, x + offset, 0, x + offset, h)
+        for (let y of [6, 220, 531, 760]) line(c, 0, y + offset, w, y + offset)
       }
-      for (let y of [6, 220, 531, 760]) {
-        c.lineWidth = 9
-        line(c, 0, y, w, y)
-      }
+      for (let x of [85, 171])
+        for (let y of [220, 531]) {
+          c.fillStyle = '#50341c'
+          c.beginPath()
+          c.arc(x, y, 8, 0, tau)
+          c.fill()
+          c.fillStyle = '#f0cc89'
+          c.beginPath()
+          c.arc(x - 2, y - 2, 3.6, 0, tau)
+          c.fill()
+        }
       fleck(c, w, h, 12000, 0.36)
       c.globalCompositeOperation = 'destination-in'
       c.beginPath()

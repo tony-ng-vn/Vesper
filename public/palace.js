@@ -260,7 +260,7 @@ export function palace({
         rod(x, 6.12, -11.6, 0.06, 3.02, 0.11)
         arc(x, 6.88, -11.55, 0.91, 0.059, 0.11, frame, 10)
       }
-      decal(sign(d > 0 ? 'Clock Court' : 'The Mint'), 0, 5.15, -11.04, 3.74, 0.59)
+      decal(sign(d > 0 ? 'Clock Court' : 'The Mint'), 0, 5.15, -10.88, 3.74, 0.59)
     }
     reset()
     // Silk canopy with a sewn scalloped edge. The pleats open from one
@@ -327,7 +327,7 @@ export function palace({
       }
       arc(x, height - 0.73, -9.221, w * 0.425, 0.082, 0.14, gold, 16)
     }
-    decal(sign('CARD SALON'), 0, 4.65, -9.27, 2.92, 0.51)
+    decal(sign('CARD SALON'), 0, 4.72, -8.99, 2.92, 0.51)
     for (const d of sides) {
       decal(tex.banner, d * 9.84, 6.87, -9.764, 1.67, 6.04)
       glow(d * 8.68, 7.63, -9.19, 6.2, 0xffdc9e, 0.29)
