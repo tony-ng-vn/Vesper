@@ -3,7 +3,8 @@ import { lanternPlan } from '../public/lantern.js'
 import { formulaPlan, lightPlan } from '../public/deduction.js'
 // All arithmetic and memory tests start from the displayed problem, not the
 // engine's answer, solution bits, private number or randomized code.
-import { lineTotals, seenTiles, oracleTests, codeOptions, codeGroups } from '../public/patterns.js'
+import { lineTotals, seenTiles, oracleTests } from '../public/patterns.js'
+import { nextProbe } from '../public/code-probes.js'
 import { best, choose, ids, numbers, range, sum, tiles } from './bots-common.js'
 const countries = new Intl.DisplayNames('en', { type: 'region' })
 function flagName(glyph) {
@@ -101,22 +102,6 @@ function hunt(v, { expert }) {
   if (plan) return choose(expert ? plan.picks : plan.possible)
 }
 
-function code(v) {
-  const order = v.id === 'order',
-    current = v.strip.map((c) => +c.text).filter(Boolean)
-  const possible = codeOptions(v.id, v.log)
-  const allowed = possible.filter((c) => current.every((x, i) => c[i] === x))
-  if (!allowed.length) return ids(v)[0]
-  if (!v.log.length) {
-    const start = v.id === 'lock' ? [1, 2, 3] : allowed[0]
-    return start[current.length]
-  }
-  const move = best(allowed, (c) => {
-    const freq = codeGroups(c, possible, order)
-    return -freq.reduce((t, n) => t + n * n, 0)
-  })
-  return move[current.length]
-}
 function pathToExit(v) {
   const board = tiles(v)
   const stars = v.id === 'constellation',
@@ -206,7 +191,7 @@ export function puzzle(v, ctx) {
     case 'cipher':
     case 'lock':
     case 'order':
-      return code(v)
+      return nextProbe(v)
     case 'relay':
     case 'eclipse':
       return choose(lightPlan(tiles(v)))
