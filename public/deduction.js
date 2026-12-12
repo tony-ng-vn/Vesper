@@ -110,3 +110,49 @@ export function formulaPlan(hint, h, expert = true, proof, forced) {
     visit((1 << h.length) - 1, n, value, undefined, pending, total === '—' ? '' : total)
   return first
 }
+
+// On a five-in-a-row board each unblocked three defines a pair of gaps.
+// Playing one threatens the other. Two different windows may point to
+// the same gap, so a double threat needs two distinct finishing cells.
+// Use after checking both sides for an immediate win.
+export function fiveThreats(board, n, seat) {
+  const gaps = new Map()
+  function connect(a, b) {
+    if (!gaps.has(a)) gaps.set(a, new Set())
+    gaps.get(a).add(b)
+  }
+  for (const [dx, dy] of [
+    [1, 0],
+    [0, 1],
+    [1, 1],
+    [-1, 1],
+  ]) {
+    const step = dx + n * dy
+    scan: for (let k = 0; k < board.length; k++) {
+      const x = (k % n) + 4 * dx
+      if (x < 0 || x >= n || k + 4 * step >= board.length) continue
+      let a = -1,
+        b = -1
+      for (let j = k; j <= k + 4 * step; j += step) {
+        if (board[j] === seat) continue
+        if (board[j] !== -1 || b !== -1) continue scan
+        if (a < 0) a = j
+        else b = j
+      }
+      if (b < 0) continue
+      connect(a, b)
+      connect(b, a)
+    }
+  }
+  // The guest can occupy a gap, or create a threat that forces the
+  // rival's fork to double as a block. Neither requires a hidden stone.
+  function fork(occupied = -1, forced = -1) {
+    for (const [k, ends] of gaps) {
+      if (k === occupied || (forced >= 0 && forced !== k)) continue
+      if (ends.size - Number(ends.has(occupied)) >= 2)
+        return [k, ...[...ends].filter((j) => j !== occupied).slice(0, 2)]
+    }
+  }
+  const finish = (k) => gaps.get(k)?.values().next().value
+  return { fork, finish }
+}
