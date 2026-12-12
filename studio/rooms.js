@@ -3,6 +3,7 @@ import { chromium } from 'playwright-core'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { createCanvas, loadImage } from '@napi-rs/canvas'
 import { rooms } from '../public/plan.js'
+import { mapThumbnails } from './room-thumbnails.js'
 const b = await chromium.launch({
   executablePath: process.env.CHROME || '/usr/bin/chromium',
   args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
@@ -61,6 +62,7 @@ try {
     ctx.imageSmoothingQuality = 'high'
     ctx.drawImage(await loadImage(frame), 0, 0, 416, 242)
     writeFileSync('public/materials/rooms/' + r.id + '.webp', c.toBuffer('image/webp', 88))
+    await mapThumbnails(r.id)
     console.log(r.id)
     if (errors.length) throw Error(errors.join('\n'))
   }

@@ -1062,6 +1062,17 @@ function resume() {
   else if (roomAt(me.x, me.z)?.id === 'promenade') dispatch('visit', 'orangery')
   else toast('Approach a table or select a destination on the map.')
 }
+// Match the four columns and seven rows in .directory .floor. A
+// cover-cropped image must be wide enough to fill the card's height
+// too. Keep the full view as the fallback and for dense displays.
+const mapSizes =
+  '(max-width: 650px) max(98px, min(135px, 14dvh), calc(24vw - 9px)), ' +
+  'min(197px, max(106px, 15dvh, calc(24vw - 20px))), 197px'
+function mapImage(id) {
+  const path = '/materials/rooms/' + id
+  const choices = path + '-208.webp 208w, ' + path + '-368.webp 368w, ' + path + '.webp 416w'
+  return '<img alt="" sizes="' + mapSizes + '" srcset="' + choices + '" src="' + path + '.webp">'
+}
 function mapView() {
   let r = roomAt(me.x, me.z)
   panel(
@@ -1087,9 +1098,7 @@ function mapView() {
             '"' +
             (a === r ? ' aria-current="location"' : '') +
             '>' +
-            (a.id === 'vault' && !data.me.open
-              ? ''
-              : '<img alt="" src="/materials/rooms/' + a.id + '.webp">') +
+            (a.id === 'vault' && !data.me.open ? '' : mapImage(a.id)) +
             '<small>' +
             ('S' + setting(a.id).season + ' · ' + a.roman) +
             '</small><span>' +
@@ -1104,6 +1113,14 @@ function mapView() {
         button('Survival table', 'sit', 'crown'),
       ),
     'widepanel directory',
+  )
+  // Retry the full view when a compact file is absent on an older host.
+  modal.querySelector('.floor').addEventListener(
+    'error',
+    (e) => {
+      if (e.target.matches('img[srcset]')) e.target.removeAttribute('srcset')
+    },
+    true,
   )
 }
 function journal(page = 'tables') {
