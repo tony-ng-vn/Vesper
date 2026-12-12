@@ -204,3 +204,51 @@ test('one hundred disjoint middle departures and returning owners do not retrans
   // Two moves to the back plus a gesture should cost far less than 100 rosters.
   assert.ok(clientA.bytes < full * 6)
 })
+
+test('An evolving scoreboard stays private through reconnects, switched owners, withdrawals and a new draw', () => {
+  const send = createDelivery()
+  const a = client(send),
+    b = client(send),
+    legacy = client(send, 4)
+  const season = {
+    key: 'ABCD',
+    phase: 'main',
+    day: 1,
+    running: true,
+    members: Array.from({ length: 12 }, (_, i) => ({
+      id: 'member-' + i,
+      name: 'Guest ' + i,
+      seed: i + 1,
+      pieces: 5,
+    })),
+    tables: [{ score: [0, 0], names: ['Guest 0', 'Guest 1'] }],
+    ready: [],
+    sheet: { desk: null },
+  }
+  const state = { now: 0, me: { id: 'a' }, season }
+  const check = (peer, s) => {
+    peer.send('state', s)
+    assert.deepEqual(peer.state, JSON.parse(JSON.stringify(s)))
+  }
+  for (let n = 0; n < 60; n++) {
+    state.now++
+    season.tables[0].score[n % 2]++
+    if (n === 5) season.members[0].pieces++
+    if (n === 6) season.sheet.desk = { report: 'One private observation' }
+    if (n === 9) season.ready.push('member-1')
+    if (n === 14) season.bottom = ['member-7', 'member-4']
+    if (n === 16) delete season.bottom
+    if (n === 21) season.ready.length = 0
+    check(a, state)
+    check(legacy, state)
+    check(b, { ...state, me: { id: 'b' }, season: { ...season, sheet: { desk: null } } })
+  }
+  assert.ok(a.bytes * 4 < legacy.bytes)
+  assert.deepEqual(a.snapshots[0].season.tables[0].score, [1, 0])
+  assert.equal(b.state.season.sheet.desk, null)
+  a.send('welcome', {})
+  check(a, state)
+  check(a, { ...state, me: { id: 'b' }, season: { ...season, sheet: null } })
+  check(a, { ...state, season: null })
+  check(a, { ...state, season: { key: 'EFGH', tables: [] } })
+})
