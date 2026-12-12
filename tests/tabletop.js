@@ -137,6 +137,26 @@ for (const id of ['race', 'risk', 'draw', 'twenty']) {
   s.pot = s.rolls.reduce((a, b) => a + b, 0)
   add(s, 'long')
 }
+{
+  const s = start('stairs', ['Alexandra', 'Montgomery'])
+  for (let rank = 1; rank <= 8; rank++) {
+    assert.ok(play(s, 0, String(rank)))
+    assert.ok(play(s, 1, String((rank % 8) + 1)))
+  }
+  assert.equal(s.winner, 0)
+  add(s, 'first-seat')
+  add(s, 'second-seat', 1)
+  add(s, 'timeout-seat', 1, { summary: 'Turn timed out' })
+}
+{
+  const s = start('formula', ['Alexandra', 'Montgomery'])
+  s.h[0] = [1, 3, 3, 7, 7]
+  add(s, 'duplicates')
+}
+for (const id of ['oracle', 'relay', 'mill']) {
+  const s = start(id, ['Alexandra', 'Montgomery'])
+  add(s, 'waiting', 1)
+}
 if (process.env.NO_MATERIALS) await page.route('**/materials/**', (r) => r.abort())
 page.on('pageerror', (e) => errors.push(e.message))
 page.setDefaultTimeout(90000)
@@ -165,6 +185,30 @@ await page.route('**/main.js', async (route) => {
     if(root.scrollWidth>root.clientWidth+2)record('overflow', root.scrollWidth-root.clientWidth)
     const acts=all('[data-do="act"]')
     if(!m.play && acts.length)record('inactive hand')
+    const timer=root.querySelector('#timer')
+    if(timer && (!timer.matches('[role=timer][aria-live=off]')||
+      timer.closest('[role=status]')?.getAttribute('aria-atomic')!=='false'))record('live timer')
+    const note=root.querySelector('.dealer-note')
+    if(note && (m.log.length||!m.play||m.over))record('stale dealer note')
+    if(step==='start'&&m.id==='lock'&&!note?.textContent.includes('Repeats are allowed'))record('lock guidance')
+    if(step==='start'&&m.id==='cipher'&&!note?.textContent.includes('No repeats'))record('cipher guidance')
+    if(step==='sealed'&&m.id==='dice'&&root.querySelector('.hint')?.textContent!=='Discarded die')record('stale discard')
+    if(step==='waiting'&&m.id==='oracle'&&(root.querySelector('.reverse')||root.textContent.includes('Guess or ask')))record('stale guess')
+    if(step==='duplicates'&&new Set(acts.map(a=>a.getAttribute('aria-label'))).size!==5)record('ambiguous digits')
+    if(m.id==='relay'||m.id==='eclipse') {
+      for(const [i,tile] of all('.grid .cell').entries()) {
+        const lit=m.cells[i].text==='☀'
+        if(tile.getAttribute('aria-pressed')!==String(lit)||!tile.getAttribute('aria-label')?.endsWith(lit?' Lit':' Unlit'))record('light state',i)
+      }
+    }
+    if(m.id==='stairs'&&m.over) {
+      const last=root.querySelector('.last-play > div')?.textContent
+      const ended=step==='timeout-seat'
+      const score=m.seat ? [...m.score].reverse() : m.score
+      const expected=ended?m.summary:score.join(' – ')
+      if(root.querySelector('.matchTitle [role=status]')?.textContent.trim()!==expected)record('score perspective')
+      if(ended ? last : last!==m.log[0])record('last play')
+    }
     if(m.sealed != null && !m.over && !root.querySelector('.committed,.sealed-rack,.matchTitle'))record('unmarked seal')
     if(step==='timeout'&&!root.querySelector('.royal-condition').textContent.includes('Both turns timed out'))record('timeout')
     if(step==='line'&&all('.connected').length!==5)record('winning line')
@@ -196,7 +240,7 @@ await page.route('**/main.js', async (route) => {
     }
     if(m.play && !root.querySelector('[data-do=hideCards]') &&
        acts.map(a=>a.dataset.v).sort().join('|')!==m.actions.map(a=>a.id).sort().join('|')) record('incorrect actions')
-    const targets=acts.concat(all('.regalia [data-do=autoplay],.regalia [data-do=rematch],.regalia [data-do=review],.regalia [data-do=dismiss],[data-do=hideCards]'))
+    const targets=acts.concat(all('.regalia [data-do=autoplay],[data-do=rematch],[data-do=review],[data-do=dismiss],[data-do=again],[data-do=hideCards]'))
     for(const el of targets){
        const rect=r(el)
        if(rect.left<-.5||rect.top<-.5||rect.right>innerWidth+.5||rect.bottom>innerHeight+.5){
@@ -216,6 +260,8 @@ await page.route('**/main.js', async (route) => {
       const bottom=root.querySelector('.seatBottom button')
       if(bottom && r(bottom).bottom>innerHeight+.5)record('scroll to menu',Math.round(r(bottom).bottom-innerHeight))
       if(acts.some(a=>Math.min(r(a).width,r(a).height)<23.9))record('small target')
+      if(innerWidth===390&&innerHeight===844&&!['five','blind','seven'].includes(m.id)
+        &&acts.some(a=>Math.min(r(a).width,r(a).height)<43.9))record('phone touch target')
       const tools=all('.matchTitle,.seatBottom,.hint,.hand,.grid .axis,.grid .sum-mark,.felt p,.seatTop .row')
       for(const [i,left] of tools.entries()){
         const a=r(left)
