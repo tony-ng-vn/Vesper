@@ -72,6 +72,32 @@ const partners = new Set([
   'maze',
   'eclipse',
 ])
+// A forgiving opponent can miss a plan without throwing away an obvious
+// result. Use the normal House assessment for these visible decisions.
+function mayImprovise(v) {
+  switch (v.id) {
+    case 'twenty':
+      return v.seat === 0
+    case 'draw':
+      return v.seat !== 1 || v.round !== 4
+    case 'risk':
+      return v.seat !== 1 || v.round !== 3
+    case 'race':
+      return (
+        (v.seat !== 1 || v.round !== 12) &&
+        v.score[v.seat] + v.strip.reduce((n, c) => n + Number(c.text), 0) < 30
+      )
+    case 'claim':
+      return v.round !== 6
+    case 'doubt':
+      return false
+    case 'dice':
+      return !v.actions.some((a) => v.actions.filter((b) => a.label === b.label).length >= 3)
+    default:
+      return true
+  }
+}
+
 export function decide(v, skill, prior = [], pact) {
   if (!v.play || !v.actions.length) return
   if (v.actions.length === 1) return v.actions[0].id
@@ -80,7 +106,11 @@ export function decide(v, skill, prior = [], pact) {
   const ctx = { prior, pact, expert, relaxed, nerve: profile.get(v.names[v.seat]) ?? 0 }
   if (relaxed && !(v.of === 5 && v.cells) && Math.random() < 0.4) {
     const moves = v.actions.filter((a) => a.id !== 'back')
-    if (moves.length) return choose(moves).id
+    if (moves.length && mayImprovise(v)) {
+      const casual = choose(moves).id
+      if (!['five', 'blind', 'stack'].includes(v.id)) return casual
+      ctx.casual = casual
+    }
   }
   const choice = duel(v, ctx) ?? board(v, ctx) ?? puzzle(v, ctx)
   return choice == null ? undefined : String(choice)

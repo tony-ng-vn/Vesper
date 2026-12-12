@@ -37,7 +37,7 @@ function structure(n) {
   return graph
 }
 
-function line(v, { prior, expert, relaxed }) {
+function line(v, { prior, expert, relaxed, casual }) {
   const n = v.cols,
     plan = structure(n),
     { rows, goal, middle } = plan,
@@ -57,14 +57,17 @@ function line(v, { prior, expert, relaxed }) {
   const stride = b.length
   const scores = new Float64Array(stride * 2)
   const gaps = new Int16Array(stride * 2).fill(-1)
+  const gomoku = expert && v.id === 'five'
+  // In Gomoku, value crossing three-in-a-row threats over a single easily
+  // blocked four. An immediate win or forced defence still comes first.
   function add(index, owned, gap) {
     if (scores[index] === 1e7) return
     if (owned === goal - 1) scores[index] = 1e7
     else if (owned === goal - 2) {
       if (gaps[index] === -1) gaps[index] = gap
       else if (gaps[index] !== gap) gaps[index] = -2
-      scores[index] += 500
-    } else scores[index] += owned === goal - 3 ? 34 : owned ? 4 : 0.6
+      scores[index] += gomoku ? 290 : 500
+    } else scores[index] += owned === goal - 3 ? (gomoku ? 70 : 34) : owned ? 4 : 0.6
   }
   rows: for (const row of rows) {
     let own = 0,
@@ -89,13 +92,17 @@ function line(v, { prior, expert, relaxed }) {
       if (!own) add(k + stride, rivals, gap)
     }
   }
+  if (casual !== undefined && !scores.includes(1e7)) return casual
   const threat = (i) => scores[i] + (gaps[i] === -2 && scores[i] !== 1e7 ? 22000 : 0)
   return best(
     ids(v),
     (k) => {
       const defense = threat(k + stride)
       // A rival cannot cover its own stone, but removing it can stop a line.
-      const cover = stack && b[k] >= 0 ? Math.min(400, defense * 0.68) : defense * (expert ? 0.9 : 0.76)
+      const cover =
+        stack && b[k] >= 0
+          ? Math.min(400, defense * 0.68)
+          : defense * (gomoku ? 0.44 : expert ? 0.9 : 0.76)
       return threat(k) + cover - middle[k]
     },
     expert ? 0.95 : 2.6,
@@ -481,7 +488,48 @@ function morris(v, { expert, prior }) {
     if (v.score[seat] === 3) return range(b.length).filter((j) => values[j] === '·')
     return graph[k].filter((j) => b[j] === -1)
   }
+  // A pair in a row matters immediately only if another counter can
+  // complete it without breaking up the pair. Account for both reserve
+  // placement and the freedom to fly once only three stones remain.
+  function strategy(k) {
+    let value = 0,
+      mobility = 0,
+      theirs = 0
+    const rival = 1 - seat
+    const removing = b[k] === -1
+    const canFly = [v.score[0] === 3, v.score[1] === 3]
+    if (removing) canFly[rival] = v.score[rival] === 4
+    else if (v.round <= 18) canFly[seat] = v.score[seat] === 2
+    for (const row of triples) {
+      let own = 0,
+        enemy = 0,
+        gap
+      for (const cell of row) {
+        if (b[cell] === seat) own++
+        else if (b[cell] === rival) enemy++
+        else gap = cell
+      }
+      if (own && enemy) continue
+      if (own === 3 && row.includes(k)) value += 125
+      if (own + enemy !== 2) continue
+      const p = own ? seat : rival
+      const placement = v.round + (own ? 2 : 1) <= 18
+      const close = placement || canFly[p] || graph[gap].some((j) => b[j] === p && !row.includes(j))
+      value += own ? (close ? 12 : 2) : close ? -37 : -2
+    }
+    for (let a = 0; a < b.length; a++)
+      if (b[a] >= 0) {
+        for (const j of graph[a])
+          if (b[j] === -1) {
+            if (b[a] === seat) mobility++
+            else theirs++
+          }
+      }
+    if (v.round >= 18 && !theirs && !canFly[rival]) return 1000
+    return value + 0.54 * (mobility - theirs) + graph[k].length * 0.32
+  }
   function millEdge(k) {
+    if (expert) return strategy(k)
     let edge = 0
     for (const triplet of triples) {
       let own = 0,
