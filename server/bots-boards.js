@@ -1,3 +1,4 @@
+import { fenceMoves } from '../public/fence.js'
 import { fiveThreats, pathPairing } from '../public/deduction.js'
 import { herd } from './bots-herd.js'
 import { best, ids, range, sum, tiles, position } from './bots-common.js'
@@ -383,56 +384,9 @@ function sow(v, { expert }) {
   return best(ids(v), (k) => turn(b, pits.indexOf(k), depth, -Infinity, Infinity), expert ? 0 : 0.7)
 }
 
-const edges = range(24).map((k) => 2 * k + 1)
-const boxes = range(9)
-  .map((i) => 8 + (i % 3) * 2 + Math.floor(i / 3) * 14)
-  .map((k) => sum([k - 1, k + 1, k - 7, k + 7].map((j) => 1 << ((j - 1) / 2))))
-const adjacentBox = edges.map((_, i) => boxes.filter((mask) => mask & (1 << i)))
 function fence(v, { expert }) {
-  const options = ids(v).map((k) => (k - 1) / 2)
-  if (options.length > (expert ? 13 : 10)) {
-    const mask = sum(options.map((k) => 1 << k))
-    return edges[
-      best(options, (k) => {
-        const next = mask ^ (1 << k)
-        let scored = 0,
-          gifts = 0
-        for (const box of adjacentBox[k]) {
-          const open = box & next
-          if (!open) scored++
-          else if (!(open & (open - 1))) gifts++
-        }
-        return scored ? 10 * scored + gifts : -gifts
-      })
-    ]
-  }
-
-  // Only open edges matter. Renumber them in action order so all at most
-  // 8192 endgames fit in a small contiguous table. Removing a bit always
-  // leaves a smaller index, so the continuation is already solved.
-  const local = options.map((k) =>
-    adjacentBox[k].map((box) =>
-      options.reduce((mask, j, i) => (box & (1 << j) ? mask | (1 << i) : mask), 0),
-    ),
-  )
-  const full = (1 << options.length) - 1
-  const value = new Int8Array(full + 1)
-  function evaluate(state, k) {
-    const next = state ^ (1 << k)
-    const sides = local[k]
-    const scored = Number(!(sides[0] & next)) + Number(sides.length === 2 && !(sides[1] & next))
-    // Completing a box keeps the turn, even on a double closure.
-    return scored ? scored + value[next] : -value[next]
-  }
-  for (let state = 1; state < full; state++) {
-    let score = -10
-    for (let bits = state; bits; bits &= bits - 1) {
-      const k = 31 - Math.clz32(bits & -bits)
-      score = Math.max(score, evaluate(state, k))
-    }
-    value[state] = score
-  }
-  return edges[options[best(range(options.length), (k) => evaluate(full, k))]]
+  const moves = fenceMoves(ids(v), expert ? 13 : 10)
+  return best(moves, ({ net, gain, gifts }) => net ?? (gain ? 10 * gain + gifts : -gifts))?.id
 }
 
 const cubeMemo = new Map()
