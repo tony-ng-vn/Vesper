@@ -140,6 +140,17 @@ test('Sealed actions, participant access, duplicate rejection, opt-in and privat
   assert.equal(mine.events[0].id, '6')
   assert.deepEqual(mine.events[0].after.reveal.ranks, [6, 4])
   assert.equal(playerRecord(row, 'stranger'), null)
+  // Unsealed legacy imports can contain a damaged event or a stale
+  // unfiltered list on the header. Neither belongs in the guest response.
+  const damaged = {
+    ...row,
+    header: { ...row.header, events: row.body.events },
+    body: { events: [null, ...row.body.events, { seat: '0' }, { seat: 2 }] },
+  }
+  assert.deepEqual(playerRecord(damaged, 'a'), { ...mine, partial: true })
+  assert.equal(playerRecord({ ...damaged, body: undefined }, 'a').events, undefined)
+  assert.equal(playerRecord({ ...damaged, owners: 'a' }, 'a'), null)
+  assert.equal(playerRecord({ ...damaged, body: {} }, 'a'), null)
   const train = [...decisions(row)]
   assert.equal(train.length, 1)
   assert.equal(train[0].seat, 0)
