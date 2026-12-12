@@ -150,7 +150,6 @@ let data = {},
   chosen = '',
   prevLoc = '',
   toastTime,
-  compass = '',
   nearKey = '',
   lastSent = '',
   lastNet = 0,
@@ -411,7 +410,39 @@ function saveCamera() {
 
 let lastRest, lastHolding
 let hudKey = '',
-  socialStamp = ''
+  focusRect,
+  lastHeading
+const focusButton = $('#focus')
+function invalidatePrompt() {
+  focusRect = undefined
+  hudKey = ''
+}
+if ('ResizeObserver' in window) new ResizeObserver(invalidatePrompt).observe(focusButton)
+window.addEventListener('resize', invalidatePrompt)
+
+// One physical tape with an extra 75° on either side of north. Move it
+// continuously, including during the turn into a chair.
+const compass = $('#compass div')
+function turnCompass(yaw) {
+  if (yaw === lastHeading) return
+  lastHeading = yaw
+  if (!compass.firstElementChild) {
+    const names = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
+    const ticks = document.createDocumentFragment()
+    for (let i = -10; i <= 58; i++) {
+      const tick = document.createElement('i')
+      tick.style.left = i * 7.5 * 0.76 + '%'
+      if (i % 6 === 0) {
+        tick.className = 'dir'
+        tick.textContent = names[((i + 48) % 48) / 6]
+      }
+      ticks.appendChild(tick)
+    }
+    compass.appendChild(ticks)
+  }
+  const angle = ((((-yaw * 180) / Math.PI) % 360) + 360) % 360
+  compass.style.transform = 'translate3d(' + -angle * 0.76 + '%,0,0)'
+}
 let roomsOnly = false,
   unavailable = false,
   accessKey = ''
@@ -489,7 +520,7 @@ function roomAccess(r) {
     actions(button(icon('map') + ' Map', 'map'), button(icon('book') + ' Journal', 'book'))
   near = current || table(seated()?.table || r.games[0])
 }
-function frame(now, r) {
+function frame(now, r, pose, heading = me.yaw, castMoved = false) {
   if (soundscape && !settings.muted && !document.hidden && !film.open)
     soundscape.update(r.id, me, !mode, data.match, clockNow())
   if (!painted) {
@@ -555,10 +586,7 @@ function frame(now, r) {
   }
   if (roomsOnly) return roomAccess(r)
   const viewKey = [
-    me.x,
-    me.z,
-    me.yaw,
-    me.pitch,
+    pose ?? [me.x, me.z, heading, me.pitch],
     innerWidth,
     innerHeight,
     walkingTo()?.x,
@@ -566,29 +594,13 @@ function frame(now, r) {
     !!data.lobby,
     data.season?.day,
     data.me.open,
-    socialStamp,
     cursor?.id,
   ].join('/')
-  if (viewKey === hudKey) return
+  if (!castMoved && viewKey === hudKey) return
   hudKey = viewKey
-  let coords = String(Math.round((-me.yaw * 180) / Math.PI))
-  if (compass !== coords) {
-    compass = coords
-    let a = Number(coords),
-      s = ''
-    for (let i = Math.floor(a / 7.5) - 10; i <= Math.ceil(a / 7.5) + 10; i++) {
-      let k = ((i % 48) + 48) % 48
-      s +=
-        '<i style="left:' +
-        (i * 7.5 - a) * 0.76 +
-        '%" class="' +
-        (k % 6 ? '' : 'dir') +
-        '">' +
-        (k % 6 ? '' : ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][k / 6]) +
-        '</i>'
-    }
-    $('#compass div').innerHTML = s
-  }
+  // Read only after a resize or prompt change, before writing marker styles.
+  focusRect ??= focusButton.getBoundingClientRect()
+  turnCompass(heading)
   let best = 99
   const lastNear = near
   near = null
@@ -602,7 +614,6 @@ function frame(now, r) {
     y + h <= innerHeight - (innerHeight <= 560 ? 57 : 93) &&
     !blocked.some((rect) => Math.abs(rect.x - x) < rect.w + w && Math.abs(rect.y - y) < rect.h + h)
   const avoid = (x, y, w, h) => blocked.push({ x, y, w, h })
-  const focusRect = $('#focus').getBoundingClientRect()
   if (focusRect.width)
     avoid(
       innerWidth / 2,
@@ -755,7 +766,7 @@ function frame(now, r) {
             '</span></button>'
           : ''
     // Re-evaluate clearance once after the prompt changes size.
-    hudKey = ''
+    invalidatePrompt()
   }
 }
 function sync() {
@@ -2510,11 +2521,13 @@ socket.on('welcome', ({ token, catalog, feed }) => {
 onStream(socket, (event, data) => (event === 'people' ? receivePeople(data) : receiveState(data)))
 function receivePeople(a) {
   life.peers(list, a)
-  const chairsChanged = list.map((g) => g.rest).join() !== a.map((g) => g.rest).join()
+  const chairsChanged =
+    mode === 'seating' &&
+    (list.length !== a.length || a.some((p, i) => p.rest !== list[i].rest || p.id !== list[i].id))
   list = a
-  if (chairsChanged && mode === 'seating') life.seating()
+  if (chairsChanged) life.seating()
   if (mode === 'lobby') inviteList()
-  socialStamp = a.map((p) => [p.id, p.x, p.z, p.name, p.playing, p.rest, p.motion?.at].join()).join('|')
+  hudKey = ''
   people(a.filter((p) => p.id !== data.me?.id))
 }
 socket.on('notice', toast)
