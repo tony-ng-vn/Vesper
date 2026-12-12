@@ -1,27 +1,28 @@
 import { wire } from '../public/stream.js'
 
-// Keep the unchanged prefix and suffix across a join or departure.
-// Apply a single membership edit before sending updates for surviving seats.
-// A complete reorder or unknown baseline receives a complete snapshot.
+// A reconnect can remove an owner from the middle and add them back at
+// the tail in one broadcast. Preserve each run of unchanged IDs between
+// edits. Emit edits left to right, with indices in the new order.
 function roster(before, after) {
   if (!before) return null
-  let start = 0,
-    end = after.length,
-    oldEnd = before.length
-  while (start < end && start < oldEnd && before[start].id === after[start].id) start++
   const changes = []
-  if (start < end || start < oldEnd) {
-    while (start < end && start < oldEnd && before[oldEnd - 1].id === after[end - 1].id) {
-      end--
-      oldEnd--
-    }
-    if (!start && end === after.length) return null
-    changes.push([start, oldEnd - start, after.slice(start, end)])
-  }
+  let old = 0,
+    start = 0,
+    indices
   for (let i = 0; i < after.length; i++) {
-    if (i >= start && i < end) continue
-    const a = before[i < start ? i : i + oldEnd - end],
-      b = after[i]
+    const b = after[i]
+    if (!indices && b.id !== before[old]?.id) {
+      indices = new Map()
+      for (let k = old; k < before.length; k++) indices.set(before[k].id, k)
+    }
+    const k = indices ? indices.get(b.id) : i
+    if (k === undefined || k < old) continue
+    if (k !== old || start !== i) changes.push([start, k - old, after.slice(start, i)])
+    const a = before[k]
+    old = k + 1
+    start = i + 1
+    const moved = a.x !== b.x || a.z !== b.z || a.yaw !== b.yaw
+    const motion = a.motion !== b.motion && JSON.stringify(a.motion) !== JSON.stringify(b.motion)
     if (
       a.name !== b.name ||
       a.color !== b.color ||
@@ -29,11 +30,16 @@ function roster(before, after) {
       a.busy !== b.busy ||
       a.rest !== b.rest ||
       a.holding !== b.holding ||
-      (a.motion !== b.motion && JSON.stringify(a.motion) !== JSON.stringify(b.motion))
-    )
-      changes.push([i, b])
-    else if (a.x !== b.x || a.z !== b.z || a.yaw !== b.yaw) changes.push([i, b.x, b.z, b.yaw])
+      motion
+    ) {
+      const patch = {}
+      for (const key in b) if (key === 'motion' ? motion : a[key] !== b[key]) patch[key] = b[key]
+      changes.push([i, patch])
+    } else if (moved) changes.push([i, b.x, b.z, b.yaw])
   }
+  if (!start && (after.length || before.length)) return null
+  if (old !== before.length || start !== after.length)
+    changes.push([start, before.length - old, after.slice(start)])
   return changes
 }
 
