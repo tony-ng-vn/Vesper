@@ -1293,21 +1293,43 @@ function wall(k) {
   const shared = r && r.id !== 'orangery' && r.id !== 'promenade'
   const center = shared ? -11.88 : -12
   const thickness = shared ? 0.24 : 0.48
+  const halfDoor = 2.48,
+    wallSpan = 11.98 - halfDoor
   for (let side of [-1, 1]) {
-    box(7.23 * side, H / 2, center, 9.5, H, thickness, cold ? 0x515866 : 0x756962)
+    box(
+      (halfDoor + wallSpan / 2) * side,
+      H / 2,
+      center,
+      wallSpan,
+      H,
+      thickness,
+      cold ? 0x515866 : 0x756962,
+    )
     if (domestic) {
       residenceWall(side, k)
       continue
     }
-    for (let h of [0.18, 0.42, 4.86, 5.12, H - 0.5])
+    // Run the mouldings from the face of the masonry to the existing
+    // nose. The side walls butt into the end walls. Every course owns
+    // its own height interval, including at the foot of each jamb.
+    const back = 11.76,
+      front = 11.425,
+      end = k % 2 ? front : back
+    for (const [low, upper, finish] of [
+      [0, 0.34, iron],
+      [0.34, 0.5, brass],
+      [4.78, 4.94, iron],
+      [5.04, 5.2, brass],
+      [H - 0.58, H - 0.42, iron],
+    ])
       box(
-        7.23 * side,
-        h,
-        -11.65,
-        9.5,
-        h === 0.18 ? 0.36 : 0.16,
-        0.45,
-        h === 0.42 || h === 5.12 ? brass : iron,
+        (side * (halfDoor + end)) / 2,
+        (low + upper) / 2,
+        -(front + back) / 2,
+        end - halfDoor,
+        upper - low,
+        back - front,
+        finish,
         1,
       )
     for (let i of [3.15, 9.35]) {
@@ -1373,7 +1395,7 @@ function wall(k) {
   // The lower stairwell has no header above its rising landing.
   const stairs = room.v === -1 && r?.v === -2
   if (lintel < H)
-    box(0, (H + lintel) / 2, stairs ? -12 : center, 5, H - lintel, stairs ? 0.48 : thickness, 0x615245)
+    box(0, (H + lintel) / 2, stairs ? -12 : center, halfDoor * 2, H - lintel, stairs ? 0.48 : thickness, 0x615245)
   const paired = shared && domestic === ['home', 'kitchen', 'dorm'].includes(r.id)
   if (!domestic) arch(0, 2.4 + rise, -11.66, 2.59, 0.36, 0.84, stone, 20, paired)
   if (domestic) {
