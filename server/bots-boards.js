@@ -1,3 +1,4 @@
+import { ledgerMoves } from '../public/ledger.js'
 import { fenceMoves } from '../public/fence.js'
 import { fiveThreats, pathPairing } from '../public/deduction.js'
 import { herd } from './bots-herd.js'
@@ -351,9 +352,15 @@ function ledger(v, { expert }) {
     board[k] = x
     return utility
   }
+  // Preserve the attainable result before breaking ties with the
+  // existing forecast. The other levels keep their shorter search.
+  const legal = ids(v)
+  const proof = expert && ledgerMoves(tiles(v), legal, v.score, v.seat, v.round)
+  const options = proof ? proof.choices.filter((m) => m.score === proof.best).map((m) => m.id) : legal
+  if (options.length === 1) return options[0]
   const depth = expert ? (v.round === 1 ? 4 : 5) : 3
   return best(
-    ids(v),
+    options,
     (k) => (v.seat ? -1 : 1) * turn(k, v.seat, v.round, depth, -Infinity, Infinity),
     expert ? 0 : 0.55,
   )
