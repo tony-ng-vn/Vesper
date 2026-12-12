@@ -43,10 +43,26 @@ const pips = async (p, selector) =>
   p.locator(selector + ' .diceFace').evaluateAll((els) => els.map((e) => e.childElementCount))
 const kept = (p) => pips(p, '.hand.keep-throw .throw-dice')
 const hand = (p) => pips(p, '.hand .die')
+const dress = async (p, index) => {
+  await p.locator('[data-do=profile]:visible').first().click()
+  await act(p, 'wardrobe')
+  const outfit = '[data-do=wear][data-v="' + index + '"]'
+  await p.click(outfit)
+  await p.waitForSelector(outfit + '[aria-pressed=true]')
+  await p.click('.close')
+}
+const portraits = (p) =>
+  p
+    .locator('.score .rival .seat-mask')
+    .evaluateAll((masks) =>
+      masks.map((m) => Number(m.style.getPropertyValue('--mask').match(/guest-(\d+)/)?.[1])),
+    )
 let a, b
 try {
   a = await start(false)
   b = await start(true)
+  await dress(a, 0)
+  await dress(b, 7)
   await a.click('#tools [data-do=settings]')
   await a.selectOption('#travel', 'direct')
   await a.click('.close')
@@ -65,7 +81,11 @@ try {
       await p.waitForSelector('.tabletop[data-game=dice][data-phase=turn] .hand .die')
     first = await hand(a)
     second = await hand(b)
-    if (round === 0) initial = [...second]
+    if (round === 0) {
+      initial = [...second]
+      assert.deepEqual(await portraits(a), [0, 7])
+      assert.deepEqual(await portraits(b), [7, 0])
+    }
     assert.equal(first.length, 4)
     assert.equal(second.length, 4)
     const i = round % 4
@@ -80,6 +100,7 @@ try {
       await resume(b)
       await b.waitForSelector('.hand.keep-throw')
       assert.deepEqual(await kept(b), second)
+      assert.deepEqual(await portraits(b), [7, 0])
       await shoot(b, 'dice-after-reload')
     }
     await a

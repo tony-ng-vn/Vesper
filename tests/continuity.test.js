@@ -925,3 +925,31 @@ test('one delayed group tick distinguishes regular bots, autoplay and guests who
   assert.ok(moves.every((e) => e.rev === 0))
   assert.equal(moves.find((e) => e.source === 'human').id, '7')
 })
+
+test('Seat portraits follow wardrobe colours and keep human seat order across a reconnect', (t) => {
+  const { connect } = run(t)
+  const a = connect(), b = connect(), c = connect()
+  a.send('wardrobe', { id: 7 })
+  b.send('wardrobe', { id: 0 })
+  b.send('join', { code: a.host() })
+  assert.deepEqual(a.state.match.portraits, [7, 0])
+  assert.deepEqual(b.state.match.portraits, [7, 0])
+  assert.equal(c.state.match, null)
+  b.disconnect()
+  assert.deepEqual(b.reconnect().state.match.portraits, [7, 0])
+  c.host({ mode: 'practice' })
+  assert.equal(c.state.match.portraits, undefined)
+})
+
+test('Season portraits leave bot slots empty and work with duplicate styles', (t) => {
+  const { players, key } = tournament(t, { count: 5 })
+  for (const p of players) p.send('wardrobe', { id: 2 })
+  for (const p of players) p.send('ready', { key, phase: 'main', day: 1 })
+  for (const p of players) {
+    const match = p.state.match
+    assert.equal(match.portraits.length, 5)
+    assert.equal(match.portraits[match.seat], 2)
+    assert.equal(match.portraits.filter((v) => v === 2).length, 3)
+    assert.equal(match.portraits.filter((v) => v === null).length, 2)
+  }
+})

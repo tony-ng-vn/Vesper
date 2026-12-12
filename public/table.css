@@ -5456,3 +5456,144 @@ body.still #modal > .panel {
     font-size:clamp(13px,min(2.6vw,4.95dvh),24px);
   }
 }
+/* The mask belongs to a human seat. A small field of their chosen velvet
+   remains behind it while the portrait texture arrives. */
+#inviteList .seat-mask {
+  --head: 32px;
+}
+#inviteList .seat-mask,
+.tabletop .seat-mask {
+  display: block;
+  aspect-ratio: 1;
+  width: var(--head);
+  flex: none;
+  pointer-events: none;
+  border-radius: 50%;
+  background:
+    var(--mask) center 34% / 133% auto no-repeat,
+    radial-gradient(ellipse at 54% 45%, var(--velvet), #1e1612 74%);
+  box-shadow:
+    0 0 0 1px #cba66e,
+    0 0 0 2px #241108,
+    0 1px 0 2px #82653b,
+    0 5px 7px #0803009c;
+}
+.regalia .royal-seat {
+  position: relative;
+}
+.regalia .royal-scores:not(.many) .seat-mask {
+  --head: min(9.4cqw, 8.85cqh, 91px);
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -100%);
+  top: -1.6cqh;
+}
+@media (max-aspect-ratio: 5/4) {
+  .regalia .royal-scores:not(.many) .seat-mask {
+    --head: min(8.2cqw, 4.25cqh, 59px);
+    top: -0.8cqh;
+  }
+}
+.regalia .royal-scores.many .seat-mask {
+  --head: min(3.5cqh, 36px);
+}
+.regalia .royal-scores.many .seat-mask + span {
+  margin-right: auto;
+}
+.inlaid .score .seat-mask {
+  --head: clamp(36px, 5.7dvh, 58px);
+}
+.inlaid .score:not(.group) .rival strong:has(+ .seat-mask) {
+  position: relative;
+  z-index: 1;
+}
+.inlaid .score .rival.you .seat-mask {
+  margin-right: calc(var(--head) * -0.4);
+}
+.inlaid .score .rival:not(.you) .seat-mask {
+  margin-left: calc(var(--head) * -0.4);
+}
+.inlaid .score .rival .seat-mask {
+  margin-top: calc(var(--head) * -0.27);
+}
+
+.inlaid .score:not(.group) .rival:has(.seat-mask) {
+  gap: clamp(5px, 0.7vw, 9px);
+}
+@media (max-width: 849px), (max-height: 600px) {
+  .inlaid .score .seat-mask {
+    --head: min(8.8vw, 4dvh);
+  }
+}
+@media (max-height: 545px), (max-width: 410px) {
+  .regalia .royal-scores.many .seat-mask {
+    display: none;
+  }
+}
+@media (max-height: 545px), (max-width: 359px) {
+  .inlaid .score .seat-mask {
+    display: none;
+  }
+}
+@media (min-width: 365px) and (max-width: 640px) and (orientation: portrait) {
+  .inlaid .score .seat-mask {
+    --head: min(9vw, 5dvh);
+  }
+}
+.regalia .royal-path .prize em {
+  font-size: clamp(12px, 1.83cqh, 18px);
+}
+.regalia .royal-path .prize.own em {
+  color: #301e09;
+  background: linear-gradient(101deg, #bb8041, #ffe4a1 52%, #dda04b);
+  border-radius: 2px;
+  text-shadow: 0 1px #fff3c870;
+  box-shadow:
+    0 1px #614022,
+    0 2px 5px #1b0c0494;
+}
+.regalia .royal-path .prize b {
+  font-size: max(12px, 1em);
+}
+@container (max-height:531px) {
+  .regalia .royal-path .prize.own:after {
+    content: "";
+    display: block;
+    position: absolute;
+    inset: -3px auto auto calc(50% - 4px);
+    border-radius: 1px;
+    width: 7px;
+    height: 7px;
+    background: linear-gradient(115deg, #fff0b8, #ca882a);
+    border: 1px solid #743914;
+    transform: rotate(45deg);
+  }
+}
+@media (max-height: 510px) and (min-aspect-ratio: 5/4) {
+  .regalia .royal-path .prize {
+    width: min(12.6cqh, 6.3cqw);
+    font-size: 5cqh;
+  }
+  .regalia .royal-path .prize .ico {
+    width: 3.75cqh;
+    height: 3.75cqh;
+  }
+}
+/* Keep the right-hand totals off the decorative coins laid on the rail. */
+@media (aspect-ratio > 5/4) {
+  .regalia .royal-scores.many {
+    padding-inline: 13% !important;
+    column-gap: 42%;
+  }
+}
+/* The largest raise has six rows plus the call. Keep the 44px choices
+   and take the extra breathing room out of the felt at laptop heights. */
+@media (min-width: 650px) and (min-height: 746px) and (max-height: 810px) {
+  #modal .inlaid[data-game='doubt'] .felt {
+    gap: 9px;
+    padding-block: 23px;
+  }
+  #modal .inlaid[data-game='doubt'] .hand {
+    row-gap: 4px;
+  }
+}

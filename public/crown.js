@@ -2,7 +2,21 @@
 // projects one seat's view, including the last publicly resolved prize.
 export function crownTable(
   m,
-  { where, esc, button, actions, icon, learn, rules, season, heading, again, seatAvailable, atChair },
+  {
+    where,
+    esc,
+    button,
+    actions,
+    icon,
+    learn,
+    rules,
+    season,
+    heading,
+    again,
+    seatAvailable,
+    atChair,
+    seatMask,
+  },
 ) {
   const i = m.seat,
     group = m.names.length > 2,
@@ -12,7 +26,9 @@ export function crownTable(
   const score = (p) =>
     '<div class="royal-seat ' +
     (i === p ? 'mine-seat' : '') +
-    '"><span>' +
+    '">' +
+    (atChair ? '' : seatMask?.(m.portraits?.[p]) || '') +
+    '<span>' +
     who(p) +
     '</span><strong>' +
     m.score[p] +

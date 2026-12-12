@@ -106,6 +106,7 @@ const result = (r) => (r.winner < 0 ? 'Draw' : r.winner === (r.coop ? 0 : r.seat
 // Live duels put the current player on the left. Preserve seat order for
 // groups and never reorder a record used by export, swaps or coaching.
 export function scores(r, score) {
+  if (!Array.isArray(score) || !score.length) return '—'
   if (r.mode === 'solo' || r.coop) return score[0]
   if (score.length === 2 && r.seat === 1) return score[1] + ' – ' + score[0]
   return score.join(' – ')
@@ -126,12 +127,36 @@ const endings = {
   limit: 'Move limit',
 }
 
+// Legacy rounds stored the prize kind only in the prompt. Don't infer a
+// high-card win or invent a lesson when neither source survived.
+function ashRound(event) {
+  const ash = event?.after?.reveal?.ash
+  if (typeof ash === 'boolean') return ash
+  const hint = event?.before?.hint
+  if (typeof hint === 'string') {
+    if (hint.startsWith('Ash')) return true
+    if (hint.startsWith('Crown')) return false
+  }
+}
+function hasChoices(event) {
+  return Array.isArray(event?.before?.legal) && event.before.legal.length > 0
+}
+function knownPrize(event) {
+  const result = event?.after?.reveal
+  return (
+    Array.isArray(result?.ranks) &&
+    result.ranks.length > 1 &&
+    Number.isInteger(result.winner) &&
+    Number.isFinite(result.points) &&
+    ashRound(event) != null
+  )
+}
 // Hindsight only. Compute the least extreme winning rank from the actual
 // legal hand, holding every other revealed card fixed, including group ties.
 function crownLesson(event) {
   const { seat, before, after } = event
   const { winner, ranks, points } = after.reveal
-  const ash = after.reveal.ash ?? before.hint.startsWith('Ash')
+  const ash = ashRound(event)
   const others = ranks.map(Number).filter((_, i) => i !== seat)
   const best = ash ? Math.min(...others) : Math.max(...others)
   const wins = before.legal.map(Number).filter((n) => (ash ? n < best : n > best))
@@ -158,12 +183,18 @@ function crownLesson(event) {
 // Exchange two of your actual cards. Re-score both prizes with the same
 // tie rule as the server and hold all revealed opponent choices fixed.
 export function exchangeRank(match, index, rank) {
-  if (match?.game !== 'crown' || match.reason !== 'completed' || match.partial) return
+  if (
+    match?.game !== 'crown' ||
+    match.reason !== 'completed' ||
+    match.partial ||
+    !Array.isArray(match.score)
+  )
+    return
   const moves = match.events.filter((e) => e.type === 'move')
   const first = moves[index]
-  if (!first || rank === first.id || !first.before.legal.includes(rank)) return
+  if (!hasChoices(first) || rank === first.id || !first.before.legal.includes(rank)) return
   const second = moves.find((e, i) => i > index && e.id === rank)
-  if (!first.after?.reveal || !second?.after?.reveal) return
+  if (!knownPrize(first) || !knownPrize(second)) return
   const score = match.score.slice(),
     seat = match.seat
   const rounds = []
@@ -174,7 +205,7 @@ export function exchangeRank(match, index, rank) {
     const prior = event.after.reveal
     const ranks = prior.ranks.slice()
     ranks[seat] = Number(card)
-    const winner = crownWinner(ranks, prior.ash ?? event.before.hint.startsWith('Ash'))
+    const winner = crownWinner(ranks, ashRound(event))
     if (prior.winner >= 0) score[prior.winner] -= prior.points
     if (winner >= 0) score[winner] += prior.points
     rounds.push({ round: event.round, winner, card, points: prior.points })
@@ -297,6 +328,7 @@ export function reviews({
       '</div><em>Other players keep their original cards.</em>'
   }
   function options(e) {
+    if (!hasChoices(e)) return ''
     const b = e.before
     if (
       current.game === 'dice' &&
@@ -383,7 +415,11 @@ export function reviews({
       current.reason === 'completed' &&
       !current.partial &&
       b.legal.length > 1 &&
-      e.after?.reveal
+      Array.isArray(current.score) &&
+      knownPrize(e) &&
+      b.legal.every(
+        (rank) => rank === e.id || moves.some((m, i) => i > index && m.id === rank && knownPrize(m)),
+      )
     ) {
       return (
         '<div class="record-choices record-hand">' +
@@ -486,7 +522,8 @@ export function reviews({
     const e = moves[index]
     let body = ''
     if (e) {
-      const b = e.before
+      const b = e.before || {}
+      const incomplete = !hasChoices(e) || (r.game === 'crown' && e.after?.reveal && !knownPrize(e))
       const answer = e.after?.answer
       const reveal = e.after?.reveal
       const previous = button('Previous', 'reviewStep', -1)
@@ -543,9 +580,11 @@ export function reviews({
           : '') +
         (drill
           ? '<p>Try the original question. Your score stays the same.</p>'
-          : '<h3>' + source + ' ' + esc(discarded || e.label) + '</h3>') +
+          : '<h3>' + source + ' ' + esc(discarded || e.label || e.id || '—') + '</h3>') +
         options(e)
-      if (answer !== undefined) {
+      if (incomplete) {
+        detail += '<p>Part of this move is missing from the record.</p>'
+      } else if (answer !== undefined) {
         if (drill) {
           detail += button('Show solution', 'practiceAnswer', 'show')
         } else {
@@ -580,7 +619,7 @@ export function reviews({
           '<p>' +
           esc(e.after?.note || (e.after ? 'Move resolved' : 'Match ended before the reveal.')) +
           '</p>'
-      if (!drill && !reveal && answer === undefined && e.after) {
+      if (!incomplete && !drill && !reveal && answer === undefined && e.after) {
         const tip = coach(current, e, index)
         if (tip) detail += '<div class="lesson-tip">' + esc(tip) + '</div>'
       }
@@ -757,7 +796,7 @@ export function reviews({
   }
   function rehearse(choice) {
     const event = moves?.[index]
-    if (event?.after?.answer === undefined) return
+    if (!hasChoices(event) || event.after?.answer === undefined) return
     drill = choice === undefined
     attempt = drill || choice === 'show' ? null : event.before.legal[Number(choice)]
     step()

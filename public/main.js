@@ -206,6 +206,7 @@ function submitPending(s) {
     !m.actions.some((a) => a.id === proposed.id)
   ) {
     proposed = null
+    dismissNotice('proposal')
     showProposal()
     return
   }
@@ -216,7 +217,7 @@ const send = (verb, opts = {}) => {
   if (verb === 'act') {
     if (!data.match?.play || !data.match.actions.some((a) => a.id === opts.id)) return false
     if (proposed && proposed.key === opts.key && proposed.rev === opts.rev) {
-      if (proposed.id !== opts.id) toast('Your first choice is awaiting confirmation.')
+      if (proposed.id !== opts.id) toast('Your first choice is awaiting confirmation.', 'proposal')
       else if (synchronized && socket.connected) socket.emit('do', proposed)
       return false
     }
@@ -248,10 +249,20 @@ const isFree = () => !mode && talk.hidden && !film.open
 function toast(msg, source) {
   const el = $('#toast')
   el.toggleAttribute('data-reconnecting', source === 'connection')
+  el.toggleAttribute('data-proposal', source === 'proposal')
   el.textContent = msg
   el.classList.add('visible')
   clearTimeout(toastTime)
   toastTime = setTimeout(() => el.classList.remove('visible'), 3300)
+}
+// Never erase a newer chat, room or other unrelated notice.
+function dismissNotice(source) {
+  const notice = $('#toast[data-' + source + ']')
+  if (!notice) return
+  clearTimeout(toastTime)
+  notice.classList.remove('visible')
+  notice.removeAttribute('data-' + source)
+  notice.textContent = ''
 }
 let soundscape
 function acousticState() {
@@ -1397,7 +1408,9 @@ function inviteList() {
         const sent = pending.has(p.id)
         const label = sent ? 'Cancel invite' : 'Invite'
         return (
-          '<div><span><img alt="" src="/mask.svg"><span><b>' +
+          '<div><span>' +
+          (seatMask(p.color) || '<img alt="" src="/mask.svg">') +
+          '<span><b>' +
           esc(p.name) +
           '</b><em>' +
           (sent ? 'Invitation sent' : esc(roomAt(p.x, p.z)?.name || 'Vesper')) +
@@ -1417,8 +1430,12 @@ function inviteList() {
       })
       .join('') || '<p>No other players available. Share the link to bring someone in.</p>'
   if (el.stamp !== html) {
+    // An invite becomes Cancel, or a player changes rooms. Keep keyboard
+    // focus on the same guest even if the list has changed underneath.
+    const id = el.contains(document.activeElement) ? document.activeElement.dataset.v : null
     el.innerHTML = html
     el.stamp = html
+    if (id) el.querySelector('button[data-v="' + CSS.escape(id) + '"]')?.focus({ preventScroll: true })
   }
 }
 async function shareLink(native) {
@@ -1802,6 +1819,19 @@ function chairAvailable(m) {
 function fromChair() {
   return mode === 'match' && settings.fromChair && chairAvailable(data.match)
 }
+// Match projections use wardrobe indices, never guest IDs. A missing
+// index is a bot, solo game or older save. Keep those seats text-only.
+function seatMask(index) {
+  const style = Number.isInteger(index) && guestStyles[index]
+  if (!style) return ''
+  return (
+    '<i class="seat-mask" aria-hidden="true" style="--velvet:' +
+    style.dye +
+    ';--mask:url(/materials/guest-' +
+    style.id +
+    '.webp)"></i>'
+  )
+}
 function matchView() {
   let m = data.match,
     g = games[m.id],
@@ -1847,6 +1877,7 @@ function matchView() {
     return present(
       m,
       crownTable(m, {
+        seatMask,
         where: address(m.id),
         seatAvailable: chairAvailable(m),
         atChair: settings.fromChair && chairAvailable(m),
@@ -1905,7 +1936,9 @@ function matchView() {
     (p === i ? 'You' : esc(m.names[p])) +
     '</span><strong>' +
     m.score[p] +
-    '</strong></div>'
+    '</strong>' +
+    seatMask(m.portraits?.[p]) +
+    '</div>'
   let center = group
     ? '<div class="score group">' + m.names.map((_, p) => score(p)).join('') + '</div>'
     : '<div class="score">' + score(i) + (solo ? '' : score(opp)) + '</div>'
@@ -2560,16 +2593,7 @@ socket.on('disconnect', (reason) => {
 socket.on('state', (s) => {
   const restored = !synchronized
   synchronized = true
-  if (restored) {
-    // A chat or room notice may already have replaced the reconnect notice.
-    const notice = $('#toast[data-reconnecting]')
-    if (notice) {
-      clearTimeout(toastTime)
-      notice.classList.remove('visible')
-      notice.removeAttribute('data-reconnecting')
-      notice.textContent = ''
-    }
-  }
+  if (restored) dismissNotice('reconnecting')
   if (Number.isFinite(s.now)) serverOffset = s.now - Date.now()
   submitPending(s)
   resuming = false
