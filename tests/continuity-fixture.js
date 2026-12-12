@@ -54,6 +54,7 @@ export function servers(t, mode, { legacy = false } = {}) {
     assert.match(first, /^Vesper listening \d+$/)
     const url = 'http://127.0.0.1:' + first.split(' ').at(-1)
     return {
+      url,
       stop,
       async crash() {
         const [, signal] = await stop('SIGKILL')

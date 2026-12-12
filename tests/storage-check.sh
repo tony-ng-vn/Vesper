@@ -10,8 +10,8 @@ if [[ ! -x "$bin/initdb" || ! -x "$bin/pg_ctl" ]]; then
 fi
 mode=${1:-checks}
 case "$mode" in
-  rooms|soak|hosted|checks) ;;
-  *) echo 'Choose rooms, hosted, soak or checks.' >&2; exit 1 ;;
+  rooms|soak|hosted|checks|twelve) ;;
+  *) echo 'Choose rooms, hosted, soak, twelve or checks.' >&2; exit 1 ;;
 esac
 if (( $# )); then shift; fi
 unset DATABASE_URL TEST_DATABASE_URL PGHOST PGPORT PGUSER PGDATABASE PGDATA PGPASSWORD PGSERVICE PGSERVICEFILE STORAGE_SQLITE
@@ -36,6 +36,8 @@ if [[ "$mode" == checks ]]; then
     tests/continuity-archive.test.js
 elif [[ "$mode" == hosted ]]; then
   node tests/hosted-sockets.js "$@"
+elif [[ "$mode" == twelve ]]; then
+  VESPER_TWELVE_PG=1 node --test tests/twelve-workers.test.js
 else
   node "tests/storage-$mode.js" "$@"
 fi
