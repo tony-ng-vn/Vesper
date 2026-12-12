@@ -213,3 +213,19 @@ test('A saved practice season survives recovery from a signed preview receipt in
   assert.equal(db.seasons[p.season].seq, v.t.seq)
   assert.deepEqual(db.seasons[p.season].draw, JSON.parse(JSON.stringify(v.t.draw)))
 })
+
+test('A withdrawal can start a round without sending private season updates to a passerby', () => {
+  const v = hotel(2)
+  const witness = v.guest()
+  const before = witness.states
+  const [staying, leaving] = v.guests
+  staying.send('ready')
+  assert.deepEqual(leaving.state.season.waiting, [leaving.user])
+  leaving.send('end')
+  assert.equal(leaving.state.season, null)
+  assert.equal(staying.state.season.running, true)
+  assert.equal(staying.state.match.id, 'crown')
+  assert.equal(witness.states, before)
+  assert.equal(witness.people.find((g) => g.id === staying.user).playing, true)
+  assert.equal(witness.people.find((g) => g.id === leaving.user).busy, false)
+})
