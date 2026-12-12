@@ -2,21 +2,7 @@
 // projects one seat's view, including the last publicly resolved prize.
 export function crownTable(
   m,
-  {
-    where,
-    esc,
-    button,
-    actions,
-    icon,
-    learn,
-    prize,
-    rules,
-    season,
-    heading,
-    again,
-    seatAvailable,
-    atChair,
-  },
+  { where, esc, button, actions, icon, learn, rules, season, heading, again, seatAvailable, atChair },
 ) {
   const i = m.seat,
     group = m.names.length > 2,
@@ -119,8 +105,58 @@ export function crownTable(
       (r.winner < 0 ? '<b>Tie · Burned</b>' : '') +
       '</div>'
   }
+  // A completed coin keeps its value. The winner is the engine's public
+  // result for that particular round, including the last one on a draw.
+  const prize = (v, k) => {
+    const round = k + 1
+    const owner = m.awards?.[round] ?? (r?.round === round ? r.winner : undefined)
+    const known = owner === -1 || (Number.isInteger(owner) && owner >= 0 && owner < m.names.length)
+    const isAsh = v.text.startsWith('♨')
+    const value = esc(v.text.slice(2))
+    const result = !known ? '' : owner === -1 ? 'burned' : owner === i ? 'own' : 'other'
+    const label = !known
+      ? ''
+      : owner === -1
+        ? 'Tie'
+        : owner === i
+          ? 'You'
+          : group
+            ? who(owner)
+            : 'Rival'
+    const lit = v.lit && !m.over
+    const detail = known
+      ? owner === -1
+        ? 'Tie, burned'
+        : who(owner) + ' won'
+      : lit
+        ? 'Current'
+        : v.done
+          ? 'Played'
+          : m.over
+            ? 'Unplayed'
+            : 'Upcoming'
+    const title = 'Round ' + round + ' · ' + (isAsh ? 'Ash ' : 'Crown ') + value + ' · ' + detail
+    return (
+      '<span class="prize ' +
+      (isAsh ? 'ash ' : '') +
+      (lit ? 'lit' : v.done || known ? 'spent ' + result : '') +
+      '" role="img" aria-label="' +
+      title +
+      '" title="' +
+      title +
+      '">' +
+      icon(isAsh ? 'ash' : 'crown') +
+      '<b>' +
+      value +
+      '</b>' +
+      (known ? '<em>' + label + '</em>' : '') +
+      '</span>'
+    )
+  }
   const tracker =
-    '<div class="royal-path" aria-label="Prize order">' + m.strip.map(prize).join('') + '</div>'
+    '<div class="royal-path" role="group" aria-label="Prize order">' +
+    m.strip.map(prize).join('') +
+    '</div>'
   const status = m.auto
     ? 'Auto-play is on'
     : m.play
@@ -170,6 +206,7 @@ export function crownTable(
   } else if (m.over) {
     content +=
       '<div class="royal-result">' +
+      (m.awards?.[7] != null ? tracker : '') +
       recap +
       actions(
         button('Review moves', 'review', m.key),

@@ -68,6 +68,9 @@ sealed(
         hint: p < 0 ? 'Ash  ·  Lowest card wins' : 'Crown  ·  Highest card wins',
         prize: Math.abs(p),
         reveal: s.reveal,
+        // Keep the optional tally outside the observation strip. Records
+        // from earlier tables have the same strip and their own reveals.
+        ...(s.awards ? { awards: { ...s.awards } } : {}),
         sealed: s.pending[i],
         hand: s.hands[i].map(String),
         strip: s.pots.map((v, k) => ({
@@ -83,6 +86,8 @@ sealed(
       let p = s.pots[s.round - 1]
       remove(s, m)
       let w = crownWinner(m, p < 0)
+      s.awards ??= s.reveal ? { [s.reveal.round]: s.reveal.winner } : {}
+      s.awards[s.round] = w
       s.reveal = { round: s.round, ranks: m, winner: w, points: Math.abs(p) }
       matchPoint(s, w, Math.abs(p))
       return versus(s, m) + '   /   ' + (w < 0 ? 'Tie' : s.names[w] + ' +' + Math.abs(p))
@@ -358,21 +363,28 @@ sealed(
     },
   },
 )
+const diceRounds = 5
 sealed(
   'dice',
   'Three of a Kind',
   'Dice',
   'Roll four private dice. Discard one to make your best trio. Triples beat a three-number straight, then a pair, then high dice. Within each class the greater total wins a point. Equal totals split no points.',
-  5,
+  diceRounds,
   {
     deal(s) {
       s.d = seq(2, () => seq(4, () => dice()))
     },
     show(s, i) {
-      return { hint: 'Discard one die', actions: s.d[i].map((v, k) => act(k, '⚀⚁⚂⚃⚄⚅'[v - 1], 'die')) }
+      return {
+        hint: 'Discard one die',
+        actions: s.d[i].map((v, k) => act(k, '⚀⚁⚂⚃⚄⚅'[v - 1], 'die')),
+        ...(s.over && s.trios ? { trios: s.trios.map((hand) => [...hand]) } : {}),
+      }
     },
     result(s, m) {
       let a = m.map((v, i) => s.d[i].filter((_, j) => j !== v))
+      // Only the final, publicly announced trios. Never the discarded dice.
+      if (s.round === diceRounds) s.trios = a
       highest(
         s,
         a.map((d) => trio(d)),

@@ -188,7 +188,57 @@ function arithmetic(grid, m) {
   if (hint && m.id === 'pyramid') hint.textContent = 'Add each pair to find the stone above'
   if (hint && m.id === 'tower') hint.textContent = 'Calculate from the bottom up'
 }
+// In alternating games the first medallion is always the local seat,
+// which need not own the light stones. Keep the pieces and score in sync.
+function pieceScores(felt, m) {
+  const goats = m.id === 'goats'
+  const lattice = kinds.get(m.id) === 'lattice'
+  if (!lattice && kinds.get(m.id) !== 'lineGame') return
+  const hint = felt.querySelector('.hint')
+  if (
+    hint &&
+    m.play &&
+    m.reserve?.[m.seat] &&
+    m.hint.endsWith('Place from reserve (' + m.reserve[m.seat] + ')')
+  ) {
+    hint.textContent = goats ? 'Place a goat' : 'Place a ' + (m.seat ? 'black' : 'white') + ' stone'
+  }
+  felt.querySelectorAll('.score .rival').forEach((player, k) => {
+    const seat = k ? 1 - m.seat : m.seat
+    const score = player.querySelector('strong')
+    const shade = seat ? 'ebony' : 'ivory'
+    player.classList.add('piece-score', shade)
+    const captured = goats && seat === 1
+    const side = goats ? (seat ? 'Tigers' : 'Goats') : seat ? 'Black' : 'White'
+    const unit = captured ? ' captured' : lattice ? ' on board' : ' longest line'
+    const label = side + ', ' + m.score[seat] + unit
+    score.setAttribute('aria-label', label)
+    player.title = label
+    if (!lattice || !Array.isArray(m.reserve)) return
+    const capacity = goats ? (captured ? 5 : 20) : 9
+    const count = captured ? m.score[seat] : m.reserve[seat]
+    if (!Number.isInteger(count) || count < 0 || count > capacity) return
+    const text = captured ? count + '/5 caught' : count + ' in reserve'
+    const name = player.querySelector('span')
+    const holder = part('div', 'piece-count')
+    name.replaceWith(holder)
+    holder.append(name, part('small', '', text))
+    player.title += ', ' + text
+
+    // At a full table, lay out reserves beside the board. Smaller screens
+    // use only the live counts. Empty sockets stay visible as pieces leave.
+    const rack = part('div', 'stock-tray ' + (k ? 'far' : 'near') + (goats ? ' pasture' : ''))
+    rack.setAttribute('aria-hidden', 'true')
+    for (let j = 0; j < capacity; j++) {
+      const well = part('i', 'stock-well')
+      if (j < count) well.append(goats ? prop('pawn') : stone(seat))
+      rack.append(well)
+    }
+    felt.append(rack)
+  })
+}
 function board(grid, m, actionFace, previous) {
+  pieceScores(grid.parentElement, m)
   const { id, cols: n } = m
   const kind = kinds.get(id)
   if (kind) grid.classList.add(kind)

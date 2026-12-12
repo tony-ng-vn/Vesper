@@ -261,6 +261,7 @@ function mover(goat) {
       if (s.from != null) out.actions.push(act('back', 'Change piece'))
       return {
         ...out,
+        reserve: [...s.reserve],
         lines: goat
           ? seq(25).flatMap((i) =>
               nearby(i, 5, i % 2 === 0)
