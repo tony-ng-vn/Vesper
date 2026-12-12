@@ -422,6 +422,7 @@ const life = createHouseLife({
   settings,
   graphics: () => !roomsOnly,
   busy: () => !!(data.match || data.lobby || data.season),
+  catalogue: () => ({ games, seats, learn, actions }),
   photo: saveCamera,
 })
 function saveCamera() {
@@ -500,7 +501,7 @@ function roomAccess(r) {
   const item = !current && life.nearbyObject(r)
   const key = [
     r.id,
-    item?.room,
+    item?.target || item?.room,
     seated()?.id,
     data.me.holding,
     current?.id,
@@ -751,7 +752,7 @@ function frame(now, r, pose, heading = me.yaw, castMoved = false) {
     r.id === 'promenade' && !near && !data.match && !data.season && !data.lobby && !walkingTo()
   let w = walkingTo(),
     key =
-      (entrance ? 'south' : near?.id || item?.room || '') +
+      (entrance ? 'south' : near?.id || item?.target || item?.room || '') +
       (cursor?.id || '') +
       (near?.id === 'seal' && data.me.open ? 'open' : '') +
       (w ? 'walking' : '') +

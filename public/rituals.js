@@ -2,7 +2,7 @@
 // The room is authoritative. Never show an occupied chair or a carried
 // object locally until the server acknowledges it.
 import { roomAt, distance, sight, room } from './plan.js'
-import { objectIn, openObject } from './objects.js'
+import { caseInView, objectIn, openCase, openObject } from './objects.js'
 import { places, placeById, refreshments, gestures, seatsAt } from './life.js'
 import { me, seated, setSeat, walk, walkingTo, stop } from './navigation.js'
 
@@ -54,6 +54,7 @@ export function createHouseLife({
   photo,
   graphics,
   busy,
+  catalogue,
 }) {
   const nearest = (items) => items.slice().sort((a, b) => distance(me, a) - distance(me, b))[0]
   const inside = (p) => p.room === locator()?.id
@@ -80,6 +81,7 @@ export function createHouseLife({
     )
   const nearbyObject = (r = locator()) => {
     if (busy()) return
+    if (r?.id === 'arena') return seated() ? undefined : caseInView(me)
     const p = objectIn(r?.id)
     if (!p) return
     if (seated()) {
@@ -92,8 +94,9 @@ export function createHouseLife({
     const bearing = Math.atan2(me.x - p.x, me.z - p.z)
     if (Math.cos(me.yaw - bearing) > 0.68) return p
   }
+  const itemFor = (id) => id === 'arena' ? nearbyObject() : objectIn(id)
   const roomAction = (id) => {
-    const p = objectIn(id)
+    const p = itemFor(id)
     if (!p || busy()) return ''
     if (p.room === 'kitchen') {
       if (self()?.holding) return btn(mark('tea') + drink(self().holding), 'life')
@@ -106,8 +109,12 @@ export function createHouseLife({
     )
   }
   function inspect(id) {
-    const p = objectIn(id)
-    if (!p || !inside(p) || busy()) return
+    const p = itemFor(id)
+    if (!p || p.room !== id || !inside(p) || busy()) return
+    if (p.target) {
+      stop()
+      return openCase(p, { ...catalogue(), panel, btn, escape })
+    }
     if (id === 'kitchen' && diningChair()) return service()
     const read = () => {
       if (busy() || !inside(p)) return
@@ -148,9 +155,9 @@ export function createHouseLife({
         btn('Put away', 'returnCup') +
         '</div></div>'
     html += '<div class="house-stops">'
-    const item = objectIn(r.id)
+    const item = itemFor(r.id)
     if (item && r.id !== 'kitchen' && !busy()) {
-      const near = distance(seated() || me, item) <= 2.15
+      const near = !!item.target || distance(seated() || me, item) <= 2.15
       html += row(
         r.id === 'dorm' ? 'trunk' : 'book',
         item.label,
