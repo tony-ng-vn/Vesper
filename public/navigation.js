@@ -97,6 +97,14 @@ export function placeMe(x, z, yaw = 0) {
   Object.assign(me, { x, z, yaw, pitch: 0 })
 }
 
+// A reconnect normally keeps the local walking route. If the server issued
+// a different guest, the old chair and destination cannot follow them.
+export function replaceWalker(previous, next) {
+  if (!previous || previous.id === next.id) return
+  setSeat(null)
+  placeMe(next.x, next.z, next.yaw)
+}
+
 function prepareNext(room) {
   if (!events.prepare) return
   const next = path.find((p) => roomAt(p.x, p.z) !== room)

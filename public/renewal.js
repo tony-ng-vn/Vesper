@@ -6,6 +6,14 @@ export function renewalDelay(random = Math.random) {
   return 38000 + Math.floor(random() * 9000)
 }
 
+// The transport can open before the first authoritative guest state. A
+// refused send must leave the last position eligible for the next frame.
+export function syncPosition(previous, { x, z, yaw }, send) {
+  const signature = [x, z, yaw].join()
+  if (signature !== previous && send('move', { x, z, yaw })) return signature
+  return previous
+}
+
 // A chair belongs to a live connection, never to a profile. Request the
 // previous seat once, only for the same ongoing human or practice game.
 export function seatRecovery() {
