@@ -254,15 +254,16 @@
     0 2px 0 #c2985f,
     0 4px 0 #76532e,
     0 8px 12px #070401aa;
-  transform: translateY(var(--rise)) rotate(var(--tilt));
+  --fan: var(--tilt);
+  transform: translateY(var(--rise)) rotate(var(--fan));
   transition:
     transform 0.17s ease-out,
     filter 0.17s,
     box-shadow 0.17s;
   container-type: size;
 }
-.regalia .hand .ivory:is(:before, :after) {
-  display: none;
+.regalia .hand .ivory:not(.sealed):after {
+  content: none;
 }
 .regalia .hand .ivory.onyx {
   color: #162b32;
@@ -279,9 +280,11 @@
     400 min(23cqw, 18cqh)/1 Georgia,
     serif;
 }
-@media (hover: hover) {
+/* The face grows around its original footprint. Even a pointer resting
+   on the bottom edge stays over the same legal move throughout the lift. */
+@media (hover: hover) and (pointer: fine) {
   .regalia .hand button.ivory:hover {
-    transform: translateY(-9%) rotate(0);
+    transform: translateY(calc(var(--rise) - 2%)) rotate(var(--fan)) scale(1.055);
     filter: brightness(1.08);
     box-shadow:
       0 0 0 2px #ffe2a3,
@@ -293,10 +296,10 @@
 .regalia .hand button.ivory:focus-visible {
   outline: 3px solid #ffcc72;
   outline-offset: 4px;
-  transform: translateY(-7%);
+  transform: translateY(calc(var(--rise) - 2%)) rotate(var(--fan)) scale(1.055);
 }
 .regalia .hand button.ivory:active {
-  transform: translateY(-4%);
+  transform: translateY(var(--rise)) rotate(var(--fan));
 }
 .committed .ivory:not(.sealed) {
   filter: brightness(0.49) saturate(0.45);
@@ -491,7 +494,7 @@
   .regalia .hand .ivory {
     width: min(12.35cqw, 12cqh);
     height: min(17.7cqh, 21cqw);
-    transform: translateY(var(--rise)) rotate(calc(var(--tilt) * 0.75));
+    --fan: calc(var(--tilt) * 0.75);
   }
   .regalia .royal-recap {
     top: 89%;
@@ -2360,15 +2363,20 @@
 .inlaid .hand.memorize .card {
   width: clamp(50px, min(10vw, 10dvh), 106px);
 }
-.inlaid .hand .btn.die:is(:hover, :focus-visible),
-.inlaid .hand .btn.card:is(:hover, :focus-visible) {
-  transform: translateY(-7px);
-  box-shadow:
-    0 2px #c79761,
-    0 4px #6e4a24,
-    0 0 0 2px #ffe19f,
-    0 10px 20px #1a0603a3,
+.inlaid .hand .btn:is(.die, .card) {
+  --lift: translateY(-1.5%) scale(1.05);
+  --light: 0 2px #c79761, 0 4px #6e4a24, 0 0 0 2px #ffe19f, 0 10px 20px #1a0603a3,
     0 0 25px #ffcc6861;
+}
+.inlaid .hand .btn:is(.die, .card):focus-visible {
+  transform: var(--lift);
+  box-shadow: var(--light);
+}
+@media (hover: hover) and (pointer: fine) {
+  .inlaid .hand .btn:is(.die, .card):hover {
+    transform: var(--lift);
+    box-shadow: var(--light);
+  }
 }
 .inlaid .hand .btn.die:active,
 .inlaid .hand .btn.card:active {
