@@ -204,7 +204,9 @@ export function openFolio(ctx, initial = 'tables') {
       html +=
         '<section style="--rows:' +
         choices.length +
-        '"><div class="room-tab"><img alt="" src="/materials/rooms/' +
+        '"><div class="room-tab"><img alt=""' +
+        (groups.length > 2 ? ' loading="lazy"' : '') +
+        ' src="/materials/rooms/' +
         room.id +
         '.webp"><span><small>Season ' +
         s +
@@ -258,10 +260,12 @@ export function openFolio(ctx, initial = 'tables') {
     }
     const empty = document.createElement('p')
     empty.className = 'blank'
+    let filtered = false
     function draw(reset = true) {
       // A fresh list already starts at zero. Only reset an existing scroller
       // before editing it, so scrollTop doesn't force layout of every row.
       if (reset) list.scrollTop = 0
+      filtered = !!(search.value || season.value || kind.value)
       const words = cleanText(search.value).split(' ')
       const chapter = Number(season.value)
       const filter = kind.value
@@ -301,7 +305,9 @@ export function openFolio(ctx, initial = 'tables') {
     savedSheets.set(me, {
       container,
       reset() {
-        if (search.value || season.value || kind.value) {
+        // Escape can clear a detached search field without an input
+        // event. Reset the result set even when the field looks blank.
+        if (filtered || search.value || season.value || kind.value) {
           search.value = season.value = kind.value = ''
           draw(false)
         }
