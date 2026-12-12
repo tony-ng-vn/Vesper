@@ -54,14 +54,33 @@ function probes(input) {
   check(channels === 7 && input.length === p + cells * channels, 'probe size')
   const output = Buffer.alloc(input.length)
   input.copy(output, 0, 0, p)
-  output.write('VPR2')
-  for (let k = 0; k < channels; k++) {
-    let last = 0
-    for (let j = 0; j < cells; j++) {
-      const value = input[p + j * channels + k]
-      output[p + cells * k + j] = value - last
-      last = value
-    }
+  // Adjacent probe colours share much of their energy. Decorrelate
+  // against green before differencing. The sparse sun plane stays raw.
+  output.write('VPR3')
+  let r = 0,
+    g = 0,
+    b = 0,
+    x = 0,
+    y = 0,
+    z = 0
+  for (let j = 0; j < cells; j++) {
+    const at = p + j * channels
+    const green = input[at + 1],
+      red = input[at] - green,
+      blue = input[at + 2] - green
+    output[p + j] = red - r
+    output[p + j + cells] = green - g
+    output[p + j + cells * 2] = blue - b
+    output[p + j + cells * 3] = input[at + 3]
+    output[p + j + cells * 4] = input[at + 4] - x
+    output[p + j + cells * 5] = input[at + 5] - y
+    output[p + j + cells * 6] = input[at + 6] - z
+    r = red
+    g = green
+    b = blue
+    x = input[at + 4]
+    y = input[at + 5]
+    z = input[at + 6]
   }
   return output
 }
@@ -106,8 +125,11 @@ export function packAsset(file, raw, { gzipBins = false } = {}) {
   if (file.endsWith('/vistas.vst')) return vista(data)
   let binary
   if (/\/(atelier|watch)\.bin$/.test(file)) binary = atelier(data)
-  else if (file.endsWith('/probes.bin')) binary = probes(data)
-  else return data
+  else if (file.endsWith('/probes.bin')) {
+    binary = probes(data)
+    // Level nine saved under 0.5% here and took three times the packing CPU.
+    return gzipBins ? gzipSync(binary, { level: 7 }) : binary
+  } else return data
   return gzipBins ? gzip(binary) : binary
 }
 export function wireFiles(source = 'public') {

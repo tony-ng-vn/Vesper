@@ -1,0 +1,83 @@
+// Verify all three representations at off-grid positions, exercise stale
+// response recovery, and measure decoder CPU separately from the network.
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { gzipSync, gunzipSync } from 'node:zlib'
+import { rooms } from '../public/plan.js'
+import { packAsset } from '../scripts/asset-wire.js'
+const url = '/materials/probes.bin'
+const raw = readFileSync('public' + url)
+const source = readFileSync('public/probes.js', 'utf8')
+  .replace(/^import .*$/gm, '')
+  .replace(/^export /gm, '')
+const open = new Function(
+  'rooms',
+  'fetch',
+  source + '\nreturn {decode,loadProbes,probe,probeDirection,probeSun}',
+)
+const prior = Buffer.from(raw)
+const cells = raw[4] * raw[5] ** 2 * raw[6]
+const offset = raw.length - cells * raw[7]
+prior.write('VPR2')
+for (let channel = 0; channel < 7; channel++) {
+  let last = 0
+  for (let i = 0; i < cells; i++) {
+    const v = raw[offset + 7 * i + channel]
+    prior[offset + cells * channel + i] = v - last
+    last = v
+  }
+}
+const shipped = packAsset(url, raw)
+assert.equal(shipped.toString('ascii', 0, 4), 'VPR3')
+const a = gzipSync(prior, { level: 9 }),
+  b = packAsset(url, raw, { gzipBins: true })
+const read = async (data) => {
+  const client = open(rooms, async (file) => {
+    assert.equal(file, url)
+    return new Response(data)
+  })
+  assert.equal(await client.loadProbes(), true)
+  return client
+}
+const all = await Promise.all([raw, prior, a, shipped, b].map(read))
+const n = 2048
+for (let i = 0; i < n; i++) {
+  const r = rooms[i % rooms.length]
+  const p = [
+    r.x + Math.sin(i * 2.6) * 11.9,
+    (r.v <= -2 ? -3.6 : 0) + (i % 81) * 0.173,
+    r.z + Math.cos(i * 0.74) * 11.9,
+    r,
+  ]
+  const query = (m) => [...m.probe(...p), m.probeSun(...p), ...m.probeDirection(...p)]
+  const ref = query(all[0])
+  for (const m of all.slice(1)) assert.deepEqual(query(m), ref)
+}
+const retry = Buffer.from(shipped)
+retry[offset + 23] ^= 64
+let response = retry
+const fallback = open(rooms, async () => new Response(response))
+assert.equal(await fallback.loadProbes(), false)
+assert.deepEqual(fallback.probe(0, 1.81, 0, rooms[0]), [1, 1, 1])
+response = b
+assert.equal(await fallback.loadProbes(), true)
+const decode = all[0].decode
+let costs = [[], []]
+for (let i = 0; i < 24; i++) {
+  for (const k of i % 2 ? [0, 1] : [1, 0]) {
+    const cpu = process.cpuUsage()
+    const field = decode(Uint8Array.from(gunzipSync(k ? b : a)).buffer)
+    const dt = process.cpuUsage(cpu)
+    assert.deepEqual(Buffer.from(field.bytes), raw)
+    if (i >= 6) costs[k].push((dt.user + dt.system) / 1e3)
+  }
+}
+const med = (a) => +a.sort((a, b) => a - b)[a.length >> 1].toFixed(3)
+console.log({
+  locations: n,
+  layouts: all.length,
+  raw: raw.length,
+  VPR2: a.length,
+  VPR3: b.length,
+  gunzipAndDecodeCpuMs: costs.map(med),
+})

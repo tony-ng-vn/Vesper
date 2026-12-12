@@ -27,13 +27,38 @@ function decode(buffer) {
   const count = bytes[4]
   const directory = 12 + layers * 4
   const start = directory + count * 12
-  // VPR2 interleaves the seven channels only after undoing a first
-  // difference along the grid. Validate the original CRC after unpacking.
-  if (
-    header.getUint32(0) === 0x56505232 &&
-    count === rooms.length &&
-    bytes.length === start + block * count
-  ) {
+  if (count !== rooms.length || bytes.length !== start + block * count) return null
+  const version = header.getUint32(0)
+  if (version === 0x56505233) {
+    // VPR3 keeps direct sun as a plane of mostly solid bytes. Restore
+    // the deltas of R-G and B-G before validating the original VPR1 CRC.
+    const data = bytes.slice(start)
+    const cells = (block * count) / stride
+    let r = 0,
+      g = 0,
+      b = 0,
+      x = 0,
+      y = 0,
+      z = 0
+    for (let j = 0; j < cells; j++) {
+      const at = start + stride * j
+      r += data[j]
+      g += data[j + cells]
+      b += data[j + cells * 2]
+      x += data[j + cells * 4]
+      y += data[j + cells * 5]
+      z += data[j + cells * 6]
+      bytes[at] = r + g
+      bytes[at + 1] = g
+      bytes[at + 2] = b + g
+      bytes[at + 3] = data[j + cells * 3]
+      bytes[at + 4] = x
+      bytes[at + 5] = y
+      bytes[at + 6] = z
+    }
+    bytes[3] = 49
+  } else if (version === 0x56505232) {
+    // Older cached VPR2 payloads store seven independent deltas.
     const planes = bytes.slice(start)
     const cells = (block * count) / stride
     for (let k = 0; k < stride; k++) {
@@ -46,8 +71,6 @@ function decode(buffer) {
     bytes[3] = 49
   }
   if (
-    count !== rooms.length ||
-    bytes.length !== start + block * count ||
     header.getUint32(0) !== 0x56505231 || // VPR1
     bytes[5] !== 25 ||
     bytes[6] !== layers ||
