@@ -46,8 +46,9 @@ try {
   await page.waitForFunction(() => window.lightingReady?.(0))
   await page.evaluate(async () => {
     const w = await import('/world.js')
-    w.placeMe(-2.5673, 18.178, -0.48551)
-    w.me.pitch = -0.12889
+    // Sample a walking arrival. Direct map jumps now deliberately wait
+    // for the visible texture and have their own stalled-request test.
+    Object.assign(w.me, { x: -2.5673, z: 18.178, yaw: -0.48551, pitch: -0.12889 })
     window.framesRGB = []
     window.expose = async () => {
       const blob = await new Promise(w.captureRoom)

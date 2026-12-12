@@ -108,9 +108,6 @@ async function readAsset(url, ms, { gzip = false, owner, ...options } = {}) {
   }
 }
 async function loadWorkshop() {
-  // Fetch the small table mechanism in parallel with the house kit.
-  // Never let a missing illustration stop play.
-  const timekeeper = readAsset('/materials/watch.bin', 4100).catch(() => null)
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const result = await readAsset('/materials/atelier.bin', 8500, {
@@ -118,20 +115,35 @@ async function loadWorkshop() {
       })
       if (!result) continue
       decodeKit(result)
-      try {
-        const bundle = await timekeeper
-        if (bundle) decodeKit(bundle)
-      } catch {
-        delete kit.watch
-      }
       return
     } catch {
-      for (const name of Object.keys(kit)) delete kit[name]
+      for (const name of Object.keys(kit)) if (name !== 'watch') delete kit[name]
     }
   }
   console.warn('Atelier unavailable. Using the built-in furniture.')
 }
 export const workshopReady = loadWorkshop()
+
+// Only the Bells table uses this mesh. Beyond a shared doorway we draw
+// the prebuilt vista, so the rest of the house never waits for its model.
+let timekeeper,
+  watchSettled = false
+function watchFor(r) {
+  if (watchSettled || kit.watch || !r) return
+  const court = rooms.find((room) => room.id === 'horology')
+  if (Math.abs(r.u - court.u) + Math.abs(r.v - court.v) > 1) return
+  timekeeper ??= readAsset('/materials/watch.bin', 4100)
+    .then((bytes) => {
+      if (bytes) decodeKit(bytes)
+    })
+    .catch(() => {
+      delete kit.watch
+    })
+    .finally(() => {
+      watchSettled = true
+    })
+  return timekeeper
+}
 
 let inMotion = false,
   quick = false
@@ -151,7 +163,7 @@ function scan(name, baked = false, owner = null) {
   if (!owner?.warm) pendingMaps++
   const done = () => {
     if (owner) owner.pendingImages--
-    if (!owner?.warm) pendingMaps--
+    if (!owner?.warm && !owner?.closed) pendingMaps--
     if (!owner || (!owner.closed && !owner.warm && built[owner.id]?.visible)) renderVersion++
   }
   const texture = sampler.load('/materials/' + name, done, undefined, () => {
@@ -326,7 +338,7 @@ const worldShader = {
  uniform mat4 modelMatrix;
  uniform sampler2D noiseTex,ground,ashlar,ashlarNR,bronzeNR,oak,tiles,tilesNR,marble,velvetNR,parquet,baked,mirror,feltLight,sunlight,traffic;
  ${floorLight}
- uniform float chill,hall,wooden,mirrorPass,clarity,daylight,station,rawLight;
+ uniform float mirrorPass,clarity,rawLight;
  ${finishCurve}
  // Isotropic GGX with height-correlated Smith masking and Schlick Fresnel.
  // Broaden very sharp lobes to match the angular size of a fixture.
@@ -384,7 +396,6 @@ const worldShader = {
  }
  // Select actual apertures. No sun leaks through the book stacks, prison
  // cells or the west fireplace in the Living Quarters.
- uniform float windowPlan;
  float aperture(vec2 q,float feather){
    if(windowPlan<.5)return 0.;
    if(windowPlan>1.5){
@@ -3242,7 +3253,8 @@ function mapSet(id, warm) {
   return owner
 }
 function releaseMaps(owner) {
-  if (!owner) return
+  if (!owner || owner.closed) return
+  if (!owner.warm) pendingMaps -= owner.pendingImages
   owner.closed = true
   owner.pendingBounce?.abort()
   owner.pendingAO?.abort()
@@ -3267,6 +3279,7 @@ function prepare(r) {
     releaseMaps(arrivals.get(oldest))
     arrivals.delete(oldest)
   }
+  watchFor(r)
   arrivals.set(r.id, mapSet(r.id, true))
 }
 function claimMaps(id) {
@@ -3369,6 +3382,11 @@ function build(r) {
       ground: { value: tex.floor },
     },
   })
+  // These properties are fixed by the room plan. Specialize the full
+  // shader once per layout so solid rooms skip glazing, spray and air
+  // sampling. The travel shader still uses the shared uniforms below.
+  for (const name of ['chill', 'hall', 'wooden', 'daylight', 'station', 'windowPlan'])
+    mat.defines[name] = 'float(' + mat.uniforms[name].value + ')'
   root.userData.full = mat
   root.userData.motion = new T.ShaderMaterial({
     vertexShader: worldShader.vertexShader,
@@ -3480,7 +3498,11 @@ function build(r) {
   }
   if (sampler) {
     pendingMaps++
-    illuminate(root, r.id).finally(() => pendingMaps--)
+    maps.lighting = true
+    illuminate(root, r.id).finally(() => {
+      maps.lighting = false
+      pendingMaps--
+    })
   }
   batch = null
   if (staging.capacity > 65536) staging = null
@@ -3742,6 +3764,19 @@ function through(bounds, axis, dist, sign, center, eyePoint = me, half = 2.65) {
 // are not photographs. Looking sideways through arches still gives parallax.
 const distant = new Map()
 const sightJobs = new Map()
+const missingViews = new Set()
+function waitingForView() {
+  if (missingViews.size) return true
+  if (!pendingMaps) return false
+  // A transfer may supersede another mid-download. Keep the old requests
+  // warm, but only hold the frame for materials visible from this eye.
+  let needed = pendingMaps
+  for (const group of Object.values(built)) {
+    const maps = group.userData.maps
+    if (!group.visible && maps) needed -= maps.pendingImages + Number(!!maps.lighting)
+  }
+  return needed > 0
+}
 let distantMaterial
 // Request real parallax geometry along this room's open axes. A failed
 // individual response falls back to the complete older package once.
@@ -3855,6 +3890,7 @@ function throughGalleries(r, a, dx, dz, open) {
 }
 
 function visibleRooms(r, open) {
+  missingViews.clear()
   roomClock++
   cam.updateMatrixWorld()
   frustum.setFromProjectionMatrix(
@@ -3901,6 +3937,12 @@ function visibleRooms(r, open) {
       a.id !== 'tunnel' &&
       (endView || dist > 14.25)
     if (vista) vista.visible = !!farArch || (!visible && throughGalleries(r, a, dx, dz, open))
+    else if (
+      !visible &&
+      (sightJobs.has(a.id) || sightJobs.has('')) &&
+      throughGalleries(r, a, dx, dz, open)
+    )
+      missingViews.add(a.id)
     if (farArch) visible = false
     if (visible && !built[a.id]) build(a)
     const group = built[a.id]
@@ -4691,7 +4733,9 @@ export function init(canvas, hooks, device = {}) {
   cast = new T.Scene()
   updateEmbers = createEmbers(T, cast)
   scene.background = new T.Color(0x180f0d)
-  let outlook
+  let outlook,
+    activeFields,
+    watchDeadline = 0
   function surroundings(r) {
     if (!r) return
     const open = hooks.open()
@@ -4700,17 +4744,27 @@ export function init(canvas, hooks, device = {}) {
     const key = r.id + Number(open) + Number(quick)
     if (outlook === key) return
     outlook = key
+    // Start as soon as admission identifies the room, even while the
+    // furniture kit is downloading. Don't flash Room view on a cache hit.
+    watchDeadline = watchFor(r) ? performance.now() + 1150 : 0
     const cells = lightRooms(r).map((nearby) =>
       loadProbes(nearby.id).then((ok) => {
         if (ok) castDirty = true
       }),
     )
-    const jobs = []
-    for (const id of sightlines(r, open, quick)) if (!distant.has(id)) jobs.push(loadVistas(id))
-    pendingMaps++
-    Promise.all([...cells, ...jobs]).finally(() => {
+    // Fetch all approach directions. Only a currently visible opening
+    // can hold the first frame or invalidate a completed photograph.
+    for (const id of sightlines(r, open, quick))
+      if (!distant.has(id))
+        loadVistas(id).finally(() => {
+          if (missingViews.delete(id) && distant.has(id)) renderVersion++
+        })
+    if (!activeFields) pendingMaps++
+    activeFields = cells
+    Promise.all(cells).finally(() => {
+      if (activeFields !== cells) return
+      activeFields = null
       pendingMaps--
-      if (jobs.length && outlook === key) renderVersion++
     })
   }
   // Begin the scans and sightlines before painting the procedural textures.
@@ -4794,18 +4848,28 @@ export function init(canvas, hooks, device = {}) {
   })
 
   // Fold the first wave of image decodes into a single room capture.
+  let boot = 0,
+    transfer = false,
+    prepared = '',
+    fallback = device.fromRooms
+  const transferGrace = 450
   bindNavigation({
     rise: hooks.rise,
     prepare,
     seat: seatTransition,
-    relocate() {
+    relocate(destination) {
       leavePortrait()
       shift = null
+      // A direct jump can put the viewer in a room whose materials and
+      // light field have never been loaded. Present that room together.
+      if (last && destination !== oldRoom) {
+        transfer = true
+        hooks.leavingRoom?.()
+        boot = performance.now()
+        prepared = ''
+      }
     },
   })
-  let boot = 0,
-    prepared = '',
-    fallback = device.fromRooms
   function showRooms(loading) {
     if (fallback) return
     fallback = true
@@ -4841,6 +4905,15 @@ export function init(canvas, hooks, device = {}) {
     stageOpponent(hooks.opponent?.())
     step(dt, hooks.free(), hooks.open())
     surroundings(oldRoom)
+    // Build the real mechanism and its matching irradiance together. Keep
+    // the same usable Room controls as a delayed main kit on direct entry.
+    if (watchDeadline && !watchSettled) {
+      const until = last && transfer ? boot + transferGrace : last ? watchDeadline : grace
+      if (performance.now() >= until) showRooms(true)
+      if (fallback) hooks.paint(now, oldRoom)
+      requestAnimationFrame(frame)
+      return
+    }
     const pose = [
       cam.position.x,
       cam.position.z,
@@ -4848,7 +4921,8 @@ export function init(canvas, hooks, device = {}) {
       cam.rotation.y,
       cam.rotation.x,
     ].join(',')
-    if (!last) {
+    const paused = hooks.paused()
+    if (!last || (transfer && !paused)) {
       // Room controls remain usable while the first capture is being built.
       // A guest can travel or take a seat before the original room is ready.
       const key = [pose, hooks.open(), innerWidth, innerHeight, quality].join(',')
@@ -4857,12 +4931,13 @@ export function init(canvas, hooks, device = {}) {
         prepared = key
         boot ||= performance.now()
       }
-      if (pendingMaps) {
-        if (performance.now() - boot >= 1600) showRooms(true)
+      if (waitingForView()) {
+        if (performance.now() - boot >= (transfer ? transferGrace : 1600)) showRooms(true)
         if (fallback) hooks.paint(now, oldRoom)
         requestAnimationFrame(frame)
         return
       }
+      transfer = false
     }
     syncTime(nowInHouse())
     const viewpoint = [cam.position.x, cam.position.y, cam.position.z].join(',')
@@ -4876,7 +4951,6 @@ export function init(canvas, hooks, device = {}) {
     ].join(',')
     const next = pose + ',' + environment
     const moving = !!view && pose !== view
-    const paused = hooks.paused()
     // A large look delta is likely to exhaust a 1.45x overscan in one
     // frame. Keep the genuine motion view in that case. Cache small pans.
     const turn = Math.hypot(me.yaw - previousYaw, me.pitch - previousPitch)

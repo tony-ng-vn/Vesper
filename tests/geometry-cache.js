@@ -78,6 +78,10 @@ function house(file, memory = 4, simulation = {}) {
         await loadVistas()
         return [!!kit.chair, !!kit.watch, distant.size]
       },
+      async clock(r) {
+        await watchFor(r)
+        return !!kit.watch
+      },
       single(r) {build(r); return built[r.id]},
       warm: r => prepare(r),
       evict(id) {evictRoom(id)},
@@ -284,7 +288,13 @@ async function checkPrefetch(file) {
     await tick()
   }
   const [chair, watch, vistas] = await app.boot()
-  assert.ok(chair && watch && vistas > 0, 'asset loading without AbortSignal.timeout')
+  assert.ok(chair && !watch && vistas > 0, 'the common workshop kit excludes the clock')
+  const nearby = ['bids', 'orangery', 'horology']
+  for (const r of plan.rooms) if (!nearby.includes(r.id)) assert.equal(await app.clock(r), false)
+  assert.ok(!app.requests.has('/materials/watch.bin'), 'a distant vista requested the model')
+  const models = await Promise.all(nearby.map((id) => app.clock(plan.room(id))))
+  assert.ok(models.every(Boolean), 'Bells must be built with the watch from either doorway')
+  assert.equal(app.requests.get('/materials/watch.bin'), 1, 'doorway requests must coalesce')
   assert.equal(deadlines.size, 0)
   const r = plan.room('horology')
   for (phase of ['recover', 'claim', 'timeout', 'http', 'evict', 'active']) {

@@ -2987,6 +2987,14 @@ init(canvas, {
   catalog: games,
   readyTitles,
   roomMode,
+  leavingRoom() {
+    // Do not let an old marker or the E shortcut claim a table behind
+    // us while a direct transfer prepares the destination.
+    near = null
+    prevLoc = ''
+    focusButton.replaceChildren()
+    $('#markers').replaceChildren()
+  },
   visitorStep: (x, z) => soundscape?.visitorStep?.(x, z),
   residentCue: (kind, point) => soundscape?.social?.(kind, point),
   rise: () => send('rise'),
