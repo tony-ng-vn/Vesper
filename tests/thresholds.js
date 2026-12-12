@@ -67,6 +67,10 @@ await page.route('**/world.js', async (route) => {
   await route.fulfill({ response, body })
 })
 try {
+  // This test forces the reduced room pass, which only Performance requests.
+  await page.addInitScript(() => {
+    localStorage.vesperPrefs = JSON.stringify({ quality: 'speed' })
+  })
   await page.goto('http://localhost:' + (process.env.PORT || 3000))
   await page.waitForSelector('#loading[hidden]', { state: 'attached' })
   for (const [id, x, z, yaw, exact] of [
