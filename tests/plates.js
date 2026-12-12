@@ -1,13 +1,14 @@
 // Display all the production room plates without WebGL. Verify that the
 // mount, the navigation labels and the concealed route stay in agreement.
 import assert from 'node:assert/strict'
+import { worldSource } from '../studio/world-source.js'
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import * as T from 'three'
 import { createCanvas, Path2D, GlobalFonts } from '@napi-rs/canvas'
 import { rooms } from '../public/plan.js'
 
-const source = (file) =>
+const artSource = (file) =>
   readFileSync(file, 'utf8')
     .replace(/^import .*$/gm, '')
     .replace(/^export /gm, '')
@@ -20,7 +21,7 @@ const { sign, dies } = new Function(
   'T',
   'document',
   'Path2D',
-  source(process.env.ART || 'public/art.js') + '\nreturn {sign,dies:roomDies}',
+  artSource(process.env.ART || 'public/art.js') + '\nreturn {sign,dies:roomDies}',
 )(T, document, Path2D)
 const plate = new Function(
   'T',
@@ -29,7 +30,7 @@ const plate = new Function(
   `
   const matchMedia = () => ({matches:true})
   const roomAt=(x,z)=>rooms.find(r=>r.x===x&&r.z===z)
-  ${source(process.env.WORLD || 'public/world.js').replace(/^const workshopReady = loadWorkshop\(\)$/m, '')}
+  ${worldSource(process.env.WORLD || 'public/world.js')}
   return (r)=>{
     if (!r){
       tex=new Proxy({}, {get:(cache,id)=>cache[id]??=new T.Texture()})

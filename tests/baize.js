@@ -1,56 +1,14 @@
 // Check the delivered charts against the actual model. A shadow must never
 // reach a chip, the underside of a card or a second table in the same room.
 import assert from 'node:assert/strict'
-import { readFileSync, statSync } from 'node:fs'
+import { makeRoomModel } from './room-model.js'
+import { statSync } from 'node:fs'
 import { join } from 'node:path'
 import { createCanvas, loadImage } from '@napi-rs/canvas'
-import * as T from 'three'
 import { receivers, coverTables, layout } from '../public/baize.js'
 import * as plan from '../public/plan.js'
-import { seatsAt } from '../public/life.js'
-import { furnish } from '../public/furnish.js'
-import * as palaceKit from '../public/palace.js'
 const folder = process.env.ATLAS || 'public/materials/baize'
-const source = readFileSync(process.env.WORLD || 'public/world.js', 'utf8')
-  .replace(/^export const workshopReady = loadWorkshop\(\)$/m, '')
-  .replace(/^export /gm, '')
-  .replace(/^import .*$/gm, '')
-const roomModel = new Function(
-  'T',
-  'plan',
-  'seatsAt',
-  'furnish',
-  'coverTables',
-  'palaceKit',
-  'files',
-  `
-   const { roomAt, rooms, tables, level, distance } = plan
-   const { palace, envelope, fountains } = palaceKit
-   const matchMedia=()=>({matches:true}),sign=()=>new T.Texture()
-   ${source}
-   for (const file of files) decodeKit(file)
-   scene = new T.Scene()
-   cast = new T.Scene()
-   tex = new Proxy({}, {get:(textures,name)=>textures[name]??=new T.Texture()})
-   sampler = {load:()=>new T.Texture()}
-   bouncedLight=async()=>{}
-   illuminate=async()=>{}
-   return r=>{
-     build(r)
-     return built[r.id]
-   }
-`,
-)(
-  T,
-  plan,
-  seatsAt,
-  furnish,
-  coverTables,
-  palaceKit,
-  ['atelier', 'watch'].map(
-    (name) => Uint8Array.from(readFileSync('public/materials/' + name + '.bin')).buffer,
-  ),
-)
+const roomModel = makeRoomModel({ coverTables })
 let surfaces = 0,
   bytes = 0,
   memory = 0,
