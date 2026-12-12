@@ -4154,6 +4154,8 @@ function step(dt, free, open) {
     quality === 'speed',
     free,
     nowInHouse(),
+    localLife?.motion,
+    studioPose || practice || Math.abs(me.pitch) > 0.94 ? null : me.yaw,
   )
   if (practice && figures.has(practice.partner)) figures.get(practice.partner).g.visible = false
   cam.position.set(
@@ -4740,6 +4742,7 @@ export function init(canvas, hooks) {
         hooks.visitorStep,
         sampleRoomLight,
         probeDirection,
+        hooks.residentCue,
       )
       // The cast can appear immediately, even on a cold network.
       fetch('/materials/cast-ao.bin')

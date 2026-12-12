@@ -115,6 +115,24 @@ function run(packed) {
   const shadows = cast.children.filter((o) => o.isInstancedMesh)
   assert.equal(shadows.length, 1)
   assert.equal(shadows[0].count, guests.length)
+  // Outside the timed section, make sure a crowded room never routes
+  // the host's greeting to a guest, visitor or another host behind them.
+  const at = 1700000010000
+  for (let frame = 0; frame < 8; frame++) {
+    company.animate(
+      { x: -3.13, z: 2.45 },
+      room,
+      0.1,
+      10 + frame * 0.1,
+      false,
+      false,
+      true,
+      at + frame * 100,
+      { id: 'wave', at },
+      0.625,
+    )
+  }
+  assert.deepEqual([...figures].filter(([, f]) => f.answer?.wave > 0).map(([id]) => id), ['bot0'])
   for (const [id, f] of figures) company.remove(id, f)
   assert.equal(cast.children.length, 0)
   assert.equal(figures.size, 0)
