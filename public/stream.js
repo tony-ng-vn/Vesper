@@ -1,6 +1,6 @@
 // Socket.IO preserves order within a connection. Every new connection gets
 // full snapshots first, including after an interrupted turn or a deployment.
-export const wire = 2
+export const wire = 3
 export function onStream(socket, dispatch) {
   let people, state
   socket.on('welcome', () => {
@@ -13,7 +13,10 @@ export function onStream(socket, dispatch) {
     const next = people.slice()
     for (const change of changes) {
       const [index, x, z, yaw] = change
-      next[index] = change.length === 2 ? x : { ...people[index], x, z, yaw }
+      // Membership uses [first, removedCount, insertedGuests]. Following
+      // movements are indexed *after* that edit, including a middle leave.
+      if (change.length === 3) next.splice(index, x, ...z)
+      else next[index] = change.length === 2 ? x : { ...next[index], x, z, yaw }
     }
     dispatch('people', (people = next))
   })
