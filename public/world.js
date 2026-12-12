@@ -4342,6 +4342,9 @@ function resolvePortrait() {
   renderer.setViewport(x / ratio, y / ratio, width / ratio, height / ratio)
   displayPass(actorCopy)
   renderer.setViewport(0, 0, innerWidth, innerHeight)
+  // setViewport rounds fractional pixels. Rebinding the canvas floors them
+  // to match its backing store before the next cached actor pass.
+  renderer.setRenderTarget(null)
   renderer.autoClear = true
 }
 
