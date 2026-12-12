@@ -4,6 +4,12 @@ Walk to the left of the first table in the Grand Arena. Mara watches her cards, 
 
 The house has 12 named residents and 25 passing visitors, including three people on upper galleries. Only named residents offer hints and become practice partners. Guests connected to this house keep their own network identity, position, status and nameplate.
 
+## Listening to a resident
+
+Choose **Listen** under a resident’s hint. Each voice uses the current Game sounds volume. Mute or a zero volume silences the control. The text stays visible throughout. Cancel during loading or stop at any time. Closing the conversation, leaving the tab or entering a lesson stops the clip. The game loads no resident speech until you ask to play it.
+
+The 12 original hints in `public/plan.js` also serve as captions. Run `python studio/resident-voices.py` from the project root with FFmpeg and the [Kokoro voice pack and ONNX model](STUDIO.md#films) used by the lesson workshop. The script assigns a distinct synthetic stock voice to each fictional resident and embeds the hint and artist in each MP3. The model files are build inputs and are not distributed with the game. After editing a hint, regenerate and listen to that resident. Run `node --test tests/resident-voice.test.js` and, with the house running, `node tests/cast-route.js` to check all captions and opt-in playback on a narrow screen.
+
 ## Costume workshop
 
 The downloadable inspection room can be built from the repository root.
@@ -48,6 +54,14 @@ Guests approach nearby chair backs from the side, settle in about two thirds of 
 Two linked arm segments aim the glove at a moving target. Wave, bow, nod, four claps, toast, sip and bite use the shared house clock. A guest holding tea taps the cup with their spare hand. Liquid stays level through ordinary walking and a toast. At the mouth the cup tilts, then leaves the hand after the swallow. The glass or pastry remains visible through the gesture even after the server removes it from inventory. Reduced motion presents one fixed pose per gesture and still clears it on expiry.
 
 A visible held item adds one opaque draw using the existing character material and grip joint. The four meshes are built on demand and reused. Together their vertex and index buffers occupy 104,836 bytes. Tea uses 896 triangles, coffee 1,012, water 828 and cake 704. The distant pastry and cup preserve the colours, layered filling, compass stamp and rim of the more detailed first-person service. When a guest sits, the same shadow plane that followed their heels fades onto the cushion beneath them.
+
+## Returning a greeting
+
+Face a nearby resident in the 3D house. Pause and they can turn toward you, lifting and planting one boot at a time. Press **G** and choose **Wave**, **Bow** or **Nod**. A raised cup draws a nod. The best aligned resident within 3.55 metres answers once. A wave opens the spare glove, leaving the other hand on the cards, pocket watch, letter or book.
+
+This is local to your view. It follows a server-accepted gesture and never creates a guest, sends an extra action or alters anyone’s location. Portraits and practice seats do not trigger a reply. The ordinary sound controls govern the sleeve and footstep cues. Reduced motion keeps the resident at work in their original pose. The caption and optional voice in the conversation stay available.
+
+Run `node --test tests/cast-responses.test.js` to check gaze, prop bindings, planted turns and the single reply. The population test also signals Mara with 1,000 guests present in each layout, outside the timed section.
 
 ## How the house draws a person
 

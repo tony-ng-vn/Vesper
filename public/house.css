@@ -774,6 +774,29 @@
   margin: 0;
   color: #f5e7d1;
 }
+.resident-listen {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--gold);
+  min-height: 44px;
+  font: 14px/1.25 Plex, sans-serif;
+}
+.resident-listen .ico {
+  width: 17px;
+  height: 17px;
+}
+.resident-listen:hover:not(:disabled) {
+  color: var(--cream);
+}
+.resident-listen + [role='status'] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .conversation .row .btn {
   font-size: 14px;
   min-width: 132px;

@@ -20,6 +20,11 @@ const page = await browser.newPage({
 })
 page.setDefaultTimeout(90000)
 const errors = []
+const voices = new Set()
+page.on('request', (request) => {
+  const path = new URL(request.url()).pathname
+  if (path.startsWith('/materials/voices/')) voices.add(path)
+})
 page.on('pageerror', (e) => errors.push(e.message))
 page.on('console', (m) => {
   if (m.type() === 'error') errors.push(m.text().slice(-480))
@@ -53,6 +58,14 @@ try {
     assert.ok((await dialog.textContent()).includes(r.hint))
     assert.equal(await page.locator('#room').textContent(), roomAt(r.x, r.z).name)
     assert.ok(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+    const clip = '/materials/voices/' + r.id + '.mp3'
+    assert.ok(!voices.has(clip), 'Voice must load only on request')
+    const read = dialog.locator('.resident-listen')
+    await read.click()
+    await dialog.getByText(r.name + ' is speaking.', { exact: true }).waitFor({ state: 'attached' })
+    assert.ok(voices.has(clip))
+    await read.click()
+    assert.equal(await dialog.getByRole('status').textContent(), 'Voice stopped.')
     await page.screenshot({ path: join(dir, r.name + '.png') })
     if (i === 0) {
       await dialog.locator('[data-do="partner"]').click()

@@ -1,3 +1,4 @@
+import { residentVoice } from './resident-voice.js'
 import { nameplates } from './nameplates.js'
 import { guestStyles } from './wardrobe.js'
 import { createHouseLife, mark } from './rituals.js'
@@ -250,7 +251,10 @@ function toast(msg) {
   toastTime = setTimeout(() => $('#toast').classList.remove('visible'), 3300)
 }
 let soundscape
+const dialogue = residentVoice(() => (settings.muted ? 0 : settings.effects / 100))
+window.addEventListener('pagehide', dialogue.stop)
 function acousticState() {
+  if (settings.muted || document.hidden || film.open) dialogue.stop()
   if (document.hidden && film.open) film.querySelector('video')?.pause()
   soundscape?.setEnabled(!settings.muted && !document.hidden && !film.open)
 }
@@ -795,6 +799,7 @@ function portraitSession() {
   sync()
 }
 function close() {
+  dialogue.stop()
   leavePortrait()
   mode = ''
   modal.hidden = true
@@ -804,6 +809,7 @@ function close() {
   document.activeElement.blur()
 }
 function panel(id, tag, title, html, cls = '') {
+  dialogue.stop()
   leavePortrait()
   document.body.classList.remove('clean')
   if (['life', 'seating', 'service'].includes(id)) $('#toast').classList.remove('visible')
@@ -858,6 +864,7 @@ film.addEventListener('close', acousticState)
 function watch(id) {
   if (!Object.hasOwn(games, id) || film.open) return
   stop()
+  dialogue.stop()
   soundscape?.setEnabled(false)
   player.show(games[id], {
     muted: !!settings.muted,
@@ -2085,6 +2092,7 @@ function matchView() {
 function present(m, markup) {
   leavePortrait()
   document.body.classList.remove('clean')
+  dialogue.stop()
   mode = 'match'
   stop()
   modal.hidden = false
@@ -2177,9 +2185,11 @@ function resident(id) {
     npc.name,
     '<div class="resident-portrait">' +
       cameo(npc) +
-      '<blockquote>“' +
+      '<div><blockquote>“' +
       esc(npc.hint) +
-      '”</blockquote></div>' +
+      '”</blockquote><button type="button" class="resident-listen">' +
+      icon('sound') +
+      '<span>Listen</span></button><span role="status" aria-atomic="true"></span></div></div>' +
       memory +
       actions(
         button(
@@ -2192,6 +2202,7 @@ function resident(id) {
       ),
     'conversation',
   )
+  dialogue.attach(npc, modal)
 }
 function dispatch(verb, val) {
   if (verb === 'act') {
@@ -2782,6 +2793,7 @@ preferences(settings)
 init(canvas, {
   roomMode,
   visitorStep: (x, z) => soundscape?.visitorStep?.(x, z),
+  residentCue: (kind, point) => soundscape?.social?.(kind, point),
   rise: () => send('rise'),
   life: () => data.me,
   clock: clockNow,
