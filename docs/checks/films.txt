@@ -1,0 +1,7 @@
+
+> vesper@2.3.0 films
+> node studio/check.js
+
+61 clips decoded, 1440.0 seconds
+Responsive checks 2379 shots []
+61 films opened, every chapter seeked, captions matched

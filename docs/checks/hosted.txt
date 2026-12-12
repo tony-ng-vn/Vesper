@@ -1,0 +1,6 @@
+Both guests in round 2
+Both guests in round 3
+Private match survived reconnection and returned to the world
+Playing [ 24, 1516, 930 ]
+Passed playback, invitation, refusal, invitation link, acceptance and a real round.
+Passed 7 moves, reveal, analysis, JSON, reload, history

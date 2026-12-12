@@ -1,0 +1,7 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "node scripts/vercel.js",
+  "outputDirectory": "dist",
+  "functions": { "api/house.js": { "maxDuration": 60 } }
+}

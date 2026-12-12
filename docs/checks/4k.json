@@ -1,0 +1,81 @@
+{
+  "report": [
+    {
+      "id": "approach",
+      "point": [
+        0,
+        80.8,
+        0,
+        0.19
+      ],
+      "pendingMaps": 0,
+      "moving": false,
+      "width": 3840,
+      "height": 2160,
+      "triangles": 572436,
+      "draws": 115,
+      "geometries": 80,
+      "textures": 40,
+      "heap": 35,
+      "ms": 38321
+    },
+    {
+      "id": "organ",
+      "point": [
+        0,
+        57.2,
+        0,
+        0.215
+      ],
+      "pendingMaps": 0,
+      "moving": false,
+      "width": 3840,
+      "height": 2160,
+      "triangles": 737658,
+      "draws": 145,
+      "geometries": 107,
+      "textures": 45,
+      "heap": 41,
+      "ms": 14240
+    },
+    {
+      "id": "clock",
+      "point": [
+        -24,
+        55,
+        0.1,
+        0.13
+      ],
+      "pendingMaps": 0,
+      "moving": false,
+      "width": 3840,
+      "height": 2160,
+      "triangles": 203676,
+      "draws": 59,
+      "geometries": 124,
+      "textures": 48,
+      "heap": 45,
+      "ms": 20391
+    },
+    {
+      "id": "mint",
+      "point": [
+        24,
+        55,
+        0,
+        0.173
+      ],
+      "pendingMaps": 0,
+      "moving": false,
+      "width": 3840,
+      "height": 2160,
+      "triangles": 180812,
+      "draws": 59,
+      "geometries": 141,
+      "textures": 51,
+      "heap": 44,
+      "ms": 492
+    }
+  ],
+  "errors": []
+}

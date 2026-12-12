@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vesper · The residents</title>
+<style>
+%%FONTS%%
+:root{--ivory:#fff2d6;--gold:#e2bd7f;--dim:#c1af98;--line:#e9b76a38;
+  --glass:linear-gradient(120deg,#39291b75,#1b161399);color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ivory);font:16px/1.5 Plex,system-ui,sans-serif;background:
+ radial-gradient(ellipse at 23% 30%,#372a22 0,transparent 59%),#100f11}
+button,summary{appearance:none;font:inherit;color:inherit;cursor:pointer;border:0;background:transparent}
+button,summary,canvas{-webkit-tap-highlight-color:transparent}
+button:focus-visible,summary:focus-visible,canvas:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+button:hover,summary:hover{color:white}
+button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round}
+button{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+button:disabled{cursor:default;opacity:.48}
+header,main{width:min(1310px,91vw);margin:auto}
+header,.turn,.crest,.moves,.moves div{display:flex;align-items:center}
+header{justify-content:space-between;min-height:84px;border-bottom:1px solid var(--line)}
+.crest{font:19px Cinzel,Georgia,serif;letter-spacing:.145em;color:var(--gold);gap:13px}
+.crest svg{width:34px;height:41px}
+.crest span{font:12px Plex,sans-serif;color:var(--dim);text-transform:uppercase;letter-spacing:.16em;border-left:1px solid var(--line);padding-left:18px}
+.turn{gap:18px}
+.turn button,.disc{border:1px solid var(--line);color:var(--gold);border-radius:50%;width:43px;height:43px;background:var(--glass)}
+.turn button:hover,.disc:hover{background:#472f22}
+#number{color:var(--dim);font:16px Cinzel,serif;font-variant-numeric:tabular-nums}
+main{display:grid;grid-template-columns:1.14fr 1fr;align-items:center;gap:clamp(36px,6vw,96px);padding-block:24px}
+#stage{position:relative;isolation:isolate;overflow:hidden;border-radius:15px;border:1px solid var(--line);height:clamp(546px,calc(100dvh - 132px),940px);
+  background:radial-gradient(ellipse at 53% 29%,#bda17d42 0,#79675027 38%,transparent 71%),
+  radial-gradient(ellipse 90% 18% at 50% 84%,#83705660,transparent 88%),linear-gradient(160deg,#3d332d 0,#26242a 36%,#1d191a 71%,#171518 80%,#110f10)}
+#stage:before{content:'';position:absolute;inset:0;box-shadow:inset 0 0 68px #0005;pointer-events:none}
+#frame{position:absolute;inset:0 0 73px}
+#frame:before{content:'';position:absolute;left:50%;top:41%;width:75%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;
+ border:1px solid #f9d69423;box-shadow:0 0 0 6px #e4af5a09,0 0 0 36px #e4af5a05}
+#frame:after{content:'';position:absolute;left:50%;top:90%;width:75%;height:10%;transform:translate(-50%,-50%);
+ border:1px solid #ffe19a36;box-shadow:0 0 0 6px #f0b85f0c,inset 0 0 12px #f0b85f12;border-radius:50%;z-index:-1}
+#frame.detail{mask-image:linear-gradient(black 77%,transparent)}#frame.detail:after{display:none}
+#surface{width:100%;height:100%;position:relative;cursor:grab;touch-action:none;outline-offset:-5px}
+#surface:active{cursor:grabbing}
+#status{position:absolute;inset:41% 7% auto;text-align:center;color:var(--dim)}
+.moves{justify-content:center;gap:12px;position:absolute;inset:auto 10px 17px}
+.moves div{border-radius:44px;border:1px solid var(--line);background:var(--glass);padding:3px}
+.moves button{height:42px;font-size:15px}
+.moves button[aria-pressed]{min-width:77px;padding:0 17px;color:var(--gold);border-radius:40px}
+.moves button[aria-pressed]:hover{background:#ffe1a50a;color:white}
+.moves button[aria-pressed=true]{color:#281b13;background:linear-gradient(115deg,#f3d69f,#d8a667)}
+#zoom{position:absolute;right:17px;top:17px;border:1px solid var(--line);background:var(--glass);border-radius:26px;
+ color:var(--gold);height:40px;font-size:14px;padding-inline:16px;backdrop-filter:blur(12px)}
+#hint{font-size:13px;position:absolute;left:21px;top:27px;color:#dbc6ab}
+article{width:min(100%,500px);justify-self:start}
+h1{font:clamp(68px,7.6vw,118px)/1 Cormorant,Georgia,serif;letter-spacing:-.015em;margin:13px 0 5px}
+#chapter,#listTitle{text-transform:uppercase;letter-spacing:.17em;font:12px Plex,sans-serif;color:var(--gold)}
+#place{font:clamp(17px,1.53vw,23px) Cinzel,serif;letter-spacing:.026em;color:#dfcaac}
+#place:after{content:'';display:block;margin-top:24px;width:70px;height:1px;background:#e3b77488}
+details{margin:14px 0 36px}
+summary{display:flex;gap:11px;align-items:center;width:fit-content;min-height:44px;color:#ead3af}
+summary::-webkit-details-marker{display:none}
+summary:before{content:'+';font:23px Cinzel;color:var(--gold)}
+details[open] summary:before{content:'−'}
+blockquote{margin:4px 0 0 0;font:24px/1.23 Cormorant,Georgia,serif}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+nav button{position:relative;border:1px solid var(--line);background:#fff4d504;min-height:47px;
+ border-radius:6px;font-size:16px;color:#e9d8bf}
+nav button:hover{background:#efb7700d}
+nav button[aria-pressed=true]{background:linear-gradient(105deg,#9b723043,#976b2b14);border-color:#e3bb7a90;color:#f7d79c}
+nav button[aria-pressed=true]:before{content:'';display:block;width:7px;height:7px;transform:rotate(45deg);background:var(--gold)}
+#listTitle{margin-bottom:15px}
+@media(max-width:870px){
+ main,header{width:94vw}main{gap:26px}
+ nav{gap:5px}nav button{font-size:15px} .moves{gap:8px}
+ #hint{display:none}.moves button[aria-pressed]{min-width:0;padding:0 13px}
+}
+@media(max-width:704px){
+ header{min-height:62px}.crest{font-size:15px;gap:9px}.crest svg{width:28px;height:31px}.crest span{display:none}.turn{gap:11px}
+ main{grid-template-columns:1fr;padding:12px 0 30px;gap:20px}
+ #stage{height:clamp(370px,57dvh,650px)}
+ #frame{inset:0 0 62px}.moves{bottom:9px}
+ #zoom{font-size:13px;top:10px;right:10px;height:37px;padding:0 12px}
+ article{padding:0 8px;justify-self:center}
+ h1{font-size:55px;margin:6px 0 2px}
+ #place:after{margin-top:12px} details{margin:5px 0 19px}
+ blockquote{font-size:22px}
+}
+@media(max-width:355px){.moves button[aria-pressed]{padding:0 8px}.moves{gap:6px}}
+</style>
+<header>
+ <div class="crest">%%MARK%%Vesper<span>The residents</span></div>
+ <div class="turn">
+  <button id="prev" aria-label="Previous resident"><svg viewBox="0 0 20 20"><path d="m12.5 4-6 6 6 6"/></svg></button>
+  <span id="number">01 / 12</span>
+  <button id="next" aria-label="Next resident"><svg viewBox="0 0 20 20"><path d="m7.5 4 6 6-6 6"/></svg></button>
+ </div>
+</header>
+<main>
+ <section id="stage" aria-label="Costume viewer">
+  <div id="frame"><canvas id="surface" tabindex="0" aria-label="Rotate the model by dragging or using the arrow keys"></canvas></div>
+  <div id="hint">Drag to turn</div>
+  <button id="zoom"><svg viewBox="0 0 20 20"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg><span>Mask</span></button>
+  <div class="moves">
+   <button class="disc" id="hold" aria-label="Pause motion"><svg viewBox="0 0 20 20"><path d="M7 4v12M13 4v12"/></svg></button>
+   <div role="group" aria-label="Movement">
+    <button data-step="idle" aria-pressed="true">Rest</button>
+    <button data-step="nod" aria-pressed="false">Greet</button>
+    <button data-step="walk" aria-pressed="false">Walk</button>
+   </div>
+  </div>
+  <div id="status" role="status">Opening the wardrobe…</div>
+ </section>
+ <article>
+  <div aria-live="polite">
+   <div id="chapter"></div>
+   <h1></h1>
+   <div id="place"></div>
+  </div>
+  <details><summary></summary><blockquote></blockquote></details>
+  <h2 id="listTitle">Residents</h2>
+  <nav aria-labelledby="listTitle"></nav>
+ </article>
+</main>
+<script type="module">
+%%SCRIPT%%
+</script>
+<script type="text/plain" id="licenses">
+%%LICENSES%%
+</script>
+</html>

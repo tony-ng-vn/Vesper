@@ -1,0 +1,180 @@
+{
+  "scope": "local api/house.js, real default deadlines and heartbeat, only disposable inbound test sockets paused",
+  "node": "v24.22.3",
+  "deterministic": {
+    "schedules": 96,
+    "operations": [
+      "renew",
+      "drop",
+      "tick",
+      "submit"
+    ],
+    "offsetMs": [
+      -1,
+      0,
+      1,
+      4000
+    ],
+    "passed": 96
+  },
+  "runs": [
+    {
+      "clients": 6,
+      "games": 2,
+      "mode": "preview",
+      "wire": 4,
+      "schedule": "interruptions",
+      "restore": true,
+      "books": {
+        "compact": 6,
+        "legacy": 0,
+        "reused": 4
+      },
+      "unexpected": 0,
+      "phases": {
+        "admission": {
+          "appRx": 102918,
+          "appTx": 150,
+          "receipts": 6,
+          "receiptBytes": 1478,
+          "reviewBytes": 0,
+          "events": {
+            "welcome": 6,
+            "state": 6,
+            "people": 6,
+            "roster": 4
+          },
+          "eventBytes": {
+            "welcome": 92808,
+            "state": 3734,
+            "people": 4760,
+            "roster": 1424
+          },
+          "ms": 239,
+          "tcpRx": 104434
+        },
+        "interruptions": {
+          "appRx": 41346,
+          "appTx": 4657,
+          "receipts": 16,
+          "receiptBytes": 6622,
+          "reviewBytes": 3998,
+          "events": {
+            "roster": 71,
+            "update": 27,
+            "welcome": 4,
+            "state": 4,
+            "people": 4,
+            "reviewSaved": 4
+          },
+          "eventBytes": {
+            "roster": 6434,
+            "update": 21518,
+            "welcome": 336,
+            "state": 4865,
+            "people": 4067,
+            "reviewSaved": 3998
+          },
+          "ms": 90774,
+          "tcpRx": 44798
+        }
+      },
+      "rejectedOrigin": true,
+      "interruptions": {
+        "alternateChair": true,
+        "stood": true,
+        "stallDisconnect": "ping timeout",
+        "stallMs": 44729,
+        "delayedSnapshotAgeMs": 8089,
+        "submissionAfterDeadlineMs": 556,
+        "nextRoundIntact": true,
+        "ownerMoveCounts": [
+          1,
+          0,
+          1,
+          1
+        ],
+        "foreignReviewAbsent": true
+      }
+    },
+    {
+      "clients": 6,
+      "games": 2,
+      "mode": "postgres",
+      "wire": 4,
+      "schedule": "interruptions",
+      "restore": true,
+      "books": {
+        "compact": 6,
+        "legacy": 0,
+        "reused": 4
+      },
+      "unexpected": 0,
+      "phases": {
+        "admission": {
+          "appRx": 101428,
+          "appTx": 150,
+          "receipts": 0,
+          "receiptBytes": 0,
+          "reviewBytes": 0,
+          "events": {
+            "welcome": 6,
+            "state": 6,
+            "people": 6,
+            "roster": 7
+          },
+          "eventBytes": {
+            "welcome": 92808,
+            "state": 2178,
+            "people": 4259,
+            "roster": 1991
+          },
+          "ms": 370,
+          "tcpRx": 102956
+        },
+        "interruptions": {
+          "appRx": 39345,
+          "appTx": 4206,
+          "receipts": 0,
+          "receiptBytes": 0,
+          "reviewBytes": 0,
+          "events": {
+            "roster": 94,
+            "update": 27,
+            "welcome": 4,
+            "state": 4,
+            "people": 4,
+            "records": 5
+          },
+          "eventBytes": {
+            "roster": 6946,
+            "update": 19954,
+            "welcome": 336,
+            "state": 3819,
+            "people": 4062,
+            "records": 4100
+          },
+          "ms": 91186,
+          "tcpRx": 42848
+        }
+      },
+      "rejectedOrigin": true,
+      "interruptions": {
+        "alternateChair": true,
+        "stood": true,
+        "stallDisconnect": "ping timeout",
+        "stallMs": 44409,
+        "delayedSnapshotAgeMs": 7879,
+        "submissionAfterDeadlineMs": 496,
+        "nextRoundIntact": true,
+        "ownerMoveCounts": [
+          1,
+          0,
+          1,
+          1
+        ],
+        "foreignReviewAbsent": true
+      }
+    }
+  ]
+}

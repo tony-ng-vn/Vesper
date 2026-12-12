@@ -1,0 +1,213 @@
+{
+  "users": {
+    "00000000-0000-4000-8000-000000000001": {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "token": "test-ticket-1",
+      "x": 0,
+      "z": 3.69,
+      "yaw": 0,
+      "color": 0,
+      "name": "Guest 01",
+      "pieces": 3,
+      "wins": 0,
+      "allies": [],
+      "offers": [],
+      "open": false,
+      "invitations": {},
+      "lobby": null,
+      "season": "TEST24",
+      "match": "00000000-0000-4000-8000-000000000004"
+    },
+    "00000000-0000-4000-8000-000000000002": {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "token": "test-ticket-2",
+      "x": 0,
+      "z": 3.69,
+      "yaw": 0,
+      "color": 1,
+      "name": "Guest 02",
+      "pieces": 3,
+      "wins": 0,
+      "allies": [],
+      "offers": [],
+      "open": false,
+      "invitations": {},
+      "lobby": null,
+      "season": "TEST24",
+      "match": "00000000-0000-4000-8000-000000000004"
+    },
+    "00000000-0000-4000-8000-000000000003": {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "token": "test-ticket-3",
+      "x": 0,
+      "z": 3.69,
+      "yaw": 0,
+      "color": 2,
+      "name": "Guest 03",
+      "pieces": 3,
+      "wins": 0,
+      "allies": [],
+      "offers": [],
+      "open": false,
+      "invitations": {},
+      "lobby": null,
+      "season": "TEST24",
+      "match": "00000000-0000-4000-8000-000000000004"
+    }
+  },
+  "matches": {
+    "00000000-0000-4000-8000-000000000004": {
+      "ids": [
+        "00000000-0000-4000-8000-000000000002",
+        "00000000-0000-4000-8000-000000000003",
+        "00000000-0000-4000-8000-000000000001"
+      ],
+      "s": {
+        "id": "crown",
+        "names": ["Guest 02", "Guest 03", "Guest 01"],
+        "turn": -1,
+        "round": 1,
+        "score": [0, 0, 0],
+        "log": [],
+        "pending": [null, null, "7"],
+        "rev": 0,
+        "over": false,
+        "hands": [
+          [1, 2, 3, 4, 5, 6, 7],
+          [1, 2, 3, 4, 5, 6, 7],
+          [1, 2, 3, 4, 5, 6, 7]
+        ],
+        "pots": [3, -4, 2, -2, 1, 5, 4]
+      },
+      "season": "TEST24",
+      "human": true,
+      "deadline": 1770451290000,
+      "think": 1770451200600,
+      "record": {
+        "schema": 1,
+        "setting": {
+          "world": "Vesper",
+          "season": 1,
+          "chapter": "The Invitation",
+          "room": "Grand Arena"
+        },
+        "game": "crown",
+        "started": 1770451200000,
+        "mode": "season",
+        "seats": ["human", "human", "human"],
+        "training": [false, false, false],
+        "events": [
+          {
+            "seq": 1,
+            "type": "move",
+            "seat": 2,
+            "source": "human",
+            "ms": 0,
+            "rev": 0,
+            "round": 1,
+            "id": "7",
+            "label": "7♠",
+            "before": {
+              "round": 1,
+              "rev": 0,
+              "score": [0, 0, 0],
+              "turn": -1,
+              "hint": "Crown  ·  Highest card wins",
+              "prompt": "Choose a card to seal",
+              "prize": 3,
+              "strip": [
+                {
+                  "text": "♛ 3",
+                  "lit": true,
+                  "done": false
+                },
+                {
+                  "text": "♨ 4",
+                  "lit": false,
+                  "done": false
+                },
+                {
+                  "text": "♛ 2",
+                  "lit": false,
+                  "done": false
+                },
+                {
+                  "text": "♨ 2",
+                  "lit": false,
+                  "done": false
+                },
+                {
+                  "text": "♛ 1",
+                  "lit": false,
+                  "done": false
+                },
+                {
+                  "text": "♛ 5",
+                  "lit": false,
+                  "done": false
+                },
+                {
+                  "text": "♛ 4",
+                  "lit": false,
+                  "done": false
+                }
+              ],
+              "legal": ["1", "2", "3", "4", "5", "6", "7"],
+              "labels": ["1♠", "2♠", "3♠", "4♠", "5♠", "6♠", "7♠"]
+            }
+          }
+        ]
+      },
+      "timed": true
+    }
+  },
+  "lobbies": {},
+  "seasons": {
+    "TEST24": {
+      "members": [
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "name": "Guest 02",
+          "pieces": 3,
+          "seed": 1,
+          "wins": 0,
+          "alive": true
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000003",
+          "name": "Guest 03",
+          "pieces": 3,
+          "seed": 2,
+          "wins": 0,
+          "alive": true
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "name": "Guest 01",
+          "pieces": 3,
+          "seed": 3,
+          "wins": 0,
+          "alive": true
+        }
+      ],
+      "config": {
+        "count": 3,
+        "pieces": 3,
+        "playlist": ["crown"],
+        "duel": "stairs",
+        "final": "crown",
+        "group": true,
+        "exile": true,
+        "knockout": true
+      },
+      "day": 1,
+      "phase": "main",
+      "log": [],
+      "ready": [],
+      "running": true,
+      "key": "TEST24",
+      "matches": ["00000000-0000-4000-8000-000000000004"]
+    }
+  },
+  "feed": []
+}

@@ -1,0 +1,23 @@
+{
+  "scope": "Isolated synthetic sessions. Two separate long-running builds from the 2.4 sprint, before final graphics and route edits.",
+  "sqlite": {
+    "workers": 1,
+    "minutes": 120.09,
+    "matches": 343,
+    "moves": 4607,
+    "rounds": 2296,
+    "restarts": 112,
+    "timeouts": 15,
+    "passed": true
+  },
+  "postgresql": {
+    "workers": 2,
+    "minutes": 85.15,
+    "matches": 223,
+    "moves": 2992,
+    "rounds": 1491,
+    "restarts": 72,
+    "timeouts": 10,
+    "passed": true
+  }
+}

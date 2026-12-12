@@ -1,0 +1,146 @@
+[
+  {
+    "label": "control",
+    "sha256": "cfd2cf424ec1f9631865191312329e8fe6cc0fd8c57a81178afb58361232d21b",
+    "journal": true,
+    "loadMs": 10461,
+    "n": 54,
+    "medianMs": 248.2,
+    "p95Ms": 416.8,
+    "cpuSubmitMs": 2.5,
+    "steadyCaptureMs": 3482.2,
+    "avgCalls": 40,
+    "avgTriangles": 99888,
+    "maxHeapMiB": 153.95,
+    "stillSSIM": 1,
+    "travelSSIM": 1,
+    "rooms": [
+      {
+        "id": "arena",
+        "travel": {
+          "maePct": 0,
+          "ssim": 1,
+          "changed": 0,
+          "over24": 0
+        },
+        "still": {
+          "maePct": 0,
+          "ssim": 1,
+          "changed": 0,
+          "over24": 0
+        },
+        "p50": 263.5,
+        "draws": 41,
+        "triangles": 89240
+      },
+      {
+        "id": "home",
+        "travel": {
+          "maePct": 0,
+          "ssim": 1,
+          "changed": 0,
+          "over24": 0
+        },
+        "still": {
+          "maePct": 0,
+          "ssim": 1,
+          "changed": 0,
+          "over24": 0
+        },
+        "p50": 212,
+        "draws": 33,
+        "triangles": 49022
+      },
+      {
+        "id": "orangery",
+        "travel": {
+          "maePct": 0,
+          "ssim": 1,
+          "changed": 0,
+          "over24": 0
+        },
+        "still": {
+          "maePct": 0,
+          "ssim": 1,
+          "changed": 0,
+          "over24": 0
+        },
+        "p50": 302,
+        "draws": 45,
+        "triangles": 162366
+      }
+    ]
+  },
+  {
+    "label": "release",
+    "sha256": "18506b9ab487a6fc67fef6ca8cfcc07c2d34462861ed4183a0d3e8088f0923fe",
+    "journal": true,
+    "loadMs": 5288,
+    "n": 54,
+    "medianMs": 154.5,
+    "p95Ms": 346.4,
+    "cpuSubmitMs": 2.1,
+    "steadyCaptureMs": 1960.1,
+    "avgCalls": 40,
+    "avgTriangles": 65754,
+    "maxHeapMiB": 82.12,
+    "stillSSIM": 1,
+    "travelSSIM": 1,
+    "rooms": [
+      {
+        "id": "arena",
+        "travel": {
+          "maePct": 0,
+          "ssim": 1,
+          "changed": 0,
+          "over24": 0
+        },
+        "still": {
+          "maePct": 0,
+          "ssim": 1,
+          "changed": 10,
+          "over24": 0
+        },
+        "p50": 143.7,
+        "draws": 41,
+        "triangles": 56028
+      },
+      {
+        "id": "home",
+        "travel": {
+          "maePct": 0,
+          "ssim": 1,
+          "changed": 0,
+          "over24": 0
+        },
+        "still": {
+          "maePct": 0,
+          "ssim": 1,
+          "changed": 0,
+          "over24": 0
+        },
+        "p50": 118,
+        "draws": 33,
+        "triangles": 35106
+      },
+      {
+        "id": "orangery",
+        "travel": {
+          "maePct": 0,
+          "ssim": 1,
+          "changed": 0,
+          "over24": 0
+        },
+        "still": {
+          "maePct": 0,
+          "ssim": 1,
+          "changed": 6,
+          "over24": 0
+        },
+        "p50": 278,
+        "draws": 45,
+        "triangles": 106426
+      }
+    ]
+  }
+]

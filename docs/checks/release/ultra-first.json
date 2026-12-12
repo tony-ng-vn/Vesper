@@ -1,0 +1,215 @@
+{
+  "report": [
+    {
+      "id": "arena",
+      "point": [
+        0,
+        7.32,
+        0,
+        0.044
+      ],
+      "format": "RGBA16F",
+      "indirect": true,
+      "pendingMaps": 0,
+      "moving": false,
+      "width": 3840,
+      "height": 2160,
+      "triangles": 318702,
+      "draws": 74,
+      "geometries": 68,
+      "textures": 37,
+      "heap": 37,
+      "ms": 24142
+    },
+    {
+      "id": "lounge",
+      "point": [
+        23,
+        5.6,
+        1.571,
+        0
+      ],
+      "format": "RGBA16F",
+      "indirect": true,
+      "pendingMaps": 0,
+      "moving": false,
+      "width": 3840,
+      "height": 2160,
+      "triangles": 80184,
+      "draws": 65,
+      "geometries": 71,
+      "textures": 41,
+      "heap": 35,
+      "ms": 20135
+    },
+    {
+      "id": "library",
+      "point": [
+        -24,
+        7.32,
+        0,
+        0.027
+      ],
+      "format": "RGBA16F",
+      "indirect": true,
+      "pendingMaps": 0,
+      "moving": false,
+      "width": 3840,
+      "height": 2160,
+      "triangles": 152514,
+      "draws": 64,
+      "geometries": 91,
+      "textures": 50,
+      "heap": 43,
+      "ms": 13382
+    },
+    {
+      "id": "dorm",
+      "point": [
+        48,
+        0,
+        0.58,
+        0.02
+      ],
+      "format": "RGBA16F",
+      "indirect": true,
+      "pendingMaps": 0,
+      "moving": false,
+      "width": 3840,
+      "height": 2160,
+      "triangles": 137210,
+      "draws": 81,
+      "geometries": 119,
+      "textures": 59,
+      "heap": 45,
+      "ms": 36456
+    },
+    {
+      "id": "kitchen",
+      "point": [
+        48,
+        25,
+        3.06,
+        0.008
+      ],
+      "format": "RGBA16F",
+      "indirect": true,
+      "pendingMaps": 0,
+      "moving": false,
+      "width": 3840,
+      "height": 2160,
+      "triangles": 239896,
+      "draws": 20,
+      "geometries": 129,
+      "textures": 62,
+      "heap": 54,
+      "ms": 895
+    },
+    {
+      "id": "council",
+      "point": [
+        24,
+        31.32,
+        0,
+        0.02
+      ],
+      "format": "RGBA16F",
+      "indirect": true,
+      "pendingMaps": 0,
+      "moving": false,
+      "width": 3840,
+      "height": 2160,
+      "triangles": 116336,
+      "draws": 72,
+      "geometries": 149,
+      "textures": 67,
+      "heap": 53,
+      "ms": 669
+    },
+    {
+      "id": "approach",
+      "point": [
+        0,
+        80.8,
+        0,
+        0.19
+      ],
+      "format": "RGBA16F",
+      "indirect": true,
+      "pendingMaps": 0,
+      "moving": false,
+      "width": 3840,
+      "height": 2160,
+      "triangles": 598986,
+      "draws": 169,
+      "geometries": 144,
+      "textures": 78,
+      "heap": 58,
+      "ms": 28204
+    },
+    {
+      "id": "organ",
+      "point": [
+        0,
+        57.2,
+        0,
+        0.215
+      ],
+      "format": "RGBA16F",
+      "indirect": true,
+      "pendingMaps": 0,
+      "moving": false,
+      "width": 3840,
+      "height": 2160,
+      "triangles": 393096,
+      "draws": 164,
+      "geometries": 147,
+      "textures": 80,
+      "heap": 65,
+      "ms": 18583
+    },
+    {
+      "id": "clock",
+      "point": [
+        -24,
+        55,
+        0.1,
+        0.13
+      ],
+      "format": "RGBA16F",
+      "indirect": false,
+      "pendingMaps": 0,
+      "moving": false,
+      "width": 3840,
+      "height": 2160,
+      "triangles": 176468,
+      "draws": 69,
+      "geometries": 159,
+      "textures": 81,
+      "heap": 63,
+      "ms": 12613
+    },
+    {
+      "id": "mint",
+      "point": [
+        24,
+        55,
+        0,
+        0.173
+      ],
+      "format": "RGBA16F",
+      "indirect": true,
+      "pendingMaps": 0,
+      "moving": false,
+      "width": 3840,
+      "height": 2160,
+      "triangles": 159972,
+      "draws": 71,
+      "geometries": 168,
+      "textures": 82,
+      "heap": 63,
+      "ms": 427
+    }
+  ],
+  "errors": []
+}

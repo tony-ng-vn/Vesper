@@ -1,0 +1,13 @@
+.vesper*
+.env*
+.git
+docs
+tests
+captures
+node_modules
+dist
+*.log
+*.zip
+README.md
+studio
+*.sqlite*

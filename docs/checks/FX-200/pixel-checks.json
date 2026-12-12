@@ -1,0 +1,526 @@
+{
+ "960x540": {
+  "count": 200,
+  "source": {
+   "effects-original.js": "71e5651aebb10cf203949a70f11e06207aba8b5d44ff01e62b3a5668a5598663",
+   "effects-core.js": "952efcce2414948281eed24827da9be420bb45c9407046858fabed26e1d1c336",
+   "effects-physics.js": "5792816d065fb815457a0c70fca08aab5fb10ee40e49223e3d2463d87ee0a84b"
+  },
+  "checks": [
+   {
+    "instant": 0,
+    "model": {
+     "tick": 0,
+     "hash": "3dfd4f7d",
+     "contacts": 0,
+     "grounded": 0
+    },
+    "checks": {
+     "original": {
+      "rgba": "7fece4ee367ccceedb0f3ae752d26d735d6cbcaca1dfac41a4bd1dde729ba98e",
+      "draws": 9,
+      "triangles": 180402,
+      "points": 4800
+     },
+     "core": {
+      "rgba": "7fece4ee367ccceedb0f3ae752d26d735d6cbcaca1dfac41a4bd1dde729ba98e",
+      "draws": 9,
+      "triangles": 163602,
+      "points": 4800,
+      "pixelDiff": 0,
+      "peak": 0,
+      "rmse": 0
+     }
+    }
+   },
+   {
+    "instant": 1,
+    "model": {
+     "tick": 1,
+     "hash": "b0c0d0e",
+     "contacts": 200,
+     "grounded": 0
+    },
+    "checks": {
+     "original": {
+      "rgba": "f1c0923f7308403e73478247fdf855367c1df4eb1ba4bb02e2ce3feb10a10b58",
+      "draws": 9,
+      "triangles": 180402,
+      "points": 4800
+     },
+     "core": {
+      "rgba": "f1c0923f7308403e73478247fdf855367c1df4eb1ba4bb02e2ce3feb10a10b58",
+      "draws": 9,
+      "triangles": 163602,
+      "points": 4800,
+      "pixelDiff": 0,
+      "peak": 0,
+      "rmse": 0
+     }
+    }
+   },
+   {
+    "instant": 7,
+    "model": {
+     "tick": 7,
+     "hash": "5d06a8fd",
+     "contacts": 200,
+     "grounded": 0
+    },
+    "checks": {
+     "original": {
+      "rgba": "8be297ff651af314f4de16d7d96fbed586cc2de6762251e57393cae1eb4e68aa",
+      "draws": 9,
+      "triangles": 180402,
+      "points": 4800
+     },
+     "core": {
+      "rgba": "8be297ff651af314f4de16d7d96fbed586cc2de6762251e57393cae1eb4e68aa",
+      "draws": 9,
+      "triangles": 163602,
+      "points": 4800,
+      "pixelDiff": 0,
+      "peak": 0,
+      "rmse": 0
+     }
+    }
+   },
+   {
+    "instant": 16,
+    "model": {
+     "tick": 16,
+     "hash": "ededb895",
+     "contacts": 200,
+     "grounded": 8
+    },
+    "checks": {
+     "original": {
+      "rgba": "c74e281fcfeb3d07267df8ffec28eda9a026298f9498a73a761a2df55b9e62e5",
+      "draws": 9,
+      "triangles": 180402,
+      "points": 4800
+     },
+     "core": {
+      "rgba": "c74e281fcfeb3d07267df8ffec28eda9a026298f9498a73a761a2df55b9e62e5",
+      "draws": 9,
+      "triangles": 163602,
+      "points": 4800,
+      "pixelDiff": 0,
+      "peak": 0,
+      "rmse": 0
+     }
+    }
+   },
+   {
+    "instant": 24,
+    "model": {
+     "tick": 24,
+     "hash": "e349365c",
+     "contacts": 200,
+     "grounded": 399
+    },
+    "checks": {
+     "original": {
+      "rgba": "0cc5a380b10b5029ca1eb2fe574225ae8ee12509293d07e5231b039c315e6b12",
+      "draws": 9,
+      "triangles": 180402,
+      "points": 4800
+     },
+     "core": {
+      "rgba": "0cc5a380b10b5029ca1eb2fe574225ae8ee12509293d07e5231b039c315e6b12",
+      "draws": 9,
+      "triangles": 163602,
+      "points": 4800,
+      "pixelDiff": 0,
+      "peak": 0,
+      "rmse": 0
+     }
+    }
+   },
+   {
+    "instant": 31,
+    "model": {
+     "tick": 31,
+     "hash": "e7f8934d",
+     "contacts": 200,
+     "grounded": 1359
+    },
+    "checks": {
+     "original": {
+      "rgba": "d5047b34abf1071c5e3ba9ef470f1ba7ae1f54164a08f9dd67eed5c78ef1b269",
+      "draws": 9,
+      "triangles": 180402,
+      "points": 4800
+     },
+     "core": {
+      "rgba": "d5047b34abf1071c5e3ba9ef470f1ba7ae1f54164a08f9dd67eed5c78ef1b269",
+      "draws": 9,
+      "triangles": 163602,
+      "points": 4800,
+      "pixelDiff": 0,
+      "peak": 0,
+      "rmse": 0
+     }
+    }
+   },
+   {
+    "instant": 42,
+    "model": {
+     "tick": 42,
+     "hash": "9797094d",
+     "contacts": 200,
+     "grounded": 3302
+    },
+    "checks": {
+     "original": {
+      "rgba": "4cd12bfa0f6b48261300ae7b9b52e100673a506da423afe83182a36b56779a1c",
+      "draws": 9,
+      "triangles": 180402,
+      "points": 4800
+     },
+     "core": {
+      "rgba": "4cd12bfa0f6b48261300ae7b9b52e100673a506da423afe83182a36b56779a1c",
+      "draws": 9,
+      "triangles": 163602,
+      "points": 4800,
+      "pixelDiff": 0,
+      "peak": 0,
+      "rmse": 0
+     }
+    }
+   },
+   {
+    "instant": 59,
+    "model": {
+     "tick": 59,
+     "hash": "93bec7b9",
+     "contacts": 200,
+     "grounded": 7010
+    },
+    "checks": {
+     "original": {
+      "rgba": "bc14c1c653c07aff9fbff0c0f5270e1e880ca95d8723e35af378464bad17eaba",
+      "draws": 9,
+      "triangles": 180402,
+      "points": 4800
+     },
+     "core": {
+      "rgba": "bc14c1c653c07aff9fbff0c0f5270e1e880ca95d8723e35af378464bad17eaba",
+      "draws": 9,
+      "triangles": 163602,
+      "points": 4800,
+      "pixelDiff": 0,
+      "peak": 0,
+      "rmse": 0
+     }
+    }
+   },
+   {
+    "instant": 80,
+    "model": {
+     "tick": 80,
+     "hash": "1e054a54",
+     "contacts": 259,
+     "grounded": 14421
+    },
+    "checks": {
+     "original": {
+      "rgba": "91c1dee043f222eafcdfd55d5254b474b16270fd88114c07252f01160812f1cf",
+      "draws": 9,
+      "triangles": 180402,
+      "points": 4800
+     },
+     "core": {
+      "rgba": "91c1dee043f222eafcdfd55d5254b474b16270fd88114c07252f01160812f1cf",
+      "draws": 9,
+      "triangles": 163602,
+      "points": 4800,
+      "pixelDiff": 0,
+      "peak": 0,
+      "rmse": 0
+     }
+    }
+   },
+   {
+    "instant": 90,
+    "model": {
+     "tick": 90,
+     "hash": "70b27b29",
+     "contacts": 355,
+     "grounded": 20214
+    },
+    "checks": {
+     "original": {
+      "rgba": "a7bb435f5b0aa2a3c599acdbb2a4fe09c21e5ea4d140abd39b787fa76c951dd0",
+      "draws": 9,
+      "triangles": 180402,
+      "points": 4800
+     },
+     "core": {
+      "rgba": "a7bb435f5b0aa2a3c599acdbb2a4fe09c21e5ea4d140abd39b787fa76c951dd0",
+      "draws": 9,
+      "triangles": 163602,
+      "points": 4800,
+      "pixelDiff": 0,
+      "peak": 0,
+      "rmse": 0
+     }
+    }
+   },
+   {
+    "instant": 120,
+    "model": {
+     "tick": 120,
+     "hash": "f0385790",
+     "contacts": 638,
+     "grounded": 47041
+    },
+    "checks": {
+     "original": {
+      "rgba": "69ddef86c95da65d11dc56022914b3505b6c0e821b27b82c6a2504dfad1c1e33",
+      "draws": 9,
+      "triangles": 180402,
+      "points": 4800
+     },
+     "core": {
+      "rgba": "69ddef86c95da65d11dc56022914b3505b6c0e821b27b82c6a2504dfad1c1e33",
+      "draws": 9,
+      "triangles": 163602,
+      "points": 4800,
+      "pixelDiff": 0,
+      "peak": 0,
+      "rmse": 0
+     }
+    }
+   },
+   {
+    "instant": 170,
+    "model": {
+     "tick": 170,
+     "hash": "ca641a59",
+     "contacts": 1039,
+     "grounded": 114998
+    },
+    "checks": {
+     "original": {
+      "rgba": "2edf8fbfe8cdd4fd50afdfc4cd6315505674c74127a9306e5a6b8e9e01701dda",
+      "draws": 9,
+      "triangles": 180402,
+      "points": 4800
+     },
+     "core": {
+      "rgba": "2edf8fbfe8cdd4fd50afdfc4cd6315505674c74127a9306e5a6b8e9e01701dda",
+      "draws": 9,
+      "triangles": 163602,
+      "points": 4800,
+      "pixelDiff": 0,
+      "peak": 0,
+      "rmse": 0
+     }
+    }
+   },
+   {
+    "instant": 240,
+    "model": {
+     "tick": 240,
+     "hash": "ff14b2d3",
+     "contacts": 1246,
+     "grounded": 224550
+    },
+    "checks": {
+     "original": {
+      "rgba": "30bf8842a120238a76ff958389257d6e6f7ee4ef7804858d44a588999ceecd9b",
+      "draws": 9,
+      "triangles": 180402,
+      "points": 4800
+     },
+     "core": {
+      "rgba": "30bf8842a120238a76ff958389257d6e6f7ee4ef7804858d44a588999ceecd9b",
+      "draws": 9,
+      "triangles": 163602,
+      "points": 4800,
+      "pixelDiff": 0,
+      "peak": 0,
+      "rmse": 0
+     }
+    }
+   }
+  ]
+ },
+ "1920x1080": {
+  "count": 200,
+  "source": {
+   "effects-original.js": "71e5651aebb10cf203949a70f11e06207aba8b5d44ff01e62b3a5668a5598663",
+   "effects-core.js": "952efcce2414948281eed24827da9be420bb45c9407046858fabed26e1d1c336",
+   "effects-physics.js": "5792816d065fb815457a0c70fca08aab5fb10ee40e49223e3d2463d87ee0a84b"
+  },
+  "checks": [
+   {
+    "instant": 0,
+    "model": {
+     "tick": 0,
+     "hash": "3dfd4f7d",
+     "contacts": 0,
+     "grounded": 0
+    },
+    "checks": {
+     "original": {
+      "rgba": "13809c0fc1f2dc33df77442b18936f1c79660af2a66fe33f790943f5362c9a37",
+      "draws": 9,
+      "triangles": 180402,
+      "points": 4800
+     },
+     "core": {
+      "rgba": "13809c0fc1f2dc33df77442b18936f1c79660af2a66fe33f790943f5362c9a37",
+      "draws": 9,
+      "triangles": 163602,
+      "points": 4800,
+      "pixelDiff": 0,
+      "peak": 0,
+      "rmse": 0
+     }
+    }
+   },
+   {
+    "instant": 31,
+    "model": {
+     "tick": 31,
+     "hash": "e7f8934d",
+     "contacts": 200,
+     "grounded": 1359
+    },
+    "checks": {
+     "original": {
+      "rgba": "eeb3aab3b7a85346c7127fa32074d66c2f6eabe8e93d168e2a1c97df4545602b",
+      "draws": 9,
+      "triangles": 180402,
+      "points": 4800
+     },
+     "core": {
+      "rgba": "eeb3aab3b7a85346c7127fa32074d66c2f6eabe8e93d168e2a1c97df4545602b",
+      "draws": 9,
+      "triangles": 163602,
+      "points": 4800,
+      "pixelDiff": 0,
+      "peak": 0,
+      "rmse": 0
+     }
+    }
+   },
+   {
+    "instant": 80,
+    "model": {
+     "tick": 80,
+     "hash": "1e054a54",
+     "contacts": 259,
+     "grounded": 14421
+    },
+    "checks": {
+     "original": {
+      "rgba": "da85d7d7219c5809a0d17096282259b2fa1902a1e06dba92b6be56c9228ae2d1",
+      "draws": 9,
+      "triangles": 180402,
+      "points": 4800
+     },
+     "core": {
+      "rgba": "da85d7d7219c5809a0d17096282259b2fa1902a1e06dba92b6be56c9228ae2d1",
+      "draws": 9,
+      "triangles": 163602,
+      "points": 4800,
+      "pixelDiff": 0,
+      "peak": 0,
+      "rmse": 0
+     }
+    }
+   }
+  ]
+ },
+ "3840x2160": {
+  "count": 200,
+  "source": {
+   "effects-original.js": "71e5651aebb10cf203949a70f11e06207aba8b5d44ff01e62b3a5668a5598663",
+   "effects-core.js": "952efcce2414948281eed24827da9be420bb45c9407046858fabed26e1d1c336",
+   "effects-physics.js": "5792816d065fb815457a0c70fca08aab5fb10ee40e49223e3d2463d87ee0a84b"
+  },
+  "checks": [
+   {
+    "instant": 0,
+    "model": {
+     "tick": 0,
+     "hash": "3dfd4f7d",
+     "contacts": 0,
+     "grounded": 0
+    },
+    "checks": {
+     "original": {
+      "rgba": "d6494420292020fa385912420a0f808562bdfdea264e07ea75c0d0949b0bc374",
+      "draws": 9,
+      "triangles": 180402,
+      "points": 4800
+     },
+     "core": {
+      "rgba": "d6494420292020fa385912420a0f808562bdfdea264e07ea75c0d0949b0bc374",
+      "draws": 9,
+      "triangles": 163602,
+      "points": 4800,
+      "pixelDiff": 0,
+      "peak": 0,
+      "rmse": 0
+     }
+    }
+   },
+   {
+    "instant": 31,
+    "model": {
+     "tick": 31,
+     "hash": "e7f8934d",
+     "contacts": 200,
+     "grounded": 1359
+    },
+    "checks": {
+     "original": {
+      "rgba": "9964aeb1676268ab770cbbf299a92e4549a9761a16564d2cc3fda718b5f0ea29",
+      "draws": 9,
+      "triangles": 180402,
+      "points": 4800
+     },
+     "core": {
+      "rgba": "9964aeb1676268ab770cbbf299a92e4549a9761a16564d2cc3fda718b5f0ea29",
+      "draws": 9,
+      "triangles": 163602,
+      "points": 4800,
+      "pixelDiff": 0,
+      "peak": 0,
+      "rmse": 0
+     }
+    }
+   },
+   {
+    "instant": 80,
+    "model": {
+     "tick": 80,
+     "hash": "1e054a54",
+     "contacts": 259,
+     "grounded": 14421
+    },
+    "checks": {
+     "original": {
+      "rgba": "4b36da60c100bcca568c57bd794d6143fdffa602f797e87a00420d9cfccec262",
+      "draws": 9,
+      "triangles": 180402,
+      "points": 4800
+     },
+     "core": {
+      "rgba": "4b36da60c100bcca568c57bd794d6143fdffa602f797e87a00420d9cfccec262",
+      "draws": 9,
+      "triangles": 163602,
+      "points": 4800,
+      "pixelDiff": 0,
+      "peak": 0,
+      "rmse": 0
+     }
+    }
+   }
+  ]
+ }
+}

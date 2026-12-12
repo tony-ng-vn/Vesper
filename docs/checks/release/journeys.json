@@ -1,0 +1,77 @@
+{
+  "report": [
+    {
+      "id": "scale",
+      "moves": 5,
+      "score": [
+        1,
+        4
+      ]
+    },
+    {
+      "id": "crown",
+      "moves": 7,
+      "score": [
+        0,
+        20
+      ]
+    },
+    {
+      "id": "relay",
+      "moves": 7,
+      "score": [
+        7,
+        6
+      ]
+    },
+    {
+      "id": "garden",
+      "moves": 8,
+      "score": [
+        41,
+        46
+      ]
+    },
+    {
+      "id": "bells",
+      "moves": 7,
+      "score": [
+        2,
+        4
+      ]
+    },
+    {
+      "id": "hunt",
+      "moves": 2,
+      "score": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "cubes",
+      "moves": 5,
+      "score": [
+        1,
+        5
+      ]
+    },
+    {
+      "id": "gems",
+      "moves": 8,
+      "score": [
+        5,
+        8
+      ]
+    },
+    {
+      "id": "ledger",
+      "moves": 4,
+      "score": [
+        17,
+        25
+      ]
+    }
+  ],
+  "errors": []
+}

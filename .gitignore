@@ -1,0 +1,11 @@
+node_modules/
+.vesper*
+*.log
+captures/
+dist/
+.vercel/
+.env*
+.vercel
+*.sqlite*
+# Vercel's private function bundle may generate a fresh key during a local build.
+server/preview.js

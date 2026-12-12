@@ -1,0 +1,80 @@
+Vesper room checks · 12 December 2026 · Chromium with software WebGL
+
+node studio/geometry.js
+node tests/furnish-bake.js
+arena 175398 corners 267172 triangles including chairs, 0 clearance conflicts
+library 150679 corners 189256 triangles including chairs, 0 clearance conflicts
+home 57904 corners 138526 triangles including chairs, 0 clearance conflicts
+dorm 78597 corners 128226 triangles including chairs, 0 clearance conflicts
+kitchen 73983 corners 219632 triangles including chairs, 0 clearance conflicts
+council 71463 corners 141284 triangles including chairs, 0 clearance conflicts
+cards 119292 corners 274780 triangles including chairs, 0 clearance conflicts
+bids 80439 corners 111204 triangles including chairs, 0 clearance conflicts
+garden 93104 corners 183288 triangles including chairs, 0 clearance conflicts
+prison 39849 corners 122832 triangles including chairs, 0 clearance conflicts
+death 43096 corners 124604 triangles including chairs, 0 clearance conflicts
+workshop 54506 corners 140188 triangles including chairs, 0 clearance conflicts
+tunnel 26258 corners 47772 triangles including chairs, 0 clearance conflicts
+exile 32164 corners 116920 triangles including chairs, 0 clearance conflicts
+vault 29929 corners 51652 triangles including chairs, 0 clearance conflicts
+scribe 108238 corners 198156 triangles including chairs, 0 clearance conflicts
+sky 37882 corners 158052 triangles including chairs, 0 clearance conflicts
+orangery 205767 corners 260904 triangles including chairs, 0 clearance conflicts
+horology 95367 corners 201636 triangles including chairs, 0 clearance conflicts
+mint 71132 corners 183020 triangles including chairs, 0 clearance conflicts
+promenade 162960 corners 95528 triangles including chairs, 0 clearance conflicts
+PASS 21 rooms, 62 tables, 1808007 static corners, 3354632 triangles
+PASS 12 resident approaches and 25 walking lanes
+
+node --test tests/furnish-support.test.js
+✔ A pile of chips can be supported through several meshes in any order (7.735096ms)
+✔ The room audit detects a missing plinth, hovering tokens and sunken feet (4.672716ms)
+✔ Unscaled board coordinates are caught even when a line is at the correct height (0.69814ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 342.507907
+
+Room comparison · five matching views with the HUD hidden
+Camera presets · home, dorm-bed, kitchen, library-door, council-door
+Captured during the furnishing pass, before tabletop and indirect lighting changes.
+Original capture and revised capture use identical viewpoint and camera parameters.
+PASS 20 matching pairs, 1120 × 700 pixels, no script errors or pending texture loads.
+
+Follow-up · furnished architecture and grounded furniture, prior to final indirect and felt maps
+WIDTH=1280 node tests/furnish.js arena arena-crown arena-candle home home-door home-plate dorm-bed dorm-door kitchen kitchen-detail library library-door library-plate council-door
+
+Draws and triangles are the renderer counters from one settled frame including other visible rooms.
+Each frame uses the live world at the specified camera pose. These counts vary with the visible actors.
+These observations do not estimate hardware frame rates.
+
+Camera          Buffer     Draws   Triangles    JS heap MiB
+arena            1280×800    74      379592             25
+arena-crown      1280×800    67      434526             26
+arena-candle     1280×800    82      419716             28
+home             1280×800    64      110864             35
+home-door        1280×800    92      196280             35
+home-plate       1280×800    33       68070             37
+dorm-bed         1280×800    45      152764             40
+dorm-door        1280×800    50      211810             40
+kitchen          1280×800    18      244284             40
+kitchen-detail   1280×800    18      177884             40
+library          1280×800    64      216026             51
+library-door     1280×800    62      261722             45
+library-plate    1280×800    33      135958             47
+council-door     1280×800   106      359276             55
+PASS 14 views, no script errors or pending texture loads.
+
+Texture reproduction · second execution of node studio/furnish.js in a fresh directory
+PASS 7 byte-for-byte matches
+5c09ac8c53bde3493a644e93c4d55335a3772a94e817d89be82d4194edf4f218  public/materials/furnish-dusk.webp
+424babdb5662bba878fd76c3b01185919face7631c1ceb63de9c1872029ce9e2  public/materials/furnish-honey.webp
+3721b6eab5a355160de4403a07e09bc9ebc0055d8a9222e798af7f6a279db322  public/materials/furnish-iris.webp
+326f34f692660433f269b8c2bc3fae2bc269dae85c4627511ca1102fd482ac6a  public/materials/furnish-oriel.webp
+4a782ac78b94c8c37056adb27521e3efc439bdafb2ed80b993d5d18da60d392b  public/materials/furnish-runner.webp
+f942206ec571985ac16e6e46851e10c5c3c246937bc4b1fd01d3755b4b8c2d4b  public/materials/furnish-spine.webp
+07a42dc8ca0fa8d17daf08cb0a6f7c9307b4c6aeee58a87438b93a62b17df135  public/materials/furnish-thyme.webp

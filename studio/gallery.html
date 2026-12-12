@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Vesper · Rule films</title>
+<link rel="icon" href="art/diamond-fill.svg">
+<link rel="stylesheet" href="player.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#130f0c;color:#fff2d9;font:400 16px/1.45 VesperUI,sans-serif;color-scheme:dark}
+body:has(dialog[open])>:is(header,main){visibility:hidden}
+body::before{content:'';position:fixed;inset:0;z-index:-1;background:url(art/table.webp) center/cover;opacity:.47}
+header,main{width:min(1340px,90%);margin:auto}
+header{display:flex;gap:14px;align-items:center;padding:clamp(26px,4vw,60px) 0 24px}
+header svg{width:39px}
+header a{margin-left:auto;color:#e6c794;text-decoration:none;font:600 17px VesperSerif,serif}
+header a:hover{text-decoration:underline}
+small{display:block;font:600 12px VesperUI,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#daba85}
+h1{margin:0;font:600 clamp(30px,3.5vw,46px)/1.1 VesperSerif,serif;letter-spacing:-.025em}
+.tools{display:flex;align-items:center;gap:16px;padding:10px 0 24px}
+.tools input{background:#241f1abe url(art/magnifying-glass.svg) no-repeat 18px center/20px;
+border:1px solid #eed1a450;color:inherit;padding:13px 18px 13px 50px;border-radius:28px;width:min(65%,460px);font:inherit}
+.tools input::placeholder{color:#d2c4af}
+#count{margin-left:auto;color:#cbb89f;font-size:14px;text-align:right}
+#shelf{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(335px,100%),1fr));gap:clamp(16px,2.2vw,28px);padding-bottom:7vh}
+#shelf button{
+  display:block;position:relative;padding:0;border-radius:18px;overflow:hidden;max-width:480px;
+  background:#211e19ba;box-shadow:0 8px 20px #08040340;
+  color:#fff0d5;border:1px solid #d4bd913f;cursor:pointer;
+  text-align:left;font:600 clamp(22px,2vw,28px)/1.1 VesperSerif,serif;
+}
+#shelf button:is(:hover,.active){border-color:#eac07caa;background:#393126cf}
+#shelf button:focus-visible,.tools input:focus-visible{outline:2px solid #ffd791;outline-offset:3px}
+#shelf img{width:100%;height:auto;aspect-ratio:3;display:block}
+#shelf span{display:block;margin:18px 20px 20px;background:url(art/play-circle.svg) no-repeat right center/34px;padding-right:39px}
+#shelf small{font:400 13px/1.4 VesperUI,sans-serif;color:#cbb89f;text-transform:none;letter-spacing:0;margin:5px 0 0}
+#shelf time{position:absolute;right:12px;top:12px;font:400 12px VesperUI,sans-serif;background:#171410ca;padding:4px 9px;border-radius:20px}
+@media(max-width:580px){
+header a{font-size:14px}header svg{width:29px}header{gap:10px}
+.tools{gap:10px}.tools input{font-size:14px;padding-left:36px;background-position:11px center;background-size:17px}
+#count{font-size:12px}#shelf button{max-width:none}
+}
+</style>
+<header><!--seal--><div><small>Vesper</small><h1>Rule films</h1></div><a href="/">Enter the house</a></header>
+<main>
+<div class="tools"><input type="search" placeholder="Search games or rooms" aria-label="Search games or rooms"><span id="count" role="status"></span></div>
+<nav aria-label="All games" id="shelf"></nav>
+</main>
+<script src="player.js"></script>
+<script>
+const entries=/*INDEX*/[]
+const $=s=>document.querySelector(s)
+const player=new VesperFilm()
+if(location.protocol==='file:'||!location.pathname.includes('/lessons/'))$('header a').hidden=true
+function openFilm(game,uncover){
+ const item=$('#shelf [data-id="'+game.id+'"]')
+ $('#shelf .active')?.classList.remove('active')
+ item?.classList.add('active')
+ player.show(game,{onclose(){
+   if(location.hash==='#'+game.id)history.replaceState(null,'',location.pathname+location.search)
+   uncover?.()
+   item?.focus({preventScroll:true})
+ }})
+}
+function draw(deferred){
+ const query=$('input').value.trim().toLowerCase()
+ const matched=entries.filter(g=>[g.name,g.genre,g.room,g.seats,g.setting.world,'season '+g.setting.season,g.setting.chapter].join(' ').toLowerCase().includes(query))
+ $('#count').textContent=matched.length?matched.length+' of '+entries.length+' films':'No films found'
+ $('#shelf').replaceChildren(...matched.map(g=>{
+  const button=document.createElement('button'),info=document.createElement('span'),
+    detail=document.createElement('small'),length=document.createElement('time'),cover=new Image()
+  button.dataset.id=g.id
+  info.textContent=g.name
+  detail.textContent=g.setting.world+' · S'+g.setting.season+' · '+g.seats;button.title=g.room+' · '+g.setting.chapter
+  length.textContent='0:'+String(Math.round(g.duration)).padStart(2,'0')
+  // Set the lazy hint first. A detached image with a source can start
+  // fetching immediately on reload or when clearing a search.
+  cover.loading='lazy';cover.alt=''
+  const poster='posters/'+g.id+'.webp'
+  if(deferred)deferred.push(()=>{cover.src=poster})
+  else cover.src=poster
+  info.append(detail)
+  button.append(cover,length,info)
+  button.onclick=()=>{history.replaceState(null,'','#'+g.id);openFilm(g)}
+  return button
+ }))
+}
+$('input').oninput=()=>draw()
+// A shared link opens directly on the film. Keep its shelf and focus target
+// in place, but don't compete with narration for the first download.
+const linked=entries.find(g=>g.id===location.hash.slice(1))
+if(linked){
+ const covers=[]
+ draw(covers)
+ openFilm(linked,()=>covers.forEach(load=>load()))
+}else draw()
+</script>
+</html>

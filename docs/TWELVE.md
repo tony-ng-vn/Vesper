@@ -1,0 +1,34 @@
+# The Twelve
+
+Twelve guests enter. One leaves with the title. The same seat number stays with you through every change of table. Tournament pieces are separate from your house balance. The champion earns ten house pieces once.
+
+## The programme
+
+1. Three groups of four open with Crown & Ash. The four places pay 6, 4, 2 and 0. If two guests tie for second, each receives 3. A four-way tie pays 3 each.
+2. Play an individual duel, then play the same game against a different rival on day three. You switch sides. Each win pays 6 pieces, a draw pays 3 each and a loss pays 0.
+3. The top four on the board are safe. The other eight play four elimination duels. An elimination draw goes to the higher qualifier. No pieces are awarded in these duels.
+4. Find a teammate or enter the automatic draw. Two teammates play separate tables against one opposing team. Compare the two results together. If your team wins more games, you each earn 6 pieces. A tied contest pays 3 per person. The losing pair earns 0.
+5. Play yesterday’s teammate in a personal duel, changing sides again. The top two qualify for the semi-finals. The bottom two leave. Places three through six play for the remaining two spots.
+6. The semi-final winners meet across three different games. A win scores 2 series points and a draw scores 1 each. The higher qualifier takes a tied series. The last game is skipped precisely when no result can change the champion.
+
+The board compares pieces first, then individual match wins and finally the lower numbered seat from the shuffled draw. Elimination ends your run for the title. You can stay for the results and advance the remaining competitions with the other viewers.
+
+## What a deal changes
+
+**Cover** protects the two of you on days two, three and five. Choose a guest at a different table. If you win and they lose, they receive 2 of the 6 pieces you earned. If they win and you lose, you receive 2. Any other combination leaves your earnings unchanged. For example, if you start two points above the cutoff, the insurance could save you. Giving up two points on a win might also cost you a bye.
+
+**Notes** are a separate choice on days three and five. The dealer can introduce you to the guest who just played your new opponent. If you agree, each receives a short account of what the other personally saw. No hidden hand or unplayed card changes hands. The rival can change tactics. Consult the report from the table rules during play.
+
+**Partnership** commits two seats to a joint result on day four. The order of the invitation gives no advantage in seating. A strong partner can save your team today and take the points from you tomorrow. The draw matches unpaired guests.
+
+Ready closes unanswered invitations involving your seat. A signed agreement survives readiness. A stand-in preserves a departing guest’s place in the draw while anyone remains. Your chronicle shows the public scores, your agreements and links to your own game records. Other players cannot open those records from their copy. Your profile keeps the most recently completed chronicle while the underlying match history has its own retention policy.
+
+## Implementation checks
+
+- `public/programme.js` supplies the schedule, board order and payout calculation used by the house and the illustrated examples.
+- `server/twelve.js` advances the draw once per resolved fixture. Readiness and match records are handled by the existing house. Ten or eleven stages should produce 33 or 34 matches.
+- `server/accords.js` distinguishes private replies from scores. A report is reconstructed from resolved observations. The public sheet and each guest’s chronicle use separate field lists.
+- `server/rivals.js` gives residents different preferences for risk, partnerships and sample size. These are heuristics. They make no claim to model human personalities.
+- `node --test tests/twelve.test.js` checks payouts and offers, paired fixtures, invalid results, the privacy of notes, stale reports and all final continuations. The total of all tournament pieces is 36 after the first day, 108 after day three and 156 at the end.
+
+A fair draw is different from a fair game. Track wins by seating position and split ties out of win rates. To assess the social experience, play a session with familiar rivals, record what you expected a signed offer would change, and compare that expectation with the chronicle. Only the participants can say whether they want to meet for another season.
