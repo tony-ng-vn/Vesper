@@ -1,4 +1,4 @@
-import { createDelivery } from './stream.js'
+import { attachLocal } from './store.js'
 import {guestStyles} from '../public/wardrobe.js'
 import {
   checkpoint,
@@ -33,7 +33,7 @@ const matchCommands = new Set(['resign', 'autoplay', 'dismiss', 'rematch'])
 const seasonCommands = new Set(['ready', 'end'])
 const timed = (m) => m.human || m.timed
 export const emptyHouse = () => ({ users: {}, matches: {}, lobbies: {}, seasons: {} })
-export function house(db, sockets, vault, batch = false) {
+export function house(db, sockets, vault, batch = false, requestPublish) {
   const { users, matches, lobbies, seasons } = db
   // Only multiple PostgreSQL workers need to share live occupancy. A
   // single-process game drops it on restart, outside the player's save.
@@ -85,7 +85,7 @@ export function house(db, sockets, vault, batch = false) {
   }
   function broadcast() {
     changedPeople = true
-    if (!batch) publish()
+    if (!batch) requestPublish ? requestPublish() : publish()
   }
   function publish() {
     if (!changedPeople) return
@@ -959,48 +959,5 @@ export function house(db, sockets, vault, batch = false) {
 }
 export function attach(io, { store, vault } = {}) {
   if (process.env.DATABASE_URL) return attachDatabase(io, house, emptyHouse)
-  const db = store?.data ?? emptyHouse()
-  const pending = []
-  const deliver = createDelivery()
-  const h = house(db, new Map(), vault)
-  function flush() {
-    // Commit before a player ever sees confirmation of a move.
-    if (h.changed()) {
-      store?.commit(db, h.completed)
-      h.completed.length = 0
-      h.clean()
-    }
-    for (const req of h.lookups.splice(0)) req.send(store?.records(req) ?? [])
-    for (const deliver of pending.splice(0)) deliver()
-  }
-  io.on('connection', (socket) => {
-    const peer = {
-      emit: (e, v) =>
-        pending.push(() => (e === 'replaced' ? socket.disconnect(true) : deliver(socket, e, v))),
-    }
-    h.connect(peer, socket.handshake.auth)
-    flush()
-    socket.on('do', (d) => {
-      h.receive(peer, d)
-      // Coalesce position-only writes. Match and profile changes always flush.
-      if (d?.verb === 'move') {
-        for (const deliver of pending.splice(0)) deliver()
-      } else flush()
-    })
-    socket.on('disconnect', () => {
-      h.disconnect(peer)
-      flush()
-    })
-  })
-  setInterval(() => {
-    h.tick()
-    flush()
-  }, 120).unref()
-  if (store)
-    for (const signal of ['SIGINT', 'SIGTERM'])
-      process.once(signal, () => {
-        flush()
-        store.close()
-        process.exit()
-      })
+  return attachLocal(io, store, vault, house, emptyHouse)
 }
