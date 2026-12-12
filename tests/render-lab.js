@@ -16,15 +16,15 @@ const locations = [
   ['orangery', 0, 57.2, 0, 0.215],
 ]
 const prefix = `
-  window.audit={phase:null, sample:null, serial:0, image:null,get pending(){return pendingMaps},get current(){return {room:oldRoom?.id, pending:pendingMaps, moving:inMotion}}}
+  window.audit={invalidate:()=>{renderVersion++}, phase:null, sample:null, serial:0, image:null,get pending(){return pendingMaps},get current(){return {room:oldRoom?.id, pending:pendingMaps, moving:inMotion}}}
   const pixel=new Uint8Array(4)
-  function auditFrame(before) {
+  function auditFrame(before, moving) {
     const probe=window.audit
     const gl=renderer.getContext()
     const cpu=performance.now()-before
     if(probe.phase) gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
     const elapsed=performance.now()-before
-    probe.sample={moving:inMotion,pending:pendingMaps,room:oldRoom.id,
+    probe.sample={moving,limited:inMotion,pending:pendingMaps,room:oldRoom.id,
       indirect:!!built[oldRoom.id]?.userData.indirect,
       width:gl.drawingBufferWidth,height:gl.drawingBufferHeight,
       cpu,elapsed,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
@@ -52,8 +52,8 @@ async function run(label) {
     prefix +
     original
       .replace(/function frame\(now\) \{/, '$&\n const auditStart=performance.now()')
-      .replace(/previousCast = guests/, 'auditFrame(auditStart)\n $&')
-  assert.ok(body.includes('auditFrame(auditStart)'))
+      .replace(/previousCast = guests/, 'auditFrame(auditStart,moving)\n $&')
+  assert.ok(body.includes('auditFrame(auditStart,moving)'))
   const browser = await chromium.launch({
     executablePath: process.env.CHROME || '/usr/bin/chromium',
     args: [
@@ -77,6 +77,9 @@ async function run(label) {
       console.error(m.text().slice(-500))
       problems.push(m.text().slice(-500))
     }
+  })
+  page.on('response', (r) => {
+    if (r.status() >= 400) console.error(r.status(), r.request().method(), new URL(r.url()).pathname)
   })
   page.setDefaultTimeout(80000)
   await page.route('**/world.js', (r) => r.fulfill({ contentType: 'text/javascript', body }))
@@ -108,7 +111,7 @@ async function run(label) {
             const limit = performance.now() + 75000
             for (let t = 0; performance.now() < limit; t++) {
               await raf()
-              if (t > 4 && audit.sample.room === id && !audit.pending && !audit.sample.moving) return
+              if (t > 4 && audit.sample.room === id && !audit.pending && !audit.sample.limited) return
             }
             throw Error('failed to settle ' + id + ' ' + JSON.stringify([audit.sample, audit.current]))
           }
@@ -136,12 +139,18 @@ async function run(label) {
             if (k >= 0) frames.push({ ...audit.sample, interval: performance.now() - wall })
           }
           const travelImage = audit.image
-          audit.snap = true
+          if (audit.snap || !travelImage) throw Error('missed moving image for ' + id)
           audit.phase = 'settled'
+          await settle()
+          // Equal bytes are a valid result. Require a fresh draw at rest.
+          const last = audit.serial
+          audit.snap = true
+          audit.invalidate()
           await settle()
           const stillImage = audit.image
           audit.phase = null
-          if (!stillImage || stillImage === travelImage) throw Error('missed still image for ' + id)
+          if (audit.snap || audit.serial === last || !stillImage || audit.sample.moving)
+            throw Error('missed still image for ' + id)
           return { id, transition, atRest, frames, travelImage, stillImage, settled: audit.sample }
         },
         { location, samples },
@@ -179,7 +188,9 @@ async function run(label) {
       assert.equal(row.settled.width, 1088)
       assert.equal(row.settled.height, 680)
       assert.equal(row.frames.length, samples)
-      assert.ok(row.frames.every((f) => f.moving && f.width === 644 && f.height === 402))
+      const [w, h] = label === 'control' ? [644, 402] : [1088, 680]
+      assert.ok(row.frames.every((f) => f.moving && f.width === w && f.height === h))
+      if (label === 'release') assert.ok(row.frames.every((f) => !f.limited))
     }
     await page.keyboard.press('h')
     await page.keyboard.press('j')
