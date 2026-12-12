@@ -163,7 +163,7 @@ let data = {},
   chatTo = '',
   memoryKey = '',
   guideOpen = false,
-  settings = { effects: 80, ambience: 65, music: 0, skill: 'house', ...readSettings() },
+  settings = { effects: 80, ambience: 65, guests: 100, music: 0, skill: 'house', ...readSettings() },
   ac
 const games = {},
   markers = {},
@@ -277,7 +277,11 @@ function dismissNotice(source) {
   notice.textContent = ''
 }
 let soundscape
-const dialogue = residentVoice(() => (settings.muted ? 0 : settings.effects / 100))
+const dialogue = residentVoice(
+  () => (settings.muted ? 0 : settings.effects / 100),
+  () => new Audio(),
+  (active) => soundscape?.speech?.(active),
+)
 window.addEventListener('pagehide', dialogue.stop)
 function acousticState() {
   if (settings.muted || document.hidden || film.open) dialogue.stop()
@@ -294,8 +298,10 @@ function sounds() {
 }
 // One graph handles effects, music and ambience. Audio is optional even
 // when the browser blocks activation or loses its output device.
+let engaged = false
 function awaken() {
   if (
+    !engaged ||
     settings.muted ||
     !window.AudioContext ||
     document.hidden ||
@@ -312,8 +318,15 @@ function awaken() {
     return null
   }
 }
-for (const action of ['pointerdown', 'keydown', 'touchend'])
-  document.addEventListener(action, awaken, { passive: true })
+// Some devices have no userActivation API. Never let a network event
+// or a synthetic click open an audio device. Include assistive clicks.
+function engage(event) {
+  if (!event.isTrusted) return
+  engaged = true
+  if (settings.muted || !event.target?.closest?.('[data-do="sound"]')) awaken()
+}
+for (const action of ['pointerdown', 'keydown', 'touchend', 'click'])
+  document.addEventListener(action, engage, { capture: true, passive: true })
 function tone(kind = 'click') {
   awaken()?.impact(kind)
 }
@@ -323,6 +336,7 @@ function mixer() {
     [
       ['effects', 'Game sounds'],
       ['ambience', 'Room ambience'],
+      ['guests', 'Nearby guests'],
       ['music', 'Music'],
     ]
       .map(([id, label]) => {
@@ -347,7 +361,7 @@ function mixer() {
 }
 modal.addEventListener('input', (e) => {
   const key = e.target.dataset.mix
-  if (mode !== 'settings' || !['effects', 'ambience', 'music'].includes(key)) return
+  if (mode !== 'settings' || !['effects', 'ambience', 'guests', 'music'].includes(key)) return
   settings[key] = e.target.valueAsNumber
   e.target.nextElementSibling.textContent = settings[key] + '%'
   storePreferences()

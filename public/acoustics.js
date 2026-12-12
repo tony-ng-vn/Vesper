@@ -1,6 +1,6 @@
 // Recorded banks come from studio/audio_bank.py. Each MP3 is one
 // gapless mono bank of guarded slices. The score is performed here.
-import { room, roomAt, setting, level as floorHeight } from './plan.js'
+import { room, roomAt, setting, sight, level as floorHeight } from './plan.js'
 import { makeFoley } from './foley.js'
 import { openOrgan } from './organ.js'
 
@@ -224,16 +224,16 @@ const channelNames = Object.keys(initial)
 // Resolve only from the action already visible to this seat. Neither an
 // opponent's commitment nor a quiz solution can select the sound.
 const materials = {
-  brass: 'weights scale bid stock bingo gems bound',
-  card: 'small memory twenty draw claim pairs recall flags',
+  brass: 'weights scale bid stock bingo gems bound cubes',
+  card: 'small memory twenty draw claim pairs recall flags stairs river',
   bell: 'bells',
   die: 'dice race',
-  wooden: 'mill goats tour maze path ledger fence',
+  wooden: 'mill goats tour maze path ledger fence tower sum difference',
   seeds: 'sow',
   relay: 'relay eclipse constellation route',
   dial: 'lock cipher order formula',
   seal: 'veil pact oracle',
-  stone: 'five blind stack garden walls trail orbit hunt risk cube seven',
+  stone: 'five blind stack garden walls trail orbit hunt risk cube seven pyramid',
 }
 const actionSound = new Map()
 for (const [material, games] of Object.entries(materials))
@@ -429,10 +429,16 @@ function routing(c, impulse, levels, depth) {
   }
   const air = bus(c, 1, channels.ambience)
   const score = bus(c, 1, channels.music)
+  // Only nearby movement and gestures get this extra trim. It never
+  // attenuates a player's own decisions or warning tones.
+  const company = bus(c, 1, channels.effects)
+  const shoes = bus(c, 1, air)
   const release = () => {
     for (const node of [
       air,
       score,
+      company,
+      shoes,
       ...Object.values(channels),
       send,
       reverb,
@@ -443,7 +449,7 @@ function routing(c, impulse, levels, depth) {
     ])
       node.disconnect()
   }
-  return { main, send, channels, air, score, direct: subsonic, prime, retire, release }
+  return { main, send, channels, air, score, company, shoes, direct: subsonic, prime, retire, release }
 }
 
 // Position projected into the local right axis of the same YXZ camera that
@@ -472,6 +478,11 @@ export function houseAudio(c, settings = {}) {
   const seen = new Map()
   const gesture = makeFoley(c)
   const neighbours = new Set()
+  let companyLevel = 1,
+    companyGain = 1,
+    swaps = 0,
+    swappedAt = -Infinity,
+    speaking = false
   let concert,
     atTable = false,
     visitorShoe = 0,
@@ -502,7 +513,12 @@ export function houseAudio(c, settings = {}) {
     retry = 0
   const realTime = typeof c.startRendering !== 'function'
   function route() {
-    return (mixer ??= routing(c, impulse, levels, space.depth))
+    if (!mixer) {
+      mixer = routing(c, impulse, levels, space.depth)
+      mixer.company.gain.value = mixer.shoes.gain.value = companyGain = companyLevel
+      if (speaking) mixer.main.gain.value = 0.24
+    }
+    return mixer
   }
   function prepare(roomId = id) {
     const queued = []
@@ -521,7 +537,34 @@ export function houseAudio(c, settings = {}) {
     if (levels.music) queued.push(request('ivory'))
     return Promise.all(queued)
   }
+  function speech(on) {
+    if (!enabled || speaking === on) return
+    speaking = on
+    if (mixer) slew(mixer.main.gain, speaking ? 0.24 : 0.87, c.currentTime, speaking ? 0.07 : 0.32)
+  }
+  // Several hands can strike on one beat. Compensate for the energy of
+  // *audible* guests only. Restore more slowly so applause doesn't pump.
+  function balance() {
+    if (!mixer) return
+    let weight = 0
+    // Full-strength nearby applause peaks around 0.14 dry. Seven
+    // distant, quiet nods should not bury one such clap.
+    for (const hand of neighbours) weight += ((hand.position.gain * hand.origin.peak) / 0.14) ** 1.5
+    const target = companyLevel / Math.max(1, weight ** 0.45)
+    if (Math.abs(target - companyGain) <= 0.003 * Math.min(target, companyGain)) return
+    mixer.company.gain.setTargetAtTime(target, c.currentTime, target < companyGain ? 0.009 : 0.17)
+    companyGain = target
+  }
   function setMix(changes = {}) {
+    if (Number.isFinite(changes.guests) && companyLevel !== gainAt(changes.guests)) {
+      companyLevel = gainAt(changes.guests)
+      if (mixer) slew(mixer.shoes.gain, companyLevel, c.currentTime)
+      if (!companyLevel) {
+        for (const v of active) if (v.guest) stopVoice(v, 0.027)
+        neighbours.clear()
+      }
+      balance()
+    }
     for (const key of channelNames) {
       if (!Number.isFinite(changes[key])) continue
       const previous = levels[key]
@@ -534,6 +577,10 @@ export function houseAudio(c, settings = {}) {
       if (mixer) slew(mixer.channels[key].gain, gainAt(value), c.currentTime)
       if (!value) {
         for (const voice of active) if (voice.key === key) stopVoice(voice, 0.027)
+        if (key === 'effects') {
+          neighbours.clear()
+          balance()
+        }
         if (key === 'ambience') {
           beds.clear()
           previousClock = undefined
@@ -571,6 +618,8 @@ export function houseAudio(c, settings = {}) {
       beds.clear()
       seen.clear()
       neighbours.clear()
+      speaking = false
+      swappedAt = -Infinity
       id = origin = null
       listener = null
       previousClock = undefined
@@ -583,21 +632,40 @@ export function houseAudio(c, settings = {}) {
     if (v.stopping) return
     v.stopping = true
     const now = c.currentTime
-    if (v.source.loop) {
-      // A sustained loop may still be approaching a target gain. Explicitly
-      // anchor the ramp at the playing value before releasing the source.
+    if (v.source.loop || v.position) {
+      // A moving guest or loop may still be approaching a target.
+      // Anchor the ramp before releasing the source or a previous
+      // target can briefly reappear as the listener leaves the room.
       const level = v.level.gain
-      level.setValueAtTime(level.value, now)
+      const value = level.value
+      level.cancelScheduledValues(now)
+      level.setValueAtTime(value, now)
       level.linearRampToValueAtTime(0, now + seconds)
     } else slew(v.level.gain, 0, now, seconds)
     v.source.stop(now + seconds + 0.002)
   }
-  function quiet(keepFountains = false, keepAir = false) {
+  // Approaching an open threshold already plays both rooms. Carry
+  // that actual audio through the opening. The small, filtered doorway
+  // becomes one side of the new room and the room behind us recedes.
+  function exchange(next) {
+    const arrival = beds.get('door')
+    if (!next || arrival?.room !== next || atTable || concert) return
+    const centre = room(id)
+    const dx = Math.abs(centre.x - listener.x),
+      dz = Math.abs(centre.z - listener.z)
+    if (Math.max(dx, dz) >= 16 || Math.min(dx, dz) >= 3) return
+    const side = arrival.pan < 0 ? 'left' : 'right'
+    const departure = beds.get(side === 'left' ? 'right' : 'left')
+    if (departure) return { arrival, departure, side }
+  }
+  function quiet(keepFountains = false, keepAir = false, crossing = false) {
+    const pair = exchange(crossing)
     // Preserve continuous sources across thresholds. The new room changes
     // their gain and filtering without resetting the playback cursor.
     previousClock = undefined
     for (const voice of active) {
       if (voice.key !== 'ambience') continue
+      if (pair && (voice === pair.arrival || voice === pair.departure)) continue
       if (keepFountains && (voice === beds.get(-1) || voice === beds.get(1))) continue
       if (keepAir && (voice === beds.get('left') || voice === beds.get('right'))) continue
       stopVoice(voice, 0.26)
@@ -611,14 +679,26 @@ export function houseAudio(c, settings = {}) {
       beds.delete(1)
     }
     beds.delete('door')
-    origin = null
-    stride = 0
+    if (pair) {
+      pair.departure.room = id
+      beds.set('door', pair.departure)
+      beds.set(pair.side, pair.arrival)
+    }
+    // The listener's stride continues across a doorway. A stationary
+    // menu, explicit reset or teleport still clears the walking phase.
+    if (!crossing) {
+      origin = null
+      stride = 0
+    }
   }
   function voice(source, group, level, pan = 0, filter = null) {
     const mix = route()
-    if (group !== 'ambience') mix.prime()
-    const destination =
-      group === 'ambience' ? mix.air : group === 'music' ? mix.score : mix.channels.effects
+    const guest = group === 'company' || group === 'shoes'
+    const key = group === 'company' ? 'effects' : group === 'shoes' ? 'ambience' : group
+    if (key !== 'ambience') mix.prime()
+    let destination =
+      group === 'music' ? mix.score : group === 'ambience' ? mix.air : mix.channels.effects
+    if (guest) destination = mix[group]
     let output = source
     if (filter) output = source.connect(filter)
     const volume = bus(c, level)
@@ -628,11 +708,11 @@ export function houseAudio(c, settings = {}) {
       output = output.connect(panner)
     }
     output.connect(volume).connect(destination)
-    const handle = { source, key: group, level: volume, panner, filter }
+    const handle = { source, key, guest, level: volume, panner, filter }
     active.add(handle)
     source.onended = () => {
       active.delete(handle)
-      neighbours.delete(handle)
+      if (neighbours.delete(handle)) balance()
       source.disconnect()
       filter?.disconnect()
       panner?.disconnect()
@@ -873,8 +953,13 @@ export function houseAudio(c, settings = {}) {
       filter.Q.value = recording ? 0.42 : 0.92
       if (!recording) filter.frequency.value = airTone[name][0]
       v = voice(source, 'ambience', 0, pan, filter)
+      v.rate = rate
       beds.set(key, v)
       source.start(now, source.loopStart + 0.5 + random() * 0.29)
+    }
+    if (v.rate !== rate) {
+      v.rate = rate
+      v.source.playbackRate.setTargetAtTime(rate, now, 0.32)
     }
     if (!recording && realTime && key === 'door' && volume > 0 && now >= (v.retry || 0)) {
       request(title)
@@ -1005,24 +1090,52 @@ export function houseAudio(c, settings = {}) {
     }
     if (origin) {
       const d = Math.hypot(listener.x - origin.x, listener.z - origin.z)
-      if (d < 2.8) stride += d
-      else stride = 0
-      if (d > 0 && stride >= 0.835 && now - lastShoe > 0.164) {
+      // One landing per 20 cm riser at walking speed. At a run we
+      // skip treads. Walking sideways still uses the ordinary cadence.
+      const rise = floorHeight(listener.x, listener.z) - floorHeight(origin.x, origin.z)
+      const stair = Math.abs(rise) > 0.001
+      if (d < 2.8 && Math.abs(rise) < 1.15) {
+        const travel = Math.max(d / 0.835, Math.min(Math.abs(rise) / 0.2, d / 0.5))
+        // First contact responds immediately. Sustained motion shares
+        // world.js's head-bob ceiling, even at sprint speed.
+        const beats = (now - origin.at) * 3.53
+        if (travel > beats && now - lastShoe > 0.6) stride = Math.min(1, stride + travel)
+        else stride += Math.min(travel, beats)
+      } else stride = 0
+      if (d > 0 && stride >= 1 - 1e-6 && now - lastShoe > 0.164) {
         const next = shoe++ % 2
         const material = footing()
         const amplitude = material === 'rug' ? 0.123 : material === 'path' ? 0.325 : 0.247
-        object(material + next, 'effects', now, amplitude, next ? 0.128 : -0.128, 1 + random() * 0.041)
+        const weight = stair ? (rise < 0 ? 1.06 : 0.91) : 1
+        object(
+          material + next,
+          'effects',
+          now,
+          weight * amplitude,
+          next ? 0.128 : -0.128,
+          1 + random() * 0.041,
+        )
         lastShoe = now
-        stride %= 0.835
+        stride = (stride + 1e-6) % 1
       }
     }
-    origin = { x: listener.x, z: listener.z }
+    origin = { x: listener.x, z: listener.z, at: now }
   }
   function nearby(x, z, range) {
-    if (!listener || !Number.isFinite(x) || !Number.isFinite(z) || roomAt(x, z)?.id !== id) return
-    const d = Math.hypot(listener.x - x, listener.z - z)
+    if (!listener || !Number.isFinite(x) || !Number.isFinite(z)) return
+    const sourceRoom = roomAt(x, z)
+    if (sourceRoom?.id !== id) return
+    const height = floorHeight(x, z) - floorHeight(listener.x, listener.z)
+    const d = Math.hypot(listener.x - x, listener.z - z, height)
     if (d >= range) return
-    const pos = bearing(listener, x, z)
+    const pos = bearing(listener, x, z, 1.6 + height)
+    // The privacy screens in Private Council block the direct path.
+    // Leave a soft, dark reflection rather than cutting off mid-gesture.
+    if (!sight(listener, { x, z }, sourceRoom)) {
+      pos.gain *= 0.22
+      pos.cutoff = 920
+      pos.pan *= 0.54
+    }
     // Leave some sound in the far ear for a source beside the listener.
     pos.pan *= 0.79
     // The house is quiet. A sleeve and a pair of shoes disappear within
@@ -1031,16 +1144,17 @@ export function houseAudio(c, settings = {}) {
     return pos
   }
   function visitorStep(x, z) {
-    if (!enabled || !levels.ambience || atTable) return false
+    if (!enabled || !levels.ambience || !companyLevel || atTable) return false
     const now = c.currentTime
-    if (now - (seen.get('visitor') ?? -1) < 0.09) return false
+    // Leave air between even a hundred overlapping pairs of shoes.
+    if (now - (seen.get('visitor') ?? -1) < 0.156) return false
     const pos = nearby(x, z, 5)
     if (!pos) return false
     const material = footing({ x, z })
     const amplitude = material === 'rug' ? 0.103 : material === 'path' ? 0.226 : 0.172
     object(
       material + (visitorShoe++ % 2),
-      'ambience',
+      'shoes',
       now,
       pos.gain * amplitude,
       pos.pan,
@@ -1052,7 +1166,7 @@ export function houseAudio(c, settings = {}) {
   }
   function social(kind, peer, { seat, holding } = {}) {
     if (!enabled || !levels.effects || typeof kind !== 'string') return false
-    if (peer && (atTable || (peer.room && peer.room !== id))) return false
+    if (peer && (!companyLevel || atTable || (peer.room && peer.room !== id))) return false
     const pos = peer ? nearby(peer.x, peer.z, 8) : { pan: 0, gain: 1, cutoff: 9900 }
     if (!pos) return false
     const now = c.currentTime
@@ -1063,6 +1177,20 @@ export function houseAudio(c, settings = {}) {
       for (const voice of neighbours)
         if (peer.id === voice.actor && now - voice.began < 0.09) return false
     } else if (now - (seen.get(key) ?? -1) < (peer ? 0.09 : 0.15)) return false
+    // The usual network batch arrives nearest first. Bound even unordered
+    // bursts here, before constructing the first sample of a new gesture.
+    let quietest
+    if (peer && neighbours.size >= 8) {
+      if (now - swappedAt > 0.05) {
+        swaps = 0
+        swappedAt = now
+      }
+      // Reserve the last slot for a near voice if arrivals are unordered.
+      if (swaps >= 2 || (swaps === 1 && pos.gain < 0.58)) return false
+      for (const v of neighbours)
+        if (!quietest || v.position.gain < quietest.position.gain) quietest = v
+      if (pos.gain < quietest.position.gain * 1.25) return false
+    }
     const cushion = (kind === 'sit' || kind === 'rise') && (seat === 'sofa' || seat === 'bed')
     const service = kind === 'serve' || kind === 'returnCup'
     const cake = service && holding === 'cake'
@@ -1072,13 +1200,8 @@ export function houseAudio(c, settings = {}) {
     const at = peer?.motion?.id === kind ? peer.motion.at : null
     const age = Number.isFinite(at) ? Math.max(0, (Date.now() + guestClock - at) / 1000) : 0
     if (age >= cue.sample.duration - 0.04) return false
-    if (peer && neighbours.size >= 8) {
-      // A guest beside you can displace a distant voice. A slight
-      // preference for existing sounds keeps a crowd from fluttering.
-      let quietest
-      for (const v of neighbours)
-        if (!quietest || v.position.gain < quietest.position.gain) quietest = v
-      if (pos.gain < quietest.position.gain * 1.25) return false
+    if (quietest) {
+      swaps++
       stopVoice(quietest, 0.045)
       neighbours.delete(quietest)
     }
@@ -1094,7 +1217,7 @@ export function houseAudio(c, settings = {}) {
     shade.frequency.value = pos.cutoff
     const peak = cue.peak * (cushion ? 0.74 : cake ? 0.8 : 1) * (peer ? 0.76 : 1)
     const level = peak * pos.gain
-    const hand = voice(source, 'effects', age ? 0 : level, pos.pan, shade)
+    const hand = voice(source, peer ? 'company' : 'effects', age ? 0 : level, pos.pan, shade)
     if (age) {
       hand.level.gain.setValueAtTime(0, now)
       hand.level.gain.linearRampToValueAtTime(level, now + 0.014)
@@ -1108,6 +1231,7 @@ export function houseAudio(c, settings = {}) {
       hand.began = now
       hand.position = pos
       neighbours.add(hand)
+      balance()
     } else if (hand.panner) {
       const span = cue.travel
       hand.panner.pan.setValueAtTime(pos.pan, now)
@@ -1134,6 +1258,7 @@ export function houseAudio(c, settings = {}) {
       if (pos.gain !== prev.gain) v.level.gain.setTargetAtTime(peak * pos.gain, now, 0.048)
       v.position = pos
     }
+    balance()
   }
   function endRecital(fade = 0.44) {
     if (!concert) return
@@ -1229,7 +1354,7 @@ export function houseAudio(c, settings = {}) {
   function update(roomId, position, walking, match, clock) {
     if (!enabled || !Object.hasOwn(rooms, roomId)) return
     const now = c.currentTime
-    if (now < last + 0.06 && id === roomId) return
+    if (now < last + 0.06 && id === roomId && atTable === !!match) return
     last = now
     listener = position || room(roomId)
     atTable = !!match
@@ -1247,6 +1372,7 @@ export function houseAudio(c, settings = {}) {
       quiet(
         (id === 'orangery' && roomId === 'promenade') || (id === 'promenade' && roomId === 'orangery'),
         space.air === rooms[roomId].air,
+        walking && roomId,
       )
       id = roomId
       space = rooms[id]
@@ -1275,13 +1401,14 @@ export function houseAudio(c, settings = {}) {
       strikeHour(now, walking, clock)
     }
     reminder(match, clock)
-    footsteps(now, walking)
+    footsteps(now, walking && !atTable)
     if (!concert && levels.music && (buffers.ivory || now >= scoreReady)) music(now, match)
   }
   setMix(settings)
   return {
     setEnabled,
     setMix,
+    speech,
     playAction,
     impact,
     social,

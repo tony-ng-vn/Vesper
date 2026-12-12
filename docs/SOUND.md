@@ -2,7 +2,9 @@
 
 ## A listening walk
 
-Use a keyboard, tap or click once to enable audio. In Settings, **Game sounds** starts at 80%, **Room ambience** at 65% and **Music** at zero. The speaker button mutes the house without forgetting these levels. The mix follows this browser profile. All games can be played with sound off.
+Use a keyboard, tap or click once to enable audio. In Settings, **Game sounds** starts at 80%, **Room ambience** at 65%, **Nearby guests** at 100% and **Music** at zero. The speaker button mutes the house without forgetting these levels. The mix follows this browser profile. All games can be played with sound off.
+
+For quieter play, lower **Nearby guests**. At zero you still hear your own hands, your footsteps and decision cues. Other guests’ gestures follow **Game sounds** and their footsteps follow **Room ambience**. The additional slider affects both. You can still press **Listen** to hear a resident’s hint. While the hint plays, the house fades down by about 11 dB. If it buffers, ends or is dismissed, the house returns to its previous level.
 
 Start in [South Gardens](http://localhost:3000/#gardens). Approach one fountain and turn away. The water crosses from one ear to the other. Walk through the doorway into the Orangery. The same two streams continue playing, softer and more muffled. The impact of a shoe changes from gravel to stone. In the Grand Arena, the carpet around Crown & Ash absorbs the heel strike. Follow the stairs from the Prison Wing to the Undercroft. The iron treads ring under a shoe and the stone landing damps the sound. All four descents use the same change of material for you and nearby guests.
 
@@ -12,15 +14,15 @@ Stand beside one of the four cases in Clock Court and turn around. The nearest e
 
 At the top of each Chicago hour, the nearest dial in the Grand Arena or Scriptorium sounds once. The large dial has a deeper voice than the gallery clocks. Its position, height and distance set the stereo balance and brightness. The chime follows the server-adjusted clock. It plays under **Room ambience** during free exploration. Arriving after the hour, leaving a game or returning from a hidden tab never queues a missed strike. The pocket watch on the game table stays silent.
 
-Stand in the Library and approach the east arch. Its opening carries a muffled layer of the Grand Arena. The same recording does not pass through a closed wall, the hidden threshold or a game table. Only one such layer can play at a time.
+Stand in the Library and approach the east arch. Its opening carries a muffled layer of the Grand Arena. The same recording does not pass through a closed wall, the hidden threshold or a game table. Only one such layer can play at a time. Crossing the threshold reuses that sound on the near side of the new room. The old room becomes the sound in the doorway behind you. Your stride continues across the sill. Walk slowly on the iron stairs to hear one step per 20 cm riser. A running player skips treads to keep up with the camera’s cadence.
 
 ## Tea and company
 
 Sit down and listen for the fabric first, then the chair taking your weight. Stand up, wave, nod, bow and clap. The four claps follow the hands at 0.54, 0.92, 1.30 and 1.68 seconds. Serve tea, raise a toast, take a sip, try a bite and return the cup. Two slightly different notes ring together in the glass. The cup sounds lower when it touches the table.
 
-Try a sofa or a bed after a dining chair. The soft landing follows the same pose with a fabric sound. The paper liner on a slice of cake rustles when lifted. Two nearby guests can clap in unison. Each voice follows its own bearing, and a duplicate message from the same guest within 90 ms is ignored. The eight-voice limit favors a nearby guest over a much more distant one. The local player's actions have their own channel budget.
+Try a sofa or a bed after a dining chair. The soft landing follows the same pose with a fabric sound. The paper liner on a slice of cake rustles when lifted. Two nearby guests can clap in unison. Each voice follows its own bearing, and a duplicate message from the same guest within 90 ms is ignored. The eight-voice limit favors a nearby guest over a much more distant one. The local player's actions have their own channel budget. During group applause, the mixer trims the combined sound of the nearby hands and eases the level back up as the crowd subsides.
 
-**Game sounds** controls these actions. A nearby player's gestures follow your viewing direction and fade within eight metres. If a message arrives partway through a gesture, its timestamp lets the sound start at the corresponding point. **Room ambience** controls passing visitors. Their steps use actual foot contacts within five metres and the material under the visitor's shoe. Both kinds of sound respect room boundaries.
+**Game sounds** controls these actions. A nearby player's gestures follow your viewing direction and fade within eight metres. If a message arrives partway through a gesture, its timestamp lets the sound start at the corresponding point. **Room ambience** controls passing visitors. Their steps use actual foot contacts within five metres and the material under the visitor's shoe. Both kinds of sound respect room boundaries. In Private Council, stand on opposite sides of a screen. The distant guest should sound softer and less distinct. Face each other in the aisle to hear the full sound. A group walking in step produces only the closest heel strike in the same frame. Reduced motion suppresses those animated footsteps.
 
 ## First Light
 
@@ -73,6 +75,8 @@ node tests/sound.js
 node tests/sound-places.js
 node tests/sound-scenes.js
 node tests/sound-hour.js
+node --test tests/guest-heels.test.js tests/resident-voice.test.js
+REPORT=/tmp/vesper-comfort.json node tests/sound-comfort.js
 REPORT=/tmp/vesper-audio.json node tests/sound-mix.js
 node tests/sound-live.js
 REPORT=/tmp/vesper-people.json PCM=/tmp/vesper node tests/sound-social.js
@@ -93,6 +97,8 @@ The [scene check](../tests/sound-scenes.js) starts with an unplaced listener, a 
 The [live check](../tests/sound-live.js) used a 390 × 844 Chromium viewport in Room view and measured the game output with an analyser. It checked zero requests before the first touch, only effects and hall audio after tapping Settings, optional loading, each control, mute, a simulated visibility change, the actual lesson, saved levels and the first played card. Two fresh browser profiles then entered the Orangery. Both registered the applause. Only the guest requesting the organ heard the music. That guest stopped the recital, replayed it and opened a lesson. The house reached zero during speech. Closing the lesson left the recital stopped. Physical speakers, headphones, mobile Safari and background operating-system interruptions still need listening checks.
 
 The [social checks](../tests/sound-social.js) rendered all eleven actions, turned toward and away from a clapping guest, tested late messages and measured footsteps, the entire private performance, room changes, stopping and replay at 44.1 and 48 kHz. At the hall centre, facing the pipes with other sound off, the 58% recording measured **−26.3 LUFS integrated** and **−15.1 dB true peak**. The actions recording spaces the gestures 2.5 seconds apart. Both recordings come from the same mixer used by the game.
+
+The [crowd check](../tests/sound-comfort.js) runs a burst from 100 simulated guests through the same state-change handler as live play. It measures levels in stereo, summed mono and a 250 Hz–6 kHz band. These are numerical checks of the mix. They cannot predict the response of a particular phone or headset. The check also covers door crossings, stair cadence, screened applause, voice focus and slider isolation. The [contact check](../tests/guest-heels.test.js) verifies heel coordinates, range and quiet conditions on animated figures.
 
 The optional [real-time rehearsal](../tests/sound-recital.js) takes a little over one minute. It runs the live scheduling code at 48 kHz in Chromium without any game frames. A meter checks the music, natural ending, replay and mute. Its output goes to a silent destination.
 

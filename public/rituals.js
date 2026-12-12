@@ -473,12 +473,21 @@ export function createHouseLife({
     const room = locator()
     if (!room) return
     const own = self()?.id
+    // Don't spend a voice on the far edge of the room if a nearer
+    // guest is making the same gesture. Most updates contain none.
+    const changes = []
     for (const g of after) {
-      if (g.id === own) continue
+      const old = prior.get(g.id)
+      if (g.id === own || !old) continue
+      if (old.rest === g.rest && old.holding === g.holding && old.motion?.at === g.motion?.at) continue
       const location = placeById(g.rest) || g
-      if (distance(me, location) > 9 || roomAt(location.x, location.z) !== room) continue
-      changed(prior.get(g.id), g, { id: g.id, x: location.x, z: location.z, room: room.id, motion: g.motion })
+      const d = distance(me, location)
+      if (d >= 8 || roomAt(location.x, location.z) !== room) continue
+      changes.push({ old, g, location, d })
     }
+    changes.sort((a, b) => a.d - b.d)
+    for (const { old, g, location } of changes)
+      changed(old, g, { id: g.id, x: location.x, z: location.z, room: room.id, motion: g.motion })
   }
   return { dispatch, join, quick, changed, peers, seating, roomAction, nearbyObject }
 }

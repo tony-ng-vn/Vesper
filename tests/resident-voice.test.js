@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { residents } from '../public/plan.js'
 import { residentVoice } from '../public/resident-voice.js'
 
-function fixture() {
+function fixture(speaking) {
   const clips = []
   const label = {},
     status = {}
@@ -31,6 +31,7 @@ function fixture() {
       clips.push(clip)
       return clip
     },
+    speaking,
   )
   return { state, clips, voice, button, label, status, panel }
 }
@@ -90,4 +91,26 @@ test('missing sound can be retried, replayed and stopped by the panel', async ()
   state.level = 0
   voice.stop()
   assert.ok(clips[2].paused && button.disabled)
+})
+
+test('spoken hints request focus only during playback and release it on stalls or interruption', () => {
+  const levels = []
+  const { clips, button, panel, voice } = fixture((active) => levels.push(active))
+  voice.attach(residents[0], panel)
+  button.onclick()
+  const first = clips[0]
+  assert.deepEqual(levels, [])
+  const late = first.onplaying
+  first.onplaying()
+  first.onplaying()
+  first.onwaiting()
+  first.onplaying()
+  voice.attach(residents[1], panel)
+  button.onclick()
+  late()
+  assert.deepEqual(levels, [true, false, true, false])
+  clips[1].onplaying()
+  clips[1].onerror()
+  voice.stop()
+  assert.deepEqual(levels, [true, false, true, false, true, false])
 })

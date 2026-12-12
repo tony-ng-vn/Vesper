@@ -1925,7 +1925,8 @@ function skeleton(T) {
       ? u.nod + 0.189 * u.bow - 0.11 * u.sip + 0.109 * u.eat + 0.019 * sin(23 * u.elapsed) * u.eat
       : (f.answer?.nod || 0) + tilt * 0.5
     f.footStrike = -1
-    if (!journey || t - f.lastAt > 0.24) f.raised = 0
+    const stride = journey || (f.guest && strength > 0.07 && u && !u.seat && !u.travel && !u.sit)
+    if (!stride || t - f.lastAt > 0.24) f.raised = 0
     f.lastAt = t
     const waveStep = journey
       ? PI *
@@ -1998,7 +1999,7 @@ function skeleton(T) {
         foot.rise += 0.058 * up
         foot.pitch += 0.146 * arc
       }
-      if (journey) {
+      if (stride) {
         if (foot.rise > 0.023) f.raised |= 1 << i
         if (foot.rise < 0.005 && f.raised & (1 << i)) {
           f.raised &= ~(1 << i)
@@ -2738,6 +2739,9 @@ export function createCompany(
       for (const f of visible) if (f.g.parent) traffic.push(f.g.position.x, f.g.position.z)
     }
     visible.length = 0
+    let closestStep = 5,
+      heelX,
+      heelZ
     for (const f of figures.values()) {
       const { g, body, bone, shadow, person: p, lane } = f
       let travelled = 0,
@@ -2776,7 +2780,7 @@ export function createCompany(
           if (!reduced) {
             const direction = wave(atan2(dx, dz) - g.rotation.y)
             if (d > 2.8) {
-              f.power = f.strafe = 0
+              f.power = f.strafe = f.raised = 0
             } else if (moved > 0.0005) {
               f.strafe = mix(f.strafe, sin(direction), min(1, dt * 8))
               f.steps += min(moved, 1.91 * dt) * (cos(direction) < -0.25 ? -1 : 1)
@@ -2834,7 +2838,10 @@ export function createCompany(
           else if (d > 4.4 || current !== room) f.recent.left = true
         }
       }
-      if (!g.visible) continue
+      if (!g.visible) {
+        f.heardAt = -Infinity
+        continue
+      }
       if (p) refresh(f)
       if (f.guest) visible.push(f)
       const canGreet = !f.visitor && current === room && !reduced
@@ -2920,6 +2927,11 @@ export function createCompany(
       const azimuth = (outdoor ? atan2(0.53, 0.84) : 0.547) - g.rotation.y
       const reach = outdoor ? 0.85 : 0.43
       floor.set(reach * sin(azimuth), reach * cos(azimuth), outdoor ? 0.91 : 0.44)
+      // The animation clock can stop under a menu while wall time
+      // advances. Never replay an old swing on return or re-entry.
+      const hear = visitorStep && free && !reduced && current === room && d < 5 && !f.deck
+      if (!hear || now - f.heardAt > 350) f.raised = 0
+      f.heardAt = hear ? now : -Infinity
       bone.dress(
         f,
         reduced ? 0 : seconds,
@@ -2930,27 +2942,21 @@ export function createCompany(
         power > 0.01,
         journey,
       )
-      // Ground-floor guests only. Fire on landing, never on proximity,
-      // while paused, or when restoring a far-away room.
-      if (
-        visitorStep &&
-        f.footStrike >= 0 &&
-        (f.inHouse || (!f.visitor && journey)) &&
-        !f.deck &&
-        free &&
-        !reduced &&
-        current === room &&
-        d < 5
-      ) {
+      // A walking visitor, resident or guest actually planted a heel.
+      if (hear && d < closestStep && f.footStrike >= 0 && (f.guest || f.inHouse || (!f.visitor && journey))) {
         const land = f.footStrike * 2,
           sole = shadow.material.uniforms.sole.value
         const x = sole.getComponent(land) * g.scale.x,
           z = sole.getComponent(land + 1) * g.scale.z
         const c = cos(g.rotation.y),
           s = sin(g.rotation.y)
-        visitorStep(g.position.x + x * c + z * s, g.position.z + z * c - x * s)
+        closestStep = d
+        heelX = g.position.x + x * c + z * s
+        heelZ = g.position.z + z * c - x * s
       }
     }
+    // Emit at most one real contact from this frame, closest first.
+    if (closestStep < 5) visitorStep(heelX, heelZ)
     shadows.update(visible)
   }
   return { actor, remove, animate, greet, light }
