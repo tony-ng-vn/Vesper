@@ -248,7 +248,11 @@ question(
       b = seq(6, (i) => {
         let row = set(3, () => pick(symbols))
         let back = [...row].reverse()
-        if (i === j) back[1] = pick(symbols.filter((t) => t !== back[1]))
+        if (i === j) {
+          // A fixed middle pair made four of the six columns irrelevant.
+          const k = dice(3) - 1
+          back[k] = pick(symbols.filter((t) => t !== back[k]))
+        }
         return [...row, ...back]
       }).flat()
     return ['Which row breaks symmetry?', 6, b, j + 1, seq(6, (k) => k + 1)]
