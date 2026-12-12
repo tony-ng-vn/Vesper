@@ -65,4 +65,6 @@ The display uses Three.js with two scenes. Architecture streams share indices fo
 
 Live choices use the same action IDs as `server/engine.js`. `public/patterns.js` enumerates the 24 straight three-cell lines on a four-by-four grid using explicit endpoints. Both the scoring rule and the lesson calculation use it. The quiz key is stored as a completed outcome after the simultaneous round resolves. The decision record never places that key in the policy observation. See [private reviews](RECORDS.md).
 
-The host packages browser modules explicitly through `scripts/vercel.js`. Add every new import to the static list. The Node function also imports shared, pure data modules from public. Private records, database access and signing keys must stay in the server bundle. The build stages pre-rendered media. No rendering process runs at request time.
+The host build in `scripts/vercel.js` copies regular `.js`, `.css` and `.svg` files from the top level of `public/`. Start filenames with a lowercase letter and use lowercase letters, digits and hyphens. Place generated game assets under `public/materials/` and instructional media under `public/lessons/`. Both directories ship in full. The Node function also imports shared data modules from `public/`. Keep private records, database access and signing keys in the server bundle.
+
+Run `node --test tests/deploy.test.js` to stage a temporary build, link browser modules, check local HTML and CSS references and compare the published media inventory. Test dynamic imports and in-game asset loading in a browser.

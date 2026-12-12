@@ -2,8 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
 import { createHash } from 'node:crypto'
-import { mkdtempSync, existsSync, readFileSync, statSync, readdirSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, readFileSync, statSync, readdirSync } from 'node:fs'
+import { testDirectory } from './test-directory.js'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { snapshot, verify } from '../scripts/backup.js'
@@ -22,8 +22,8 @@ function sample(id) {
   }
   return completeRecord(id, m, users)
 }
-function fixture() {
-  const dir = mkdtempSync(join(tmpdir(), 'vesper-archive-'))
+function fixture(t) {
+  const dir = testDirectory(t)
   const source = join(dir, 'house.sqlite')
   const target = join(dir, 'crown.jsonl')
   const backup = join(dir, 'copy.sqlite')
@@ -52,8 +52,8 @@ function parse(text) {
     .map((line) => JSON.parse(line))
 }
 
-test('pristine legacy files stay read-only, then accept five-column writers after an upgrade', () => {
-  const { source, run } = fixture()
+test('pristine legacy files stay read-only, then accept five-column writers after an upgrade', (t) => {
+  const { source, run } = fixture(t)
   const legacy = new DatabaseSync(source)
   legacy.exec(
     'CREATE TABLE vesper_records(id text primary key, ended integer not null, owners text not null, header text not null, body text not null); CREATE TABLE revisions(id integer primary key, body text not null, hash text not null, created integer not null)',
@@ -85,8 +85,8 @@ test('pristine legacy files stay read-only, then accept five-column writers afte
   assert.doesNotMatch(JSON.stringify(lines), /Private/)
 })
 
-test('file export is complete, private, opt-in only and never overwrites a previous export', () => {
-  const { source, target, run, dir } = fixture()
+test('file export is complete, private, opt-in only and never overwrites a previous export', (t) => {
+  const { source, target, run, dir } = fixture(t)
   const db = openStore(source)
   const partial = sample('partial')
   partial.header.partial = true
@@ -109,7 +109,7 @@ test('file export is complete, private, opt-in only and never overwrites a previ
 })
 
 test('an edited body cannot expose more seats or reach a snapshot or export, even when JSON is valid', async (t) => {
-  const { source, target, backup, run } = fixture()
+  const { source, target, backup, run } = fixture(t)
   const db = openStore(source)
   db.commit(state, [sample('ok'), sample('bad')])
   db.close()
@@ -133,7 +133,7 @@ test('an edited body cannot expose more seats or reach a snapshot or export, eve
 })
 
 test('damaged headers and missing verification rows withhold only affected history', (t) => {
-  const { source } = fixture()
+  const { source } = fixture(t)
   const db = openStore(source)
   db.commit(state, ['changed', 'missing', 'broken', 'ok'].map(sample))
   db.close()
@@ -156,7 +156,7 @@ test('damaged headers and missing verification rows withhold only affected histo
 })
 
 test('a valid closing review cannot escape a damaged revision before recovery runs', (t) => {
-  const { source, run } = fixture()
+  const { source, run } = fixture(t)
   const db = openStore(source)
   db.commit(state, [sample('verified')])
   db.commit(state, [sample('unconfirmed')])
