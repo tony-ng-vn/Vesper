@@ -1,4 +1,4 @@
-import { pathPairing } from '../public/deduction.js'
+import { fiveThreats, pathPairing } from '../public/deduction.js'
 import { herd } from './bots-herd.js'
 import { best, ids, range, sum, tiles, position } from './bots-common.js'
 const plans = new Map()
@@ -94,6 +94,12 @@ function line(v, { prior, expert, relaxed, casual }) {
     }
   }
   if (casual !== undefined && !scores.includes(1e7)) return casual
+  // Only search the exceptional turns with a visible rival fork and no
+  // immediate finish. A forcing four elsewhere can be the only defence.
+  const reply =
+    !stack && !relaxed && !scores.includes(1e7) && gaps.includes(-2, stride)
+      ? fiveThreats(b, n, 1 - v.seat).fork
+      : null
   const threat = (i) => scores[i] + (gaps[i] === -2 && scores[i] !== 1e7 ? 22000 : 0)
   return best(
     ids(v),
@@ -104,7 +110,8 @@ function line(v, { prior, expert, relaxed, casual }) {
         stack && b[k] >= 0
           ? Math.min(400, defense * 0.68)
           : defense * (gomoku ? 0.44 : expert ? 0.9 : 0.76)
-      return threat(k) + cover - middle[k]
+      const exposed = reply && gaps[k] !== -2 && reply(k, gaps[k])
+      return threat(k) + cover - middle[k] - (exposed ? 1e5 : 0)
     },
     expert ? 0.95 : 2.6,
   )

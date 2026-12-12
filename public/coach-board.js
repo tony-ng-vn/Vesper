@@ -1,7 +1,7 @@
 // Spatial tactics and route proofs. A board tip receives no future
 // state or opposing hand, even for a masked or cooperative position.
 import { cellName as square } from './patterns.js'
-import { lightPlan, pathPairing } from './deduction.js'
+import { fiveThreats, lightPlan, pathPairing } from './deduction.js'
 import { exchanges, nums, piece, squares, word, maxBy } from './counterplay.js'
 
 const range = (n) => Array.from({ length: n }, (_, k) => k)
@@ -21,41 +21,6 @@ const adjacent = (k, n) =>
     .filter((j) => j >= 0)
 const distance = (a, b, n) =>
   Math.abs((a % n) - (b % n)) + Math.abs(Math.floor(a / n) - Math.floor(b / n))
-
-// No immediate win or forced block remains. In a five-cell window with three
-// friendly stones, filling either open cell threatens the other. A fork
-// needs two *different* targets for the same first move.
-function forkMove(board, n, seat) {
-  const next = new Map()
-  for (const [dx, dy] of [
-    [1, 0],
-    [0, 1],
-    [1, 1],
-    [-1, 1],
-  ]) {
-    const stride = dx + n * dy
-    for (let k = 0; k < board.length; k++) {
-      if (step(k, n, 4 * dx, 4 * dy) < 0) continue
-      let a = -1,
-        b = -1
-      for (let j = 0; j < 5; j++) {
-        const p = k + j * stride
-        if (board[p] === seat) continue
-        if (board[p] !== -1 || b !== -1) {
-          b = -1
-          break
-        }
-        if (a < 0) a = p
-        else b = p
-      }
-      if (b < 0) continue
-      if (next.has(a) && next.get(a) !== b) return [a, next.get(a), b]
-      if (next.has(b) && next.get(b) !== a) return [b, next.get(b), a]
-      next.set(a, b)
-      next.set(b, a)
-    }
-  }
-}
 
 function lines(id, b, k, seat, history, complete) {
   const n = b.cols,
@@ -145,15 +110,36 @@ function lines(id, b, k, seat, history, complete) {
       '. One reply cannot cover both.'
     )
   board[k] = -1
-  const fork = forkMove(board, n, seat)
+  const attack = fiveThreats(board, n, seat)
+  const fork = attack.fork()
   if (fork) {
     const [j, a, z] = fork.map((q) => square(q, n))
     return (
       j + ' would have opened winning lines at ' + a + ' and ' + z + '. One reply cannot block both.'
     )
   }
+  const rival = fiveThreats(board, n, 1 - seat).fork
+  const reply = rival(k, threatsNext[0])
+  if (reply) {
+    const [j, a, z] = reply.map((x) => square(x, n))
+    const start = `Your rival could play ${j} to threaten both ${a} and ${z}. `
+    const safe = [...reply, ...legal].find((q) => !rival(q, attack.finish(q)))
+    if (safe == null) return start + 'Every available move left a double threat.'
+    const target = attack.finish(safe)
+    return (
+      start +
+      (target == null
+        ? `${square(safe, n)} would have stopped that fork.`
+        : `${square(safe, n)} would have forced a block at ${square(target, n)} instead.`)
+    )
+  }
   if (threatsNext.length)
     return square(threatsNext[0], n) + ' would complete your line next turn. Watch for a block there.'
+  const stopped = rival()
+  if (stopped) {
+    const [j, a, z] = stopped.map((x) => square(x, n))
+    return `Your stone stopped a double threat. At ${j} your rival could have opened both ${a} and ${z}.`
+  }
   return ''
 }
 
