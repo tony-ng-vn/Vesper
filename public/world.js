@@ -4575,6 +4575,7 @@ export function init(canvas, hooks) {
             body.material.uniforms.stride.value,
           ])
           .join(',')
+    const castMoved = guests !== previousCast
     const handNow = nowInHouse()
     const motion = localLife?.motion
     const gesture = motion && motion.at + 2250 > handNow ? motion : null
@@ -4599,7 +4600,7 @@ export function init(canvas, hooks) {
     if (
       (!paused || !last) &&
       (recapture ||
-        guests !== previousCast ||
+        castMoved ||
         animate ||
         handFrame !== handKey ||
         (gesture && !reduced.matches && now >= idle))
@@ -4683,7 +4684,7 @@ export function init(canvas, hooks) {
       previousCast = guests
       idle = now + (software ? (quality === 'print' ? 380 : water ? 108 : 145) : 42)
     }
-    hooks.paint(now, roomAt(me.x, me.z))
+    hooks.paint(now, roomAt(me.x, me.z), pose, cam.rotation.y, castMoved)
     requestAnimationFrame(frame)
   }
   requestAnimationFrame(frame)
