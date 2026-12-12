@@ -103,9 +103,10 @@ export function arrive(open = false) {
 export const walkingTo = () => target
 export function placeMe(x, z, yaw = 0) {
   leaveSeat()
-  events.relocate?.()
+  const destination = roomAt(x, z)
+  events.relocate?.(destination)
   stop()
-  events.prepare?.(roomAt(x, z))
+  events.prepare?.(destination)
   Object.assign(me, { x, z, yaw, pitch: 0 })
 }
 
