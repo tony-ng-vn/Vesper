@@ -5,16 +5,7 @@ import { createServer } from 'node:http'
 import { Server } from 'socket.io'
 import { attach } from '../server/network.js'
 
-const server = createServer((req, res) => {
-  res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
-  res.end(
-    JSON.stringify({
-      game: 'Vesper',
-      transport: 'websocket',
-      storage: process.env.DATABASE_URL ? 'postgresql' : 'encrypted-browser-checkpoint',
-    }),
-  )
-})
+const server = createServer((req, res) => res.writeHead(404).end())
 const io = new Server(server, {
   path: '/api/house',
   addTrailingSlash: false,
@@ -30,6 +21,20 @@ const io = new Server(server, {
     }
     done(null, ok)
   },
+})
+// Engine.IO intercepts this entire path before the HTTP listener runs.
+// Only a plain status request should bypass transport and origin checks.
+io.engine.use((req, res, next) => {
+  if (req.url !== '/api/house' || req.headers.upgrade || !['GET', 'HEAD'].includes(req.method))
+    return next()
+  res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
+  res.end(
+    JSON.stringify({
+      game: 'Vesper',
+      transport: 'websocket',
+      storage: process.env.DATABASE_URL ? 'postgresql' : 'encrypted-browser-checkpoint',
+    }),
+  )
 })
 attach(io, process.env.DATABASE_URL ? {} : { vault: receipts(process.env.VESPER_SAVE_KEY || preview) })
 export default server
