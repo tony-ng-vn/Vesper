@@ -31,6 +31,29 @@ try {
       if (file === 'spaces-air.mp3' && scenario === 'fail') return new Response('', { status: 503 })
       return original(path, opts)
     }
+    // A real key event can run before the first animation callback.
+    // Prove that a click alone cannot prepare unvisited rooms, that a
+    // reactivation does not inherit the previous location, and that the
+    // first real room may be anywhere, including outside.
+    const live = new AudioContext()
+    const house = houseAudio(live)
+    house.impact('click')
+    const pressed = requests.splice(0)
+    await house.prepare()
+    const unplaced = requests.splice(0)
+    house.update('promenade', room('promenade'), true)
+    await house.prepare()
+    const outside = requests.splice(0)
+    house.setEnabled(false)
+    house.setEnabled(true)
+    house.impact('card')
+    await house.prepare()
+    const resumed = requests.splice(0)
+    house.update('arena', room('arena'), true)
+    await house.prepare()
+    const inside = requests.splice(0)
+    house.setEnabled(false)
+    await live.close()
     const dry = () => new OfflineAudioContext(2, sr, sr)
     const c = dry()
     const muted = houseAudio(c, { muted: true })
@@ -115,6 +138,11 @@ try {
     await old.prepare('workshop')
     const legacy = requests.splice(0)
     return {
+      pressed,
+      unplaced,
+      outside,
+      resumed,
+      inside,
       idle,
       accepted,
       firstSample,
@@ -134,6 +162,11 @@ try {
     }
   })
   console.log(JSON.stringify(results))
+  assert.deepEqual(results.pressed, ['objects-short.mp3'])
+  assert.deepEqual(results.unplaced, [])
+  assert.deepEqual(results.outside, ['spaces-wind.mp3', 'spaces-water.mp3'])
+  assert.deepEqual(results.resumed, [])
+  assert.deepEqual(results.inside, ['spaces-hall.mp3'])
   assert.deepEqual(results.idle, [])
   assert.equal(results.accepted, true)
   assert.ok(results.firstSample >= 0 && results.firstSample < 2205)

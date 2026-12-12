@@ -500,7 +500,7 @@ export function houseAudio(c, settings = {}) {
     if (levels.ambience) {
       // Explicit preparation before entry is used for offline mixing.
       // A live visit loads just the room, and water when it's in earshot.
-      if (!roomId) {
+      if (!roomId && !realTime) {
         for (const name of scenes) queued.push(request('spaces-' + name))
       } else if (Object.hasOwn(rooms, roomId)) {
         queued.push(request('spaces-' + rooms[roomId].air))
@@ -742,7 +742,9 @@ export function houseAudio(c, settings = {}) {
   function impact(kind = 'click', column) {
     if (!enabled || !levels.effects) return
     const now = c.currentTime
-    if (realTime && !buffers.objects && now >= retry) prepare()
+    // The first key or touch can arrive before the listener has a room.
+    // Start the effect now. The first position update selects the room.
+    if (realTime && !buffers.objects && now >= retry) request('objects')
     if (now - (seen.get(kind) ?? -1) < 0.058) return
     seen.set(kind, now)
     const hit = (name, volume, dt = 0, pan = 0, rate = 1) =>
