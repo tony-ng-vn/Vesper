@@ -1,7 +1,7 @@
 // Bagh-Chal has an asymmetric objective. A goat cannot rescue the herd
 // by making its own last piece immobile, and five captures end the game.
 // Search only the published counters, graph, score and previous positions.
-import { best, ids, range, position } from './bots-common.js'
+import { best, choose, ids, range, position } from './bots-common.js'
 
 // Each side fits in one 25-bit mask. Iterate the set bits instead of
 // rescanning every intersection for every hypothetical move.
@@ -16,6 +16,13 @@ function countBits(bits) {
 
 export function herd(v, { expert, prior }) {
   const seat = v.seat
+  // On an untouched board the three-ply heuristic overvalues the centre.
+  // Try an edge midpoint instead. No immediate tiger jump is available.
+  // See scripts/board-openings.js for the opponent and reply comparisons.
+  if (expert && seat === 0 && v.round === 1 && v.reserve?.[0] === 20 && v.actions.length === 21) {
+    const middle = ids(v).filter((k) => [2, 10, 14, 22].includes(k))
+    if (middle.length === 4) return choose(middle)
+  }
   const adjacent = new Int32Array(25),
     middle = new Int32Array(25)
   for (const [a, j] of v.lines) {
