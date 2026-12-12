@@ -6,8 +6,34 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync, renameSync } from 'node:fs'
-import { start, active, catalog, play, clock, view, leader } from '../server/games.js'
-import { decide } from '../server/bots.js'
+import { registerHooks } from 'node:module'
+import { relative, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+// Include the rule modules the runtime actually loaded, including nested
+// public helpers and generated policy tables. Relative names keep a moved
+// checkout reproducible. Detach before the first measured turn.
+const digest = (x) => createHash('sha256').update(x).digest('hex')
+const sources = [['bot-soak.js', digest(readFileSync(import.meta.filename))]]
+const hooks = registerHooks({
+  load(url, context, next) {
+    const loaded = next(url, context)
+    if (url.startsWith('file:')) {
+      const path = fileURLToPath(url)
+      sources.push([
+        relative(import.meta.dirname, path)
+          .split(sep)
+          .join('/'),
+        digest(loaded.source ?? readFileSync(path)),
+      ])
+    }
+    return loaded
+  },
+})
+const { start, active, catalog, play, clock, view, leader } = await import('../server/games.js')
+const { decide } = await import('../server/bots.js')
+hooks.deregister()
+const build = digest(JSON.stringify(sources.sort()))
 
 const opt = Object.fromEntries(process.argv.slice(2).map((x) => x.slice(2).split('=')))
 const seed = Number(opt.seed ?? 391831),
@@ -18,30 +44,6 @@ const names = ['Mara', 'Sol', 'Rook', 'Noor', 'Silas', 'Juno', 'Iris', 'Edda']
 const levels = ['expert', 'house', 'relaxed']
 const banned = new Set(['undo', 'back', 'reset', 'shuffle'])
 const sum = (a) => a.reduce((x, y) => x + y, 0)
-const digest = (x) => createHash('sha256').update(x).digest('hex')
-const files = [
-  '../server/engine.js',
-  '../server/boards.js',
-  '../server/annex.js',
-  '../server/duels.js',
-  '../server/puzzles.js',
-  '../server/bots.js',
-  '../server/bots-boards.js',
-  '../server/bots-herd.js',
-  '../server/bots-duels.js',
-  '../server/bots-puzzles.js',
-  '../server/bots-common.js',
-  '../server/bots-mix.js',
-  '../server/bots-guild.js',
-  '../server/bots-tempo.js',
-  '../server/bots-stopping.js',
-  '../server/bots-bells.js',
-  '../server/bots-crown.js',
-  '../public/scoring.js',
-  '../public/patterns.js',
-  './bot-soak.js',
-]
-const build = digest(files.map((path) => digest(readFileSync(new URL(path, import.meta.url)))).join(''))
 const configuration = {
   build,
   seed,
@@ -82,6 +84,12 @@ const report = resume
       wallSeconds: 0,
       cpuSeconds: 0,
     }
+if (resume)
+  assert.equal(
+    report.configuration?.build,
+    build,
+    'Rules changed since the checkpoint. Start a fresh run.',
+  )
 assert.deepEqual(configuration, report.configuration)
 const t0 = performance.now(),
   cpu0 = process.threadCpuUsage(),
