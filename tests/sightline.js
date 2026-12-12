@@ -18,6 +18,28 @@ async function save(key, value) {
 }
 const width = Number(process.env.WIDTH || 896)
 const height = Math.round((width * 9) / 16)
+// YAW=5 YAW_SCALE=2 LOCATIONS=salon,glass captures sub-degree pans and
+// an independent full-detail supersample at every orientation. Measure
+// the room plate before the deliberate motion of people, sparks and dust.
+// Optionally supply recorded {x,z,yaw,pitch} samples for a fixed eye.
+const trail = process.env.YAW_PATH
+  ? JSON.parse(await readFile(process.env.YAW_PATH, 'utf8')).map(
+      ({ x, z, yaw, pitch }) => [x, z, yaw, pitch],
+    )
+  : null
+const turnCount = trail?.length ?? Number(process.env.YAW || 0)
+const referenceScale = Number(process.env.YAW_SCALE || 2)
+const yawStep = Number(process.env.YAW_STEP || .002)
+if (trail || process.env.YAW) {
+  assert.ok(Number.isInteger(turnCount) && turnCount >= 3 && turnCount <= 90)
+  assert.ok([2, 3, 4].includes(referenceScale))
+  assert.ok(yawStep > 0 && yawStep <= 0.05)
+  if (trail)
+    for (const pose of trail) {
+      assert.ok(pose.every(Number.isFinite))
+      assert.deepEqual(pose.slice(0, 2), trail[0].slice(0, 2), 'eye position changed')
+    }
+}
 const paths = process.argv.slice(2)
 const source = await readFile(resolve(root, process.env.LAB_RENDERER || 'public/world.js'), 'utf8')
 const browser = await chromium.launch({
@@ -72,6 +94,15 @@ async function rig(conn, variant) {
   assert.ok(body.includes('sampleRoom(sightStart,adaptive,settle);'))
   assert.ok(body.includes('const sightStart='))
   assert.ok(body.includes('nowInHouse = () => 1797106500000'))
+  if (turnCount) {
+    assert.notEqual(quality, 'speed', 'Select a full-detail mode for fine angular sampling')
+    const compositor = 'if (cached) displayPass(compositor)'
+    const raster = 'const ratio = inMotion'
+    assert.ok(body.includes(compositor) && body.includes(raster), 'room pass changed')
+    body = body
+      .replace(compositor, compositor + '\n  if (cached && lab.snap) return')
+      .replace(raster, 'const ratio = lab.reference ? lab.target : inMotion')
+  }
   const view = await browser.newPage({
     viewport: { width, height },
     reducedMotion: 'reduce',
@@ -97,8 +128,9 @@ async function rig(conn, variant) {
     await view.waitForSelector('#loading[hidden]', { state: 'attached' })
     await view.waitForFunction(() => window.steadiness?.count > 0)
     const locations = process.env.LOCATIONS?.split(',') || ['salon']
+    if (trail) assert.equal(locations.length, 1, 'recorded paths need a single location')
     for (const location of locations) {
-      const eye = {
+      const eye = trail?.[0] ?? {
         salon: [-1.9, 17.58, -0.42, -0.115],
         arena: [0, 7.32, 0, 0.039],
         glass: [0, 57.2, 0, 0.215],
@@ -114,6 +146,7 @@ async function rig(conn, variant) {
       const samples = []
       await view.evaluate(async ([x, z, yaw, pitch]) => {
         window.steadiness.t = null
+        window.steadiness.reference = false
         const w = (window.w = await import('/world.js'))
         w.placeMe(x, z, yaw)
         w.me.pitch = pitch
@@ -136,7 +169,15 @@ async function rig(conn, variant) {
       ]
       // Each reference is a fresh render at exactly the same pose as the
       // corresponding sweep frame. Never judge edges on different rays.
-      if (process.env.SWEEP) {
+      if (turnCount) {
+        journey.length = 0
+        for (const reference of [false, true]) {
+          for (let i = 0; i < turnCount; i++) {
+            const delta = trail ? 0 : (i - (turnCount - 1) / 2) * yawStep
+            journey.push(['yaw' + i + (reference ? 'ref' : ''), delta, 64, false, trail?.[i]])
+          }
+        }
+      } else if (process.env.SWEEP) {
         for (const [i, delta] of [
           0.003, 0.014, 0.038, 0.068, 0.08, 0.07, 0.04, 0.02, 0, -0.002, -0.03, -0.09, -0.22, -0.27,
           -0.28,
@@ -145,16 +186,22 @@ async function rig(conn, variant) {
         }
         for (const [id, delta] of journey.slice(9)) journey.push([id + 'ref', delta, 280, true])
       }
-      for (const [label, delta, dt, rest] of journey) {
+      for (const [label, delta, dt, rest, pose] of journey) {
         const sample = await view.evaluate(
-          async ({ eye, label, delta, dt, rest }) => {
+          async ({ eye, label, delta, dt, rest, target }) => {
             const lab = window.steadiness,
               w = window.w
             const tick = () => new Promise(requestAnimationFrame)
             lab.t ??= performance.now()
             lab.dt = dt
+            if (target) {
+              lab.reference = label.endsWith('ref')
+              lab.target = target
+              lab.invalidate()
+            }
             lab.advance = rest ? 2 : 1
             w.me.yaw = eye[2] + delta
+            if (target) w.me.pitch = eye[3]
             if (rest) {
               // Ensure an extra frame when resting even when the last one is cached.
               await tick()
@@ -167,7 +214,14 @@ async function rig(conn, variant) {
             lab.advance = 0
             return result
           },
-          { eye, label, delta, dt, rest },
+          {
+            eye: pose || eye,
+            label,
+            delta,
+            dt,
+            rest,
+            target: turnCount ? (samples[0]?.ratio ?? 1) * referenceScale : 0,
+          },
         )
         if (!sample) throw Error('No capture ' + label + ' ' + JSON.stringify(errors))
         const { img, ...row } = sample
@@ -180,6 +234,12 @@ async function rig(conn, variant) {
         assert.equal(row.pendingMaps, 0, 'view still streaming')
         if (pressure && quality === 'auto' && label === 'turn')
           assert.ok(row.adaptive, 'pressure was never applied')
+        if (turnCount) {
+          const nativeRatio = samples[0]?.ratio ?? row.ratio
+          assert.equal(row.ratio, nativeRatio * (label.endsWith('ref') ? referenceScale : 1))
+          assert.equal(row.moving, false)
+          assert.equal(row.mirror, 1)
+        }
         samples.push(row)
         console.log(
           variant,
@@ -193,7 +253,7 @@ async function rig(conn, variant) {
           row.mirror,
         )
       }
-      for (const frame of samples.filter((row) => /^pan\d+$/.test(row.sample))) {
+      for (const frame of samples.filter((row) => /^(?:pan|yaw)\d+$/.test(row.sample))) {
         const ref = samples.find((row) => row.sample === frame.sample + 'ref')
         for (const k of ['eye', 'angle', 'eyeProjection', 'room'])
           assert.deepEqual(frame[k], ref[k], frame.sample + ' ' + k)
@@ -204,6 +264,7 @@ async function rig(conn, variant) {
         width,
         height,
         dpr: Number(process.env.DPR || 1),
+        ...(turnCount && { turnCount, referenceScale, yawStep, trail, layer: 'room' }),
         samples,
         errors,
       })
