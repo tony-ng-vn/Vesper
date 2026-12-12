@@ -2,7 +2,7 @@
 // An aubade for the three divisions over the Orangery's north door.
 // Time in seconds, swell, pedal, left hand, melody. Six pulses to a bar.
 // Zero continues a held key. A negative value lifts the hand for a breath.
-const score = [
+export const score = [
   [2.96, 0.63, 38, [50, 53], [0, 0, 69, 0, 74, 76]],
   [2.84, 0.72, 34, [50, 57], [77, 0, 76, 74, 72, 0]],
   [2.82, 0.73, 31, [55, 58], [70, 0, 69, 67, 74, 0]],

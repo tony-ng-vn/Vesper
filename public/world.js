@@ -3360,6 +3360,7 @@ function build(r) {
         root,
         gardenSky,
         outside ? (gardenLeaves ??= scan('leaves.webp', true)) : null,
+        outside ? sunlight.value : null,
       )
       if (outside && !waterFeature) {
         waterFeature = fountains(T, gardenSky)
