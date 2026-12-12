@@ -63,6 +63,14 @@ This is local to your view. It follows a server-accepted gesture and never creat
 
 Run `node --test tests/cast-responses.test.js` to check gaze, prop bindings, planted turns and the single reply. The population test also signals Mara with 1,000 guests present in each layout, outside the timed section.
 
+## Watching a resident at work
+
+Stay near Mara in the arena for a quarter-minute. She checks the spread of her cards with her free hand. Silas winds his watch and checks the north dial. Rook inspects the wax on a letter. In the library Iris turns a page at its outer edge. Their hands follow the moving objects, so a returned wave can interrupt the job without dropping anything.
+
+Talk to a resident or exchange a gesture, walk more than 4.4 metres away, then face them again after four seconds. They remember the exchange with a hand over the heart. Each resident keeps only one recent cue in this open view. It clears after one return, two minutes, reduced motion or a reload. The cue holds no name or account identifier. Nearby, a free resident can also look toward a newly occupied chair. A seated guest already present at join never triggers a welcome.
+
+The corrected house clock cues each job. One set of shader parameters drives the cards, the turning page and the watch hands. No extra mesh, timer, request, sound or server write is needed. The isolated wardrobe viewer uses a fixed dial. Run `node --test tests/cast-duties.test.js` to check joint contact, interrupted work, memory, arrivals, time and reduced motion.
+
 ## How the house draws a person
 
 - `public/plan.js` defines each resident, location, hint and associated game. `public/world.js` owns the camera, scene, connection updates and actor clock. `public/cast.js` owns the wardrobe and performance.
