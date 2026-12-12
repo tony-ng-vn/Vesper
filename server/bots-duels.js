@@ -1,6 +1,7 @@
 import { mixture, sample } from './bots-mix.js'
 import { openings, reply } from './bots-crown.js'
 import { stopping } from './bots-stopping.js'
+import { raisePolicy } from './bots-doubt.js'
 import { guild, nineLines } from './bots-guild.js'
 import { tempo } from './bots-tempo.js'
 import { bellPolicy } from './bots-bells.js'
@@ -585,26 +586,20 @@ function bluff(v, { prior, nerve, expert }) {
     return value
   }
   const mine = v.strip.map((c) => +c.text)
+  const raises = ids(v)
+  if (!raises.length) return 'check'
+  const last = raises[0] - 1
+  if (expert) return sample(raisePolicy(mine, last, prior[0])) || 'check'
   const frequency = (face) => mine.filter((x) => x === face).length
   const chance = (k) =>
     [1, 91 / 216, 16 / 216, 1 / 216][Math.max(0, Math.ceil(k / 6) - frequency(((k - 1) % 6) + 1))] || 0
-  const raises = ids(v),
-    last = raises.length ? raises[0] - 1 : 36
-  if (!raises.length) return 'check'
   if (last) {
     const possible = chance(last)
     if (!possible) return 'check'
-    if (expert && possible < 0.1 && !raises.some((k) => chance(k) === 1)) return 'check'
     // An opponent's voluntary bid suggests more support than a random
     // set of three dice. Do not inspect the other hand to find out.
-    if (possible < 0.1 && (possible < 0.01 || Math.random() < (expert ? 0.92 : 0.76))) return 'check'
+    if (possible < 0.1 && (possible < 0.01 || Math.random() < 0.76)) return 'check'
     if (possible < 0.5 && Math.max(...raises.map(chance)) < 0.25 && Math.random() < 0.75) return 'check'
-  }
-  if (expert) {
-    // A bid fully supported by our own dice cannot lose a challenge. Press
-    // higher when several such bids exist to leave fewer cheap replies.
-    const safe = raises.filter((k) => chance(k) === 1)
-    if (safe.length) return best(safe, (k) => k, 2.5)
   }
   return best(
     raises,

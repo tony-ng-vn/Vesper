@@ -29,6 +29,11 @@ export function recall(s, i, id, shown, reveal) {
     const row = reveal.map((k) => (s.id === 'small' ? +k >> 1 : +k))
     if (s.id === 'bingo') row.push(shown.cells.findIndex((c) => c.lit))
     ;(s.recalled ??= []).push(row)
+  } else if (s.id === 'doubt') {
+    // Keep one earlier public rank. The latest is still in the view.
+    // Zero means this bid opened the round. A challenge starts fresh.
+    const previous = shown.actions[0].id === 'check' ? 37 - shown.actions.length : 0
+    s.recalled = id === 'check' ? [] : [previous]
   } else if ((s.id === 'mill' || s.id === 'goats') && id !== 'back') {
     // A movement is public only after choosing its destination. Cancelling,
     // placing a piece, or choosing an enemy for removal records nothing.
