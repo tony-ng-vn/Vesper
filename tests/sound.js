@@ -51,8 +51,8 @@ try {
   await p.route('**/materials/audio/*.mp3', async (r) => {
     const name = r.request().url().split('/').pop()
     requests.push(name)
-    if (name === 'objects.mp3') await r.abort('failed')
-    else if (name === 'spaces.mp3') await r.fulfill({ status: 503, body: 'Unavailable' })
+    if (name === 'objects-short.mp3') await r.abort('failed')
+    else if (name.startsWith('spaces-')) await r.fulfill({ status: 503, body: 'Unavailable' })
     else await r.fulfill({ contentType: 'audio/mpeg', body: 'corrupt audio' })
   })
   const damaged = await p.evaluate(async () => {
@@ -68,7 +68,15 @@ try {
     return { asleep, attempts, peak: Math.max(...output.getChannelData(0).map(Math.abs)) }
   })
   assert.deepEqual(damaged.asleep, [])
-  assert.deepEqual(requests.sort(), ['ivory.mp3', 'objects.mp3', 'spaces.mp3'])
+  assert.deepEqual(requests.sort(), [
+    'ivory.mp3',
+    'objects-short.mp3',
+    'spaces-air.mp3',
+    'spaces-forge.mp3',
+    'spaces-hall.mp3',
+    'spaces-water.mp3',
+    'spaces-wind.mp3',
+  ])
   assert.ok(damaged.attempts.flat().every((v) => v === false))
   assert.ok(damaged.peak > 0.02 && damaged.peak < 0.9)
   console.log('Synthesis stayed active with a network error, unavailable stream and damaged MP3.')

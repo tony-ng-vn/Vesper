@@ -15,7 +15,8 @@ async function meter(page) {
     window.strikes = []
     window.gestures = []
     AudioBufferSourceNode.prototype.start = function (...args) {
-      if (this.buffer && Math.abs(this.buffer.duration - 28.75) < 0.005) window.strikes.push(args[1])
+      if (this.buffer && Math.abs(this.buffer.duration - 15.897755) < 0.005)
+        window.strikes.push(args[1])
       if (this.buffer?.sampleRate === 24000) window.gestures.push(this.buffer.duration)
       return begin.apply(this, args)
     }
@@ -82,8 +83,8 @@ try {
   assert.equal(await page.evaluate(() => readPeak()), -1)
   await click('#tools [data-do=settings]')
   await hear('first action')
-  await waitBank('objects')
-  await waitBank('spaces')
+  await waitBank('objects-short')
+  await waitBank('spaces-hall')
   assert.ok(!fetched.some(([name]) => name === 'ivory.mp3'))
   await set('ambience', 0)
   await set('effects', 0)
@@ -130,7 +131,7 @@ try {
     assert.ok(await input.getAttribute('aria-label'))
   }
   await hear('recovered mix')
-  await waitBank('objects')
+  await waitBank('objects-short')
   await page.keyboard.press('Escape')
   await click('#roomAccess [data-v=crown]')
   await click('[data-v=practice]')
@@ -140,7 +141,7 @@ try {
     window.strikes = []
   })
   await click('.hand button[data-v="7"]')
-  await page.waitForFunction(() => strikes.some((offset) => offset > 0.005 && offset < 1.33))
+  await page.waitForFunction(() => strikes.some((offset) => offset > 0.005 && offset < 1.06))
   await page.waitForFunction(() => !document.querySelector('.hand button[data-v="7"]'))
   console.log('The first played rank triggered a paper cue.')
   await click('[data-do=confirmResign]')

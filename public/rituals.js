@@ -446,7 +446,11 @@ export function createHouseLife({
     if (!before) return
     const pulse = after.motion
     const gesture = pulse && pulse.at !== before.motion?.at && now() - pulse.at < 2450
-    const localSound = (kind) => audio()?.social?.(kind, peer)
+    const localSound = (kind) =>
+      audio()?.social?.(kind, peer, {
+        seat: placeById(after.rest || before.rest)?.kind,
+        holding: after.holding || before.holding,
+      })
     if (after.rest !== before.rest) {
       localSound(after.rest ? 'sit' : 'rise')
       // The match header already identifies the table. A chair notice covers it on phones.
@@ -473,7 +477,7 @@ export function createHouseLife({
       if (g.id === own) continue
       const location = placeById(g.rest) || g
       if (distance(me, location) > 9 || roomAt(location.x, location.z) !== room) continue
-      changed(prior.get(g.id), g, { x: location.x, z: location.z, room: room.id, motion: g.motion })
+      changed(prior.get(g.id), g, { id: g.id, x: location.x, z: location.z, room: room.id, motion: g.motion })
     }
   }
   return { dispatch, join, quick, changed, peers, seating, roomAction, nearbyObject }
