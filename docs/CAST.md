@@ -67,6 +67,14 @@ At ten visible guests their contact planes combine into a single instanced draw.
 
 The house reserves screen space for heads and table controls before placing names. Nearby conversations and guests in the centre of the view get priority. An existing label has a small advantage to reduce flicker when two players pass. Narrow screens permit two guest labels, and leave them out if the controls would overlap. The guest list still includes every player.
 
+## Giving way
+
+A ground-floor visitor slows when someone is waiting in the aisle and turns their head toward that person. Once the aisle opens the visitor continues from the same point. If the obstruction lasts eight to ten seconds and the return route is open, they gather their feet, turn in place and return to the previous destination. Visitors on the galleries stay on their own schedules.
+
+The cue uses the camera and the previous frame’s visible guest positions. A chair frees the guest’s former standing point. Each visitor follows the original aisle on a local clock. This preserves real guests’ movements. A person who deliberately runs into a visitor, arrives in the same spot or moves abruptly after network delay can still overlap them.
+
+Run `node --test tests/cast-courtesy.test.js` to check the 22 ground aisles, feet, seat changes and blocked exits. Run `node tests/cast-population.js` to time the live pose calculations on a synthetic population of 1,000 peers. One layout distributes guests through the house. The second deliberately overlaps guests inside one room. The test uses procedural clothing without the Blender kit and reports CPU time per animation update. It does not measure networking, GPU throughput or display frame rate.
+
 ## Lighting and regeneration
 
 The live scene samples the house's lighting field at each visible figure's chest. The sample descends with a seated person. Clothing and carried objects receive both the local colour and a gentle directional fill. The incoming vector's length carries the strength of the bounce. The shader applies these before tone mapping. Sampling reuses one three-component buffer across all guests. The standalone viewer and portraits keep neutral light, as does the live game until the field is available.

@@ -1764,10 +1764,14 @@ function skeleton(T) {
       const s = sides[i],
         foot = feet[i]
       if (journey?.waiting) {
-        const mixBack = journey.waiting
-        foot.z = mix(foot.z, s * (0.049 + 0.018 * sin(seed)), mixBack)
-        foot.pitch *= 1 - mixBack
-        foot.rise *= 1 - mixBack
+        // Lower the swinging foot without dragging the supporting boot.
+        foot.pitch *= 1 - journey.waiting
+        foot.rise *= 1 - journey.waiting
+        if (journey.replant) {
+          const step = clamp((2 * journey.replant - i - 0.09) / 0.82)
+          foot.rise += 0.038 * sin(PI * step) ** 2
+          foot.z = mix(foot.z, s * (0.049 + 0.018 * sin(seed)), ease(step))
+        }
       }
       if (!journey) {
         foot.x = s * 0.09 + strength * f.strafe * foot.z * 0.3
@@ -2061,6 +2065,8 @@ export function patrol(lane, seconds) {
     z: z0 + dz * amount,
     yaw: base + a * delta + b * (Math.sign(delta || 1) * PI - delta),
     metres: travelled,
+    // The other direction passes the same point with the same speed.
+    reverseAt: seconds + (back ? -total : total) + journey - 2 * t,
     distance: d,
     strength,
     inspect: a * (1 - b) * ease(pause / 0.61) * ease((wait - pause) / 0.94),
@@ -2071,34 +2077,105 @@ export function patrol(lane, seconds) {
   }
 }
 
-// A walker gives a guest the aisle. Slow smoothly to a stop just over a
-// metre short, glance at the guest and resume from that exact point. The
-// delay stays on this visitor, never skipping steps to catch the clock.
-function approach(f, me, seconds, reduced) {
+// A blocked visitor can return to the other end of this same clear
+// aisle. Gather the feet, use the normal planted turn, then step out on
+// the mirrored leg. Never move a guest or cross furniture to go around.
+function returnAlongAisle(f, seconds) {
+  const turn = f.returning
+  const age = seconds - turn.at
+  const gather = 0.54,
+    pivot = 1.58
+  const leaving = age >= gather + pivot
+  const pose = patrol(f.lane, leaving ? turn.to : turn.from)
+  pose.strength = 0
+  if (leaving || age < gather) {
+    pose.waiting = 1
+    pose.replant = leaving ? clamp(1 - (age - gather - pivot) / gather) : 1
+    pose.bearing = turn.bearing * (1 - ease(age / gather))
+    if (leaving && !pose.replant) {
+      f.delay = seconds - turn.to
+      f.returning = null
+      f.bearing = f.settledFeet = 0
+      f.waiting = 1
+      f.blocked = 0
+    }
+  } else {
+    const progress = ease((age - gather) / pivot)
+    pose.yaw += progress * turn.angle
+    pose.metres = pose.distance
+    pose.turn = { angle: turn.angle, progress }
+  }
+  return pose
+}
+
+// A walker gives the aisle to the nearest person in their path. Use the
+// previous frame's rendered positions, including the actual cushion when
+// seated. No dependency on roster order or saved standing coordinates.
+function approach(f, traffic, seconds, reduced) {
   if (reduced) return patrol(f.lane, 0)
-  let pose = patrol(f.lane, seconds - f.delay)
   const elapsed = clamp(seconds - f.sampled, 0, 0.16)
   f.sampled = seconds
+  if (f.returning) return returnAlongAisle(f, seconds)
+  let pose = patrol(f.lane, seconds - f.delay)
   if (!f.inHouse || f.deck) return pose
-  const dx = me.x - pose.x,
-    dz = me.z - pose.z
   const c = cos(pose.yaw),
     s = sin(pose.yaw)
-  const ahead = dx * s + dz * c,
-    across = abs(dx * c - dz * s)
-  const pause =
-    pose.strength *
-    ease((ahead - 0.09) / 0.35) *
-    (1 - ease((ahead - 1.16) / 0.79)) *
-    (1 - ease((across - 0.46) / 0.36))
-  f.waiting = mix(f.waiting, pause > 0.977 ? 1 : pause, min(1, elapsed * 6))
-  if (f.waiting < 0.001) f.waiting = 0
+  let pressure = 0,
+    nearest = Infinity,
+    side = 0,
+    bearing = 0,
+    canTurn = true
+  if (pose.strength)
+    for (let i = 0; i < traffic.length; i += 2) {
+      const dx = traffic[i] - pose.x,
+        dz = traffic[i + 1] - pose.z
+      if (abs(dx) > 2.2 || abs(dz) > 2.2) continue
+      const ahead = dx * s + dz * c,
+        across = dx * c - dz * s
+      if (ahead <= 0 && ahead > -1.75 && abs(across) < 0.68) canTurn = false
+      if (ahead <= 0.05 || ahead >= 1.95 || abs(across) >= 0.88) continue
+      const pause =
+        ease((ahead - 0.05) / 0.27) *
+        (1 - ease((ahead - 1.16) / 0.79)) *
+        (1 - ease((abs(across) - 0.59) / 0.29))
+      const range = dx * dx + dz * dz
+      const closer = range < nearest || (range === nearest && across < side)
+      if (pause > pressure || (pause === pressure && closer)) {
+        pressure = pause
+        nearest = range
+        side = across
+        bearing = atan2(across, ahead)
+      }
+    }
+  const settle = 1 - Math.exp(-elapsed * 6.4)
+  f.waiting = mix(f.waiting, pressure > 0.977 ? 1 : pressure, settle)
+  if (pressure) f.bearing = mix(f.bearing, bearing, settle)
+  if (f.waiting < 0.001) f.waiting = f.bearing = 0
   if (f.waiting > 0.999) f.waiting = 1
+  // Once fully stopped, close a long stride one boot at a time. Step
+  // back into the parked gait before advancing the route clock again.
+  if (f.waiting === 1) f.settledFeet = min(1, f.settledFeet + elapsed / 0.49)
+  else if (f.settledFeet) {
+    f.settledFeet = max(0, f.settledFeet - elapsed / 0.24)
+    if (f.settledFeet) f.waiting = 1
+  }
   if (f.waiting && elapsed) {
     f.delay += elapsed * f.waiting
     pose = patrol(f.lane, seconds - f.delay)
   }
+  f.blocked = f.waiting === 1 && pressure > 0.977 ? f.blocked + elapsed : 0
+  if (canTurn && f.blocked >= 8 + 2 * (f.seed % 1) && pose.strength) {
+    f.returning = {
+      at: seconds,
+      from: seconds - f.delay,
+      to: pose.reverseAt,
+      angle: f.bearing > 0 ? -PI : PI,
+      bearing: f.bearing,
+    }
+  }
   pose.waiting = f.waiting
+  pose.replant = f.settledFeet
+  pose.bearing = f.bearing
   pose.strength *= 1 - f.waiting
   return pose
 }
@@ -2228,6 +2305,7 @@ export function createCompany(
   const shadowPlane = new T.PlaneGeometry(2.82, 2.82)
   const shadows = crowdShadows(T, cast, shadowPlane)
   const visible = []
+  const traffic = []
   let guests = 0
   function suit(cut, near, visitor, far = false) {
     const key = cut + 4 * Number(near) + 8 * Number(visitor)
@@ -2351,7 +2429,7 @@ export function createCompany(
       f.inHouse = inHouse
       f.room = roomAt(lane[0], lane[1])
       f.deck = lane[11] || 0
-      f.delay = f.waiting = f.sampled = 0
+      f.delay = f.waiting = f.sampled = f.bearing = f.blocked = f.settledFeet = 0
     }
     if (person) {
       f.peer = { sit: 0, height: 0, gaze: 0, hold: 0, item: null }
@@ -2379,6 +2457,11 @@ export function createCompany(
     // Menus pause drawing. Play a nod once the room is visible again.
     const respond = free && !reduced ? farewell : null
     if (free || reduced) farewell = undefined
+    traffic.length = 0
+    if (!reduced) {
+      traffic.push(me.x, me.z)
+      for (const f of visible) if (f.g.parent) traffic.push(f.g.position.x, f.g.position.z)
+    }
     visible.length = 0
     for (const f of figures.values()) {
       const { g, body, bone, shadow, person: p, lane } = f
@@ -2428,7 +2511,7 @@ export function createCompany(
           g.visible = false
           continue
         }
-        const pose = approach(f, me, seconds, reduced)
+        const pose = approach(f, traffic, seconds, reduced)
         g.position.set(pose.x, level(pose.x, pose.z) + f.deck, pose.z)
         g.rotation.y = pose.yaw
         if (!reduced) {
@@ -2526,7 +2609,7 @@ export function createCompany(
         travelled / g.scale.z,
         power,
         f.attention,
-        clamp(angle, -0.88, 0.88),
+        clamp(journey?.bearing ?? angle, -0.88, 0.88),
         power > 0.01,
         journey,
       )
