@@ -217,11 +217,22 @@ export function creditGame(p, row, seat, record) {
   p.ledger = { ...p.ledger, [game]: next }
 }
 export function playerRecord(row, user) {
-  const seat = row?.owners.indexOf(user) ?? -1
-  if (seat < 0 || !user) return null
+  if (!user || !Array.isArray(row?.owners)) return null
+  const seat = row.owners.indexOf(user)
+  if (seat < 0) return null
   const record = { ...row.header, seat }
+  // A legacy header must never supply a move list. Only a verified seat
+  // from the body may contribute events to a guest's private timeline.
+  delete record.events
   if (row.body) {
-    record.events = row.body.events.filter((e) => e.seat === seat)
+    if (!Array.isArray(row.body.events)) return null
+    record.events = row.body.events.filter((e) => {
+      if (!Number.isInteger(e?.seat) || e.seat < 0 || e.seat >= row.owners.length) {
+        record.partial = true
+        return false
+      }
+      return e.seat === seat
+    })
   }
   return record
 }
