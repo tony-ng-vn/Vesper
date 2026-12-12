@@ -1,6 +1,7 @@
 // Deliberate boundary: a table policy accepts a seat view and remembered
 // public play. No policy receives the engine state, a hidden answer key,
 // a pending rival move, an opponent's private cards, or the shuffle.
+import { crownPair } from '../public/crown-pair.js'
 import { seenTiles } from '../public/patterns.js'
 import { choose, numbers, movementMemory } from './bots-common.js'
 import { duel } from './bots-duels.js'
@@ -109,6 +110,16 @@ function mayImprovise(v) {
 export function decide(v, skill, prior = [], pact) {
   if (!v.play || !v.actions.length) return
   if (v.actions.length === 1) return v.actions[0].id
+  if (v.id === 'crown' && v.round === 6) {
+    const pair = crownPair(
+      v.score,
+      v.seat,
+      v.actions.map((a) => a.id),
+      v.strip,
+      prior,
+    )
+    if (pair && pair.preferred >= 0) return String(pair.options[pair.preferred].rank)
+  }
   const expert = skill === 'expert' || partners.has(v.id)
   const relaxed = !expert && skill === 'relaxed'
   const ctx = { prior, pact, expert, relaxed, nerve: profile.get(v.names[v.seat]) ?? 0 }
