@@ -14,9 +14,11 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { attachDatabase } from './postgres.js'
 import { sharedLife } from './life.js'
 import { catalog, games, view, start, active, clock, finish } from './games.js'
+import { catalogDelivery } from './catalog.js'
 import { roster, configure, createSeason, stage, resolveStage, stageGame } from './survival.js'
 import { residents, table, tableArrival, roomAt, distance, clear } from '../public/plan.js'
 const code = () => randomBytes(4).toString('hex').toUpperCase()
+const publicGames = catalogDelivery(catalog())
 // JSONB rejects embedded NUL and unpaired UTF-16 surrogates. Clean text at
 // the edge so a nickname split at an emoji cannot abort a whole DB batch.
 const trim = (v, n = 20) =>
@@ -883,7 +885,7 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
     sock.user = p.id
     sockets.set(p.id, sock)
     if (previous) previous.emit('replaced')
-    sock.emit('welcome', { token: p.token, catalog: catalog(), feed })
+    sock.emit('welcome', { token: p.token, ...publicGames(auth?.book), feed })
     const restored = matches[p.match]
     if (restored) prepare(restored)
     const t = seasons[p.season]
