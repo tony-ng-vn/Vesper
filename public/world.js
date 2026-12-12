@@ -356,16 +356,77 @@ const worldShader = {
    B*=sign(dot(B,V));
    return normalize(n+T*delta.x+B*delta.y);
  }
- // Project one bank of upper window lights into the room along a fixed sun vector.
- float mullions(vec3 pos) {
-   vec2 pos2=vec2(pos.z-.37*(pos.x+11.6),pos.y+.76*(pos.x+11.6));
-   float xo=abs(abs(pos2.x)-6.235);
-   vec2 window=vec2(xo-1.545,pos2.y-mix(4.35,9.66,hall));
-   float trim=1.-smoothstep(.88,1.15,abs(window.x));
-   float top=mix(2.58,3.03,hall)-window.x*window.x*.75;
-   trim*=smoothstep(-2.76,-2.45,window.y)*(1.-smoothstep(top-.18,top+.07,window.y));
-   vec2 divs=abs(fract((window+vec2(.34,.4))/vec2(.68,1.98))-.5);
-   return trim*(.30+.70*smoothstep(.01,.17,divs.x)*smoothstep(.0,.07,divs.y));
+ // Select actual apertures. No sun leaks through the book stacks, prison
+ // cells or the west fireplace in the Living Quarters.
+ uniform float windowPlan;
+ float aperture(vec2 q,float feather){
+   if(windowPlan<.5)return 0.;
+   if(windowPlan>1.5){
+     // The domestic panes have one transom and paired timber mullions.
+     float x=abs(abs(q.x)-6.36);
+     float mask=1.-smoothstep(2.-feather,2.04+feather,x);
+     mask*=1.-smoothstep(1.42-feather,1.49+feather,abs(q.y-2.814));
+     float u=abs(abs(x-1.299)-.279);
+     float v=abs(q.y-3.932);
+     return mask*(.22+.78*smoothstep(.009,.054+feather,min(u,v)));
+   }
+   // Centres and dimensions match the glass at the two wall heights.
+   vec2 size=mix(vec2(1.93,5.34),vec2(2.1,6.32),hall);
+   float x=abs(abs(q.x)-mix(6.305,6.235,hall))-mix(1.415,1.545,hall);
+   vec2 uv=.5+vec2(x,mix(4.35,9.66,hall)-q.y)/size;
+   float side=abs(uv.x-.5);
+   float rise=(.28+.272*side)*side;
+   float mask=min((.48-side)*size.x,min(.99-uv.y,uv.y-rise)*size.y);
+   float web=min(abs(side-.168)*size.x,
+                 abs(abs(uv.y-.489)-.2025)*size.y);
+   return smoothstep(-feather,feather,mask)*(.18+.82*smoothstep(.016,.085+feather,web));
+ }
+ // Clip the projected viewing line against each window on the sun wall.
+ // Crossing a narrow pane cannot skip it, even from the next room. Two
+ // fixed samples inside the illuminated interval replace a jittered march.
+ float paneAir(vec2 centre, vec2 radius, vec2 origin, vec2 slope, vec2 inv,
+               vec2 clip, vec2 horizontal){
+   vec2 a=(centre-radius-origin)*inv;
+   vec2 b=(centre+radius-origin)*inv;
+   vec2 lo=min(a,b),hi=max(a,b);
+   float start=max(clip.x,max(lo.x,lo.y));
+   float stop=min(clip.y,min(hi.x,hi.y));
+   if(stop<=start)return 0.;
+   float d=stop-start;
+   float t=.5*(start+stop);
+   vec2 mid=origin+t*slope;
+   vec2 offset=(.288675*d)*slope;
+   float softness=.105+.095*min(1.,.83*length(offset));
+   float coverage=.5*(aperture(mid+offset,softness)+aperture(mid-offset,softness));
+   float x=horizontal.x+horizontal.y*t;
+   float fade=1.-smoothstep(-10.,mix(-4.,4.,hall),x);
+   return d*coverage*fade;
+ }
+ float shafts(vec3 eye,vec3 ray,float start,float stop){
+   vec2 steer=vec2(-.37,.76);
+   vec2 origin=eye.zy+steer*(eye.x+mix(11.022,11.61,hall));
+   vec2 slope=ray.zy+steer*ray.x;
+   vec2 inv=(2.*step(vec2(0.),slope)-1.)/max(abs(slope),vec2(.00001));
+   vec2 clip=vec2(start,stop);
+   vec2 horizontal=vec2(eye.x,ray.x);
+   float sum=0.;
+   if(hall>.5){
+     for(int i=0;i<4;i++){
+       float centre=(i<2?-1.:1.)*(i==0||i==3?7.78:4.69);
+       sum+=paneAir(vec2(centre,9.66),vec2(1.105,3.201),origin,slope,inv,clip,horizontal);
+     }
+   }else{
+     sum=paneAir(vec2(-6.36,2.814),vec2(2.091,1.526),origin,slope,inv,clip,horizontal);
+     if(windowPlan<2.5||windowPlan>3.5)
+       sum+=paneAir(vec2(6.36,2.814),vec2(2.091,1.526),origin,slope,inv,clip,horizontal);
+   }
+   return sum;
+ }
+ float mullions(vec3 pos){
+   float wallDistance=pos.x+(windowPlan>1.5?11.022:mix(11.69,11.61,hall));
+   vec2 q=pos.zy+vec2(-.37,.76)*wallDistance;
+   if(windowPlan>2.5&&windowPlan<3.5&&q.x>0.)return 0.;
+   return aperture(q,.025+.011*clamp(wallDistance,0.,18.));
  }
  void main(){
    if(mirrorPass>.5&&(kind>4.5||p.y<.009)) discard;
@@ -489,11 +550,14 @@ const worldShader = {
    float L=5.6/(.5+dot(lamp,lamp))*(.29+.71*max(0.,dot(n,normalize(lamp))));
    L+=hall*4.4/(.64+dot(upper,upper))*(.32+.68*max(0.,dot(n,normalize(upper))));
    vec3 key=normalize(vec3(-1.6,5.1,1.3)-p);
-   float center=exp(-dot(p.xz,p.xz)*.04);
+   // Wide ceiling fixtures remain visible from the side tables.
+   float radius2=dot(p.xz,p.xz);
+   float pool=1./(1.+.028*radius2);
+   float center=max(exp(-radius2*.04),pool*(.41+.59*pool));
    float focus=1.46*max(dot(n,key),0.)+.17;
    float bounce=.48+.52*smoothstep(-.35,1.47,p.y);
    float hemi=.217+.23*max(0.,dot(n,normalize(vec3(-.62,.74,.4))));
-   float beam=mullions(p)*daylight;
+   float beam=daylight>.001&&station<.5?mullions(p)*daylight:0.;
    float sun=beam*max(dot(n,normalize(vec3(-1.,.76,-.37))),0.);
    vec3 sunTint=mix(vec3(1.,.813,.589),vec3(.53,.79,1.),chill);
    vec3 light=sky*hemi+warm*(.095+L+center*focus*bake.g);
@@ -538,20 +602,33 @@ const worldShader = {
    }
    if(metal>.5){
      // Box projected bands of clerestory glazing and the central candelabrum.
-     vec2 t=(sign(r.xz)*11.5-p.xz)/(r.xz+.00001);
-     vec3 hit=p+r*min(t.x,t.y);
-     float side=min(abs(hit.x),abs(hit.z));
-     float pane=1.-smoothstep(.65,1.25,abs(abs(side-6.23)-1.55));
-     pane*=1.-smoothstep(2.25,3.15,abs(hit.y-mix(4.25,9.62,hall)));
+     // Intersection in the horizontal slab. A vertical reflection has
+     // no wall hit and cannot pick up a fictitious bright window.
+     vec2 toward=2.*step(vec2(0.),r.xz)-1.;
+     float span=windowPlan>1.5?11.022:mix(11.69,11.61,hall);
+     vec2 t=(span-toward*p.xz)/max(abs(r.xz),vec2(.0001));
+     float travel=min(t.x,t.y);
+     float pane=0.;
+     if(windowPlan>.5&&travel>.001&&travel<60.){
+       vec3 hit=p+r*travel;
+       float side=t.x<t.y?hit.z:hit.x;
+       bool closed=windowPlan>3.5?t.y<t.x:
+         (windowPlan>2.5&&hit.x<0.&&hit.z>0.&&t.x<t.y);
+       if(!closed)pane=aperture(vec2(side,hit.y),.08+.94*rough);
+     }
      float rail=pow(max(0.,1.-abs(r.y-.28)*5.),2.)*(.18+.82*abs(sin(4.*r.x+3.*r.z)));
-     reflection+=col*(vec3(.085,.084,.09)+sky*max(r.y,0.)*.38+warm*(rail*1.4+pane*3.7+1.22*fresnel));
-     reflection+=col*(highlight*1.89+spec*1.22)*warm;
+     vec3 glazing=mix(warm,sky,.25+.36*hall);
+     float rubbed=1.-smoothstep(.29,.67,rough);
+     vec3 reflectedRoom=sky*max(r.y,0.)*.38+warm*(rail*1.15+1.01*fresnel);
+     reflectedRoom+=glazing*pane*(1.14+1.61*rubbed);
+     reflection+=col*(vec3(.085,.084,.09)+reflectedRoom*(.42+.58*ao));
+     reflection+=col*(highlight*(1.06+.46*rubbed)+spec*1.12)*warm;
      // A broad grazing band and a narrower rim catch different angles
      // on turned surfaces, modulated by the measured surface roughness.
      float sheen=pow(max(dot(r,normalize(vec3(-.67,.63,-.32))),0.),19.);
      reflection+=col*sky*(sheen*.85+fresnel*.14)*(1.22-rough);
      float reflectedKey=pow(max(0.,dot(r,normalize(vec3(-.48,.32,.58)))),12.);
-     reflection+=vec3(1.,.98,.78)*reflectedKey*1.1*min(1.,col.r*2.5);
+     reflection+=vec3(1.,.98,.78)*reflectedKey*(.32+.51*rubbed)*min(1.,col.r*2.5);
      light*=.55;
    }else if(kind>4.5){
      if(clarity>.5){
@@ -623,22 +700,23 @@ const worldShader = {
    }
    float fog=station>.5?0.:1.-exp(-dist*dist*.00066);
    rgb=mix(rgb,mix(vec3(.066,.061,.068),vec3(.021,.057,.095),chill),fog);
-   // Single scattering along the viewing ray, clipped to the light entering
-   // through the tall lancets. Jitter breaks up the sample bands on long rays.
+   // Intersect only the lit part of the room. The sample interval no
+   // longer stretches across neighbouring rooms when viewed through a door.
    if((hall>.5||wooden>.5)&&daylight>.02&&clarity>.5){
       vec3 eye=cameraPosition-world+p;
-      vec3 delta=p-eye;
-      float haze=0.;
-      float shift=.5+.17*(fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))))-.5);
-      for(int i=0;i<14;i++){
-        vec3 q=eye+delta*((float(i)+shift)/14.);
-        float edge=1.-smoothstep(10.,11.52,max(abs(q.x),abs(q.z)));
-        float depth=1.-smoothstep(-10.,4.,q.x);
-        haze+=edge*depth*mullions(q);
+      vec3 ray=-view;
+      vec2 inv=(2.*step(vec2(0.),ray.xz)-1.)/max(abs(ray.xz),vec2(.00001));
+      vec2 a=(vec2(-11.53,-11.53)-eye.xz)*inv;
+      vec2 b=(vec2(mix(-4.,4.,hall),11.53)-eye.xz)*inv;
+      vec2 lo=min(a,b),hi=max(a,b);
+      float start=max(0.,max(lo.x,lo.y));
+      float stop=min(dist,min(hi.x,hi.y));
+      if(stop>start){
+        float haze=shafts(eye,ray,start,stop);
+        float phase=forwardScatter(dot(ray,normalize(vec3(-1.,.76,-.37))),.45);
+        float medium=(1.-exp(-.038*haze))/.038;
+        rgb+=vec3(.92,.756,.525)*medium*daylight*mix(.015,.024,hall)*(.64+.48*phase);
       }
-      float phase=forwardScatter(dot(-view,normalize(vec3(-1.,.76,-.37))),.45);
-      float medium=(1.-exp(-.038*haze*min(dist,24.)/14.))/.038;
-      rgb+=vec3(.92,.756,.525)*medium*daylight*mix(.012,.025,hall)*(.64+.48*phase);
    }
    gl_FragColor=vec4(rawLight>.5?clamp(rgb,vec3(.0),vec3(38.)):displayLight(rgb),1.);
    #include <colorspace_fragment>
@@ -1071,6 +1149,70 @@ function rimwork(r) {
   model('regalia', 1, 1.148)
 }
 
+// Set the leaded lights in a stepped bronze reveal. The extrusion runs
+// into the masonry, the curved head follows the cut-out in windowTex,
+// and all these surfaces use the pane's existing texture and draw call.
+function glazing(texture, x, y, z, w, h) {
+  if (compact) return
+  decal(texture, x, y, z, w, h)
+  const dst = layers[texture.uuid + false]
+  const point = (u, v, depth, light) => {
+    const i = dst.p.length / 3
+    pt.set(x + u, y + v, z + depth).applyMatrix4(matrix)
+    dst.p.push(pt.x, pt.y, pt.z)
+    dst.shift.push(0, 0)
+    dst.uv.push(0.5, 0.39)
+    dst.rgba.push(light, light * 0.81, light * 0.69, 1)
+    return i
+  }
+  const edge = [
+    [-0.5, -0.5],
+    [-0.5, 0.5 - 160 / 768],
+  ]
+  for (let i = 1; i <= 5; i++) {
+    const t = i / 5,
+      b = 1 - t
+    edge.push([(8 * t * b + 128 * t * t) / 256 - 0.5, 0.5 - (160 * b * b + 140 * t * b) / 768])
+  }
+  for (let i = 5; i >= 0; i--) edge.push([-edge[i][0], edge[i][1]])
+  let previous
+  for (const [extra, depth, shade] of [
+    [0.093, -11.775 - z, 0.036],
+    [0.093, 0.038, 0.17],
+    [0.064, 0.067, 0.54],
+    [0.012, 0.067, 0.2],
+    [-0.011, 0.012, 0.053],
+  ]) {
+    const rim = edge.map(([u, v]) => point(u * (w + extra * 2), v * (h + extra * 2), depth, shade))
+    if (previous)
+      for (let i = 0; i < rim.length; i++) {
+        const j = (i + 1) % rim.length
+        dst.i.push(previous[i], rim[i], previous[j], previous[j], rim[i], rim[j])
+      }
+    previous = rim
+  }
+  // The transoms are lapped in front of the two vertical channels.
+  const bead = (a, b, c, d, depth) => {
+    const len = Math.hypot(c - a, d - b)
+    const nx = (d - b) / len,
+      nz = (a - c) / len
+    let last
+    for (const [offset, z, tint] of [
+      [-0.039, 0.002, 0.058],
+      [-0.021, depth, 0.54],
+      [0.019, depth, 0.165],
+      [0.039, 0.002, 0.054],
+    ]) {
+      const i = point(a + offset * nx, b + offset * nz, z, tint)
+      point(c + offset * nx, d + offset * nz, z, tint)
+      if (last !== undefined) dst.i.push(last, i, last + 1, last + 1, i, i + 1)
+      last = i
+    }
+  }
+  for (const u of [85, 171]) bead((u / 256 - 0.5) * w, -h / 2, (u / 256 - 0.5) * w, h * 0.456, 0.035)
+  for (const v of [220, 531]) bead(-w / 2, (0.5 - v / 768) * h, w / 2, (0.5 - v / 768) * h, 0.051)
+}
+
 function post(x, z, h) {
   box(x, h / 2, z, 0.68, h, 0.75, 0x51473f)
   for (let b of [-0.32, 0.32]) cyl(x + b, h / 2, z + 0.37, 0.135, h, 0x544736, 0, 8)
@@ -1122,7 +1264,7 @@ function wall(k) {
     if (high) {
       balcony(side)
       for (let j of [4.69, 7.78]) {
-        decal(k === 1 ? tex.ice : tex.window, j * side, 9.66, -11.61, 2.1, 6.32)
+        glazing(k === 1 ? tex.ice : tex.window, j * side, 9.66, -11.61, 2.1, 6.32)
         glow(j * side, 9, -11.05, k === 1 ? 8 : 5, k === 1 ? 0xcde7ff : 0xffb862, k === 1 ? 0.52 : 0.33)
         arch(j * side, 11.64, -11.43, 1.28, 0.29, 0.32, 0x56493e, 12)
         for (let b of [-1, 1]) box(j * side + b * 1.28, 8.86, -11.46, 0.26, 5.55, 0.36, iron)
@@ -1163,7 +1305,7 @@ function wall(k) {
             for (let h of [1, 3.8]) box(j * side, h, -10.53, 2.76, 0.12, 0.09, iron, 1)
           }
         } else {
-          decal(cold ? tex.ice : tex.window, j * side, 4.35, -11.69, 1.93, 5.34)
+          glazing(cold ? tex.ice : tex.window, j * side, 4.35, -11.69, 1.93, 5.34)
           glow(j * side, 4.18, -11.27, 4.2, undefined, 0.26)
         }
       }
@@ -3134,6 +3276,11 @@ function build(r) {
       traffic: { value: maps?.traffic ?? null },
       viewport,
       baked: { value: maps?.baked ?? null },
+      windowPlan: {
+        value: outside || conservatory || r.id === 'library' || r.id === 'prison'
+          ? 0
+          : r.id === 'dorm' ? 4 : r.id === 'home' ? 3 : domestic ? 2 : 1,
+      },
       daylight: {
         value: high
           ? 1
