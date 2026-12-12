@@ -60,8 +60,13 @@ async function exchange(query, peers, remote, text) {
   }
   if (remote.length) {
     values.push(JSON.stringify(remote))
+    // A JSONB object reorders keys and breaks the socket's exact field
+    // signatures on every switch between local and remote turns. Keep
+    // projected state as ordered JSON text only for capable owners.
     steps.push(`sent AS (INSERT INTO vesper_outbox(socket,event)
-      SELECT (item->>'socket')::uuid,item->'event'
+      SELECT (item->>'socket')::uuid,
+        CASE WHEN item->>'ordered'='true' THEN to_json((item->'event')::text)
+             ELSE item->'event' END
       FROM json_array_elements($${values.length}::json) WITH ORDINALITY AS m(item,ord)
       ORDER BY ord)`)
   }
@@ -142,10 +147,8 @@ export function attachDatabase(io, house, emptyHouse) {
     else deliver(target, name, value)
   }
   function dispatchCommitted(messages) {
-    for (const {
-      socket,
-      event: [name, value],
-    } of messages) {
+    for (const { socket, event } of messages) {
+      const [name, value] = typeof event === 'string' ? JSON.parse(event) : event
       if (socket === worker && name === 'roster') {
         for (const id of value.to) sendOne(id, 'people', value.people)
       } else sendOne(socket, name, value)
@@ -237,6 +240,14 @@ export function attachDatabase(io, house, emptyHouse) {
         await query('INSERT INTO vesper_house VALUES(1,$1) ON CONFLICT DO NOTHING', [emptyHouse()])
       }
       const locked = (await query(lockHouse, [valid ? cache.stamp : null])).rows[0]
+      // Commands queued during a connection or row-lock wait can use the
+      // same locked revision. Never wait to fill a batch. Bound additional
+      // work for the next writer and keep the original arrival order.
+      if (tasks.length < 128 && queue.length) {
+        tasks.push(...queue.splice(0, 128 - tasks.length))
+        movement.clear()
+        if (!queue.length) urgent = false
+      }
       let saved =
         locked.snapshot == null
           ? cache
@@ -278,7 +289,11 @@ export function attachDatabase(io, house, emptyHouse) {
           },
         }
       }
+      // Only the receiving server advertises capability, on its exact
+      // socket lease. A legacy writer may drop it and safely send arrays.
+      const ordered = new Set()
       for (const [user, entry] of Object.entries(db.online || {})) {
+        if (entry.ordered === true) ordered.add(entry.id)
         const p = peer(entry.id, user, local.has(entry.id) ? worker : entry.owner)
         sockets.set(user, p)
         byId.set(entry.id, p)
@@ -319,6 +334,7 @@ export function attachDatabase(io, house, emptyHouse) {
             {
               id: p.id,
               owner: p.owner,
+              ordered: local.has(p.id) || ordered.has(p.id) || undefined,
               until: db.online?.[user]?.id === p.id ? db.online[user].until : now + 24000,
             },
           ]),
@@ -328,6 +344,8 @@ export function attachDatabase(io, house, emptyHouse) {
       if (h.completed.length || h.lookups.length) await archive(query, h.completed, h.lookups)
       const peers = recipients()
       const remote = output.filter((m) => m.socket !== worker && !local.has(m.socket))
+      for (const m of remote)
+        if (m.event[0] === 'state' && ordered.has(m.socket)) m.ordered = true
       const { stamp, events } = await exchange(query, peers, remote, text)
       if (text) saved = { stamp, text, until: Date.now() + 24000 }
       if (now > nextSweep) {

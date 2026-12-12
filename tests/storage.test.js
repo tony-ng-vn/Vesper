@@ -4,8 +4,41 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
 import { servers, until } from './continuity-fixture.js'
+import { wire } from '../public/stream.js'
 
 const options = { skip: !process.env.TEST_DATABASE_URL, timeout: 60000 }
+
+test(
+  'Switching between local and remote owners keeps an unchanged private hand off the wire',
+  options,
+  async (t) => {
+    const start = servers(t, 'pg')
+    const left = await start(),
+      right = await start()
+    const host = await left.open(),
+      guest = await right.open({ wire })
+    const updates = []
+    guest.on('update', (change) => updates.push(change))
+    host.sendAction('move', { x: 0, z: 4, yaw: 0 })
+    host.sendAction('create', { game: 'crown', mode: 'private' })
+    await until(() => host.s.lobby)
+    guest.sendAction('join', { code: host.s.lobby.key })
+    await until(() => host.s.match && updates.some((v) => v.match?.key === host.s.match.key))
+    const before = JSON.stringify(host.s.match)
+    // The host's last hand came from right. This update is local to left.
+    host.sendAction('training', { enabled: true })
+    await until(() => host.s.me.training)
+    assert.equal(JSON.stringify(host.s.match), before)
+    // The guest's last hand came from right. This update crosses the
+    // outbox from left and changes pieces but not the cards or deadline.
+    host.sendAction('gift', { to: guest.s.me.id })
+    const transfer = () => updates.find((v) => (v.me || v.profile)?.pieces === 4)
+    await until(() => transfer() && host.s.me.pieces === 2)
+    assert.equal(transfer().match, undefined)
+    assert.equal(transfer().deal, undefined)
+    assert.equal(host.s.me.pieces, 2)
+  },
+)
 
 // Optional real-clock rehearsal with both workers alive but no further
 // commands. The transport renewal must preserve the original cutoff.
