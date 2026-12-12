@@ -106,7 +106,7 @@ test('One current projection per accepted decision with independent per-seat rec
   }
 })
 
-test('Lantern Hunt shares only opening scores, with fresh tie-breaking and fresh clues', () => {
+test('Lantern Hunt ignores the hidden target and uses fresh tie-breaking and clues', () => {
   const saved = Math.random
   try {
     const m = make('hunt')

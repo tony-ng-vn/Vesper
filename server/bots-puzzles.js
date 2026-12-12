@@ -1,3 +1,4 @@
+import { lanternPlan } from '../public/lantern.js'
 import { formulaPlan, lightPlan } from '../public/deduction.js'
 // All arithmetic and memory tests start from the displayed problem, not the
 // engine's answer, solution bits, private number or randomized code.
@@ -89,37 +90,9 @@ function pairs(v, { expert, relaxed, prior }) {
 }
 
 const taxi = (a, b, n) => Math.abs((a % n) - (b % n)) + Math.abs(Math.floor(a / n) - Math.floor(b / n))
-const distances = range(36).map((a) => range(36).map((b) => taxi(a, b, 6)))
-// An untouched board has exactly the same distance tree for every hidden
-// target. Reuse its scores only. Each seat still breaks ties afresh.
-let openingOdds
 function hunt(v, { expert }) {
-  if (expert && openingOdds && v.actions.length === distances.length)
-    return best(v.actions, (a) => openingOdds[a.id]).id
-  const revealed = v.cells.flatMap((c, k) => (c.text !== '' ? [[k, +c.text]] : []))
-  const valid = ids(v).filter((k) => revealed.every(([j, d]) => distances[k][j] === d))
-  if (!expert || valid.length <= 2) return choose(valid)
-  // Each miss partitions the shared possibilities. Avoid giving the next
-  // guest a unique location. Compare replies recursively over viable probes.
-  const memo = new Map()
-  function success(set, pick) {
-    const partitions = []
-    for (const q of set) if (pick !== q) (partitions[distances[pick][q]] ??= []).push(q)
-    let losses = 0
-    for (const group of partitions)
-      if (group) {
-        const key = group.join(',')
-        if (!memo.has(key))
-          memo.set(key, group.length === 1 ? 1 : Math.max(...group.map((k) => success(group, k))))
-        losses += group.length * memo.get(key)
-      }
-    return 1 - losses / set.length
-  }
-  if (valid.length === distances.length) {
-    openingOdds = distances.map((_, k) => success(valid, k))
-    return best(valid, (k) => openingOdds[k])
-  }
-  return best(valid, (k) => success(valid, k))
+  const plan = lanternPlan(tiles(v))
+  if (plan) return choose(expert ? plan.picks : plan.possible)
 }
 
 function code(v) {
