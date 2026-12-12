@@ -230,6 +230,9 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
       match: m
         ? {
             ...view(m.s, m.ids.indexOf(p.id)),
+            // Seat order survives both perspectives and repeat names. Existing
+            // public wardrobe colours only. Never expose the other seat IDs.
+            ...(m.human ? { portraits: m.ids.map((id) => users[id]?.color ?? null) } : {}),
             partnerId: !s && m.ids.length === 2 && m.ids[1]?.startsWith('bot') ? m.ids[1] : null,
             auto: m.auto?.includes(p.id),
             key: p.match,

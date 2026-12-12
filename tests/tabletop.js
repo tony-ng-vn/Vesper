@@ -53,6 +53,7 @@ for (const { id, solo } of catalog()) {
     'Catherine',
   ])
   add(s, 'group', 5)
+  add(s, 'guests', 5, { portraits: [1, 1, 3, 0, null, 7, 4, null] })
   for (let i = 0; i < 8; i++) {
     assert.ok(play(s, i, String(1 + (i % 7))))
   }
@@ -165,6 +166,7 @@ for (const id of ['oracle', 'relay', 'mill']) {
     assert.ok(play(s, 1, String([5, 3, 6, 7][round])))
   }
   add(s, 'played', 1)
+  add(s, 'portraits', 1, { portraits: [0, 2] })
   add(s, 'legacy', 1, { awards: undefined })
 }
 for (const ties of [true, false]) {
@@ -215,6 +217,12 @@ await page.route('**/main.js', async (route) => {
     if(step==='start'&&m.id==='lock'&&!note?.textContent.includes('Repeats are allowed'))record('lock guidance')
     if(step==='start'&&m.id==='cipher'&&!note?.textContent.includes('No repeats'))record('cipher guidance')
     if (m.id === 'crown') {
+      const faces = all('.royal-seat').map(seat => {
+        const src = seat.querySelector('.seat-mask')?.style.getPropertyValue('--mask')
+        return src ? Number(src.match(/guest-([0-7])/)[1]) : null
+      })
+      const wanted = m.names.map((_,i)=>m.portraits?.[m.names.length>2 ? i : i ? 1-m.seat : m.seat] ?? null)
+      if (faces.join() !== wanted.join()) record('seat order',faces,wanted)
       for (const [i, prize] of all('.prize').entries()) {
         const winner = m.awards?.[i+1] ?? (m.reveal?.round === i+1 ? m.reveal.winner : undefined)
         const expected = winner === -1 ? 'burned' : winner === m.seat ? 'own' : winner != null ? 'other' : ''

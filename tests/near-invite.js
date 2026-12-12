@@ -82,7 +82,14 @@ try {
 
   await host.click('#roomAccess [data-v="mill"]')
   await host.click('[data-v=private]')
-  await host.getByRole('button', { name: 'Invite ' + nickname, exact: true }).click()
+  const invite = host.getByRole('button', { name: 'Invite ' + nickname, exact: true })
+  const mask = host.locator('#inviteList > div').filter({ hasText: nickname }).locator('.seat-mask')
+  const appearance = await mask.evaluate((el) => el.style.getPropertyValue('--mask'))
+  assert.ok(appearance.includes(await guest.locator('#profile img').getAttribute('src')))
+  await shot(host, 'invite-guest')
+  await invite.focus()
+  await invite.press('Enter')
+  await host.waitForSelector('#inviteList [data-do=withdraw]:focus')
   await guest.waitForSelector('#inbox [data-do=accept]')
   await shot(guest, 'at-crown')
   await guest.tap('#inbox [data-do=accept]')
@@ -97,6 +104,8 @@ try {
   console.log('Playing', seats)
   assert.notEqual(seats[0].chair, seats[1].chair)
   assert.equal(await guest.locator('#toast.visible').filter({ hasText: /Chair [0-9]/ }).count(), 0)
+  const opposite = host.locator('.score .rival:not(.you) .seat-mask')
+  assert.equal(await opposite.evaluate((el) => el.style.getPropertyValue('--mask')), appearance)
   await shot(guest, 'at-mill')
 
   // Stand up without forfeiting. Returning to the game must still work.
