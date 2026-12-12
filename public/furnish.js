@@ -1,3 +1,4 @@
+import { bayCentres, collections } from './cases.js'
 // Interior kit in metres. All opaque components travel through the house mesh
 // compiler so true profiles, floor shadows and collision can be checked together.
 const pi = Math.PI,
@@ -1280,8 +1281,179 @@ function council(k) {
   }
 }
 
+// The ring of eight chains hangs from a circular curb, carried by four
+// crossbeams. Quarter-circle braces sit on the existing 8.7 m pier grid.
+// Keep their inner opening clear of the opposing clock faces at y=9.38.
+function lantern(k) {
+  const { place, reset, box, cyl, ball, profile, metal, timber, ribbon, tex, decal } = k
+  reset()
+  // A recessed layer of opalescent glass between the sash and the weather roof.
+  decal(tex.lantern, 0, 13.71, 0, 10.88, 10.88, pi / 2)
+  profile(
+    0,
+    0,
+    0,
+    'curb',
+    [
+      [5.19, 13.82],
+      [5.19, 13.34],
+      [5.29, 13.27],
+      [5.38, 13.27],
+      [5.4, 13.18],
+      [5.54, 13.11],
+      [5.79, 13.11],
+      [5.82, 13.23],
+      [6.02, 13.26],
+      [6.1, 13.42],
+      [6.1, 13.83],
+    ],
+    mahogany,
+    2,
+    1,
+    1,
+    72,
+  )
+  profile(
+    0,
+    0,
+    0,
+    'curb-rim',
+    [
+      [5.47, 13.13],
+      [5.54, 13.081],
+      [5.69, 13.081],
+      [5.71, 13.13],
+    ],
+    gold,
+    1,
+    1,
+    1,
+    72,
+  )
+  profile(
+    0,
+    0,
+    0,
+    'glass-rebate',
+    [
+      [5.164, 13.56],
+      [5.164, 13.32],
+      [5.3, 13.239],
+      [5.34, 13.35],
+    ],
+    brass,
+    1,
+    1,
+    1,
+    72,
+  )
+  for (const r of [1.09, 2.47, 4.72]) {
+    profile(
+      0,
+      0,
+      0,
+      'sash-' + r,
+      [
+        [r - 0.04, 13.74],
+        [r - 0.048, 13.52],
+        [r, 13.49],
+        [r + 0.05, 13.54],
+        [r + 0.04, 13.74],
+      ],
+      bronze,
+      1,
+      1,
+      1,
+      72,
+    )
+  }
+  // Rolled ribs share the angular pitch of the leaded panes.
+  for (let i = 0; i < 24; i++) {
+    place(0, 0, (i * tau) / 24)
+    metal(0, 13.613, 2.846, 0.069, 0.21, 4.745, bronze)
+    metal(0, 13.497, 3.57, 0.039, 0.032, 2.054, gold)
+    if (i % 3 === 0) {
+      // Chandelier eye and shoe. The vertical suspension at r=5.6
+      // continues to the tie bar above this fitting.
+      cyl(0, 13.053, 5.6, 0.163, 0.112, bronze, 1, 12, 1.25)
+      cyl(0, 12.953, 5.6, 0.082, 0.103, brass, 1, 12, 1.35)
+    }
+  }
+  reset()
+  profile(
+    0,
+    0,
+    0,
+    'boss',
+    [
+      [0.018, 12.956],
+      [0.126, 13.064],
+      [0.177, 13.21],
+      [0.325, 13.24],
+      [0.548, 13.48],
+      [0.58, 13.76],
+    ],
+    brass,
+    1,
+    1,
+    1,
+    32,
+  )
+  ball(0, 12.977, 0, 0.097, 0xffedc7, 3)
+  for (let q = 0; q < 4; q++) {
+    place(0, 0, (q * pi) / 2)
+    const z = -8.7
+    // Oak lintel, soffit and brass drip. The posts end inside the tie.
+    timber(0, 13.375, z, 17.39, 0.853, 0.772, 0x593827)
+    metal(0, 12.96, z, 16.68, 0.093, 0.814, bronze)
+    metal(0, 13.039, z + 0.402, 16.71, 0.044, 0.05, gold)
+    timber(0, 13.436, z + 0.388, 16.5, 0.418, 0.086, ebony)
+    for (const x of [-5.6, -2.8, 0, 2.8, 5.6]) {
+      // Joists span from the long beam back to the clerestory.
+      timber(x, 13.61, -10.32, 0.197, 0.385, 3.07, mahogany)
+      metal(x, 13.414, -9.246, 0.24, 0.071, 0.266)
+    }
+    // Four principal braces meet the octagonal timber curb.
+    timber(0, 13.55, -7.139, 0.362, 0.465, 2.56, walnut)
+    metal(0, 13.307, -7.136, 0.414, 0.054, 2.402, brass)
+    for (const side of both) {
+      const x = side * 8.7
+      const brace = (t) => [
+        side * (5.41 + Math.cos((t * pi) / 2) * 2.732),
+        10.268 + Math.sin((t * pi) / 2) * 2.65,
+      ]
+      ribbon(0, 0, z, 2, 0.359, 0.562, 0x693924, brace, 10)
+      ribbon(0, 0, z + 0.296, 1, 0.099, 0.059, brass, brace, 10)
+      // Carved spandrel: the end-grain, not the thin trim, meets the pier.
+      if (side > 0) {
+        timber(x, 11.65, z, 1.13, 3.18, 1.131, 0x443025)
+        for (const [h, r, w] of [
+          [10.2, 0.887, 0.153],
+          [10.39, 0.76, 0.17],
+          [12.92, 0.845, 0.139],
+          [13.122, 0.96, 0.15],
+        ])
+          cyl(x, h, z, r, w, brass, 1, 16)
+      }
+      // Narrow posts separate the oak panels over the arcade.
+      for (let j = 0; j < 4; j++) {
+        const u = side * (j + 0.5) * 1.96
+        metal(u, 13.427, z + 0.444, 0.167, 0.167, 0.057, brass, pi / 4)
+        metal(u, 13.427, z + 0.484, 0.083, 0.083, 0.038, j % 2 ? jade : ebony, pi / 4)
+      }
+    }
+    // Each corner only gets one diagonal beam.
+    place(0, 0, ((q + 0.5) * pi) / 2)
+    timber(0, 13.566, -8.973, 0.315, 0.415, 6.013, mahogany)
+    metal(0, 13.342, -8.993, 0.353, 0.064, 5.93, brass)
+  }
+  reset()
+}
+
 export function furnish(id, kit, side = 0, wall = 0) {
   const k = tools(kit)
+  if (id === 'cabinets') return cabinets(k, side, wall)
+  if (id === 'lantern') return lantern(k)
   if (id === 'folio') return books(k, ...side)
   if (side) return singleBay(id, k, side, wall)
   if (id === 'home') salon(k)
@@ -1289,4 +1461,111 @@ export function furnish(id, kit, side = 0, wall = 0) {
   if (id === 'kitchen') refectory(k)
   if (id === 'library') readingRoom(k)
   if (id === 'council') council(k)
+}
+
+// Four sets of working archive cases flank the four doors. Their shelves
+// actually carry what the adjacent room needs. The doors are below the
+// service shelves, where a standing guest can reach both pull handles.
+function cabinets(k, side, wall) {
+  const { timber, metal, decal, tex, cyl, rod } = k
+  const press = typeof tex.bindings === 'function' ? tex.bindings(collections) : tex.bindings
+  const nGames = collections[wall].games.length
+  const spine = [0x284841, 0x692334, 0x723b2c, 0x343949, 0x664325, 0x22333a]
+  const lining = [0x354557, 0x284340, 0x601d29, 0x503c24][wall]
+  const mount = [0xb9cee1, 0xb3dbce, 0xf4aa75, 0xffdb8c][wall]
+  for (const i of side < 0 ? [0, 1] : [2, 3]) {
+    const x = bayCentres[i]
+    const cut = i + 4 * wall
+    timber(x, 1.676, -11.69, 2.49, 2.58, 0.1, ebony)
+    timber(x, 1.898, -11.604, 2.29, 1.95, 0.038, lining)
+    // Layered woodwork. Front nosings lap the ends of both cheek boards.
+    timber(x, 0.683, -11.496, 2.37, 0.487, 0.453, mahogany)
+    timber(x, 0.465, -11.471, 2.43, 0.108, 0.527, ebony)
+    for (const s of both) {
+      const u = x + s * 1.124
+      timber(u, 1.681, -11.493, 0.132, 2.459, 0.493, walnut)
+      metal(u, 1.921, -11.23, 0.022, 1.879, 0.035, bronze)
+      timber(x + s * 0.528, 0.706, -11.25, 0.995, 0.345, 0.053, walnut)
+      timber(x + s * 0.528, 0.706, -11.216, 0.868, 0.227, 0.025, mahogany)
+      metal(x + s * 0.145, 0.71, -11.19, 0.088, 0.119, 0.032, brass)
+      cyl(x + s * 0.145, 0.71, -11.152, 0.025, 0.084, gold, 1, 8, 1.36, pi / 2)
+      // Cast knee between the top of the reveal and the gallery joist.
+      timber(u, 5.127, -10.995, 0.19, 0.209, 1.274, mahogany)
+      timber(u, 4.72, -11.511, 0.184, 0.842, 0.53, walnut)
+      rod([u, 4.455, -11.343], [u, 5.085, -10.535], 0.073, bronze)
+      metal(u, 5.246, -10.934, 0.231, 0.191, 1.341, bronze)
+    }
+    for (const y of [0.93, 1.546, 2.157, 2.766]) {
+      timber(x, y, -11.488, 2.38, 0.082, 0.532, walnut)
+      metal(x, y + 0.003, -11.214, 2.354, 0.019, 0.023, brass)
+    }
+    timber(x, 2.887, -11.5, 2.46, 0.132, 0.581, mahogany)
+    // The semicircle is glazed inside the stone reveal. The spokes die
+    // inside the rebated rim and the hub, never in open air.
+    decal(tex.fanlight, x, 3.561, -11.413, 2.429, 1.215, 0, mount)
+    for (let j = 0; j <= 8; j++) {
+      const a = (j * pi) / 8
+      metal(
+        x + 0.683 * Math.cos(a),
+        2.95 + 0.683 * Math.sin(a),
+        -11.352,
+        1.098,
+        0.034,
+        0.071,
+        bronze,
+        a,
+      )
+    }
+    cyl(x, 2.963, -11.356, 0.188, 0.103, brass, 1, 20, 0.82, pi / 2)
+    cyl(x, 2.963, -11.287, 0.128, 0.061, lining, 2, 18, 1, pi / 2)
+    metal(x, 2.963, -11.229, 0.109, 0.109, 0.061, gold, pi / 4)
+    // The top row holds upright season volumes. The base and centre shelves
+    // alternate folios and stacked games to give the bindings real parallax.
+    for (let j = 0; j < 3; j++) {
+      const y = [0.971, 1.587, 2.198][j]
+      const left = (cut + j) & 1 ? -1 : 1
+      const span = j === 2 ? 2 : 1
+      let offset = -1.034
+      const n = 6 + ((cut + j) % 3)
+      for (let b = 0; b < n * span; b++) {
+        const w = (0.926 + 0.13 * Math.sin(13 * b + 17 * cut + 23 * j)) / n
+        const h = 0.405 + 0.061 * Math.cos(12 * cut + b * 4.564 + j * 2.162)
+        const z = -11.444 + 0.031 * Math.sin(cut + 27 * j + 13 * b)
+        const u = x + (offset + w / 2) * left
+        const number = left === 1 ? b : n * span - b - 1
+        const tone = spine[(cut * 11 + Math.floor(b / 3) + 3 * j) % spine.length]
+        timber(u, y + h * 0.5, z, w - 0.004, h, 0.283, tone)
+        // A small recess under each board leaves the paper block visible.
+        timber(u, y + h + 0.001, z - 0.014, w - 0.029, 0.006, 0.219, 0xbaa584)
+        const uv = [
+          ((number % 8) * 128 + 2) / 1024,
+          (Math.floor(number / 8) * 320 + 2) / 1024,
+          124 / 1024,
+          316 / 1024,
+        ]
+        decal(press, u, y + h * 0.5, z + 0.144, w - 0.005, h, 0, 0xfff3dc, 0.94, false, uv)
+        offset += w
+      }
+      if (j === 2) continue
+      const first = Math.floor(nGames / 2)
+      const count = j === 0 ? first : nGames - first
+      for (let b = 0; b < count; b++) {
+        const z = -11.448 + 0.015 * Math.cos(b * 7 + cut)
+        const h = y + b * 0.143
+        const u = x + left * (0.453 + 0.047 * Math.sin(cut * 7 + b))
+        const w = 0.769 + 0.124 * Math.sin(b * 6.935 + cut)
+        timber(u, h + 0.064, z, w, 0.128, 0.322, b % 2 ? lining : ebony)
+        timber(u, h + 0.133, z, w + 0.024, 0.02, 0.333, b % 2 ? walnut : mahogany)
+        metal(u, h + 0.071, z + 0.169, 0.499, 0.086, 0.024, brass)
+        timber(u, h + 0.071, z + 0.183, 0.472, 0.064, 0.01, ebony)
+        const game = (j === 0 ? 0 : first) + b
+        decal(press, u, h + 0.071, z + 0.19, 0.462, 0.046, 0, 0xfff3cd, 1, false, [
+          (game % 2) * 0.5,
+          (640 + 96 * wall + 32 * Math.floor(game / 2)) / 1024,
+          0.5,
+          32 / 1024,
+        ])
+      }
+    }
+  }
 }

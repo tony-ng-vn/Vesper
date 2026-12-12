@@ -165,6 +165,10 @@ let data = {},
   guideOpen = false,
   settings = { effects: 80, ambience: 65, music: 0, skill: 'house', ...readSettings() },
   ac
+let printTitles
+const readyTitles = new Promise((done) => {
+  printTitles = done
+})
 const games = {},
   markers = {},
   modal = $('#modal'),
@@ -2603,6 +2607,7 @@ socket.on('welcome', (welcome) => {
   }
   socket.auth.token = token
   installCatalog(games, socket.auth, welcome)
+  printTitles()
   if (resuming) {
     const seen = new Set(chat.map((m) => m.id))
     chat = [...chat, ...feed.filter((m) => m.id && !seen.has(m.id))].slice(-80)
@@ -2895,6 +2900,8 @@ stick.onlostpointercapture = () => {
 document.body.classList.toggle('still-motion', settings.motion === 'still')
 preferences(settings)
 init(canvas, {
+  catalog: games,
+  readyTitles,
   roomMode,
   visitorStep: (x, z) => soundscape?.visitorStep?.(x, z),
   residentCue: (kind, point) => soundscape?.social?.(kind, point),

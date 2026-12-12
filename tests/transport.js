@@ -211,7 +211,11 @@ function verifyCatalogue() {
     original = 0,
     clipped = 0
   const delta = [0, 0, 0]
-  for (const { id } of rooms) {
+  const selected = process.env.CHECK_ROOM
+    ? rooms.filter((r) => r.id === process.env.CHECK_ROOM)
+    : rooms
+  assert.ok(selected.length, 'CHECK_ROOM must name a room')
+  for (const { id } of selected) {
     const report = readStats(out, id)
     assert.equal(report.room, id)
     assert.equal(report.solver, sha(readFileSync('studio/transfer.cpp')))
@@ -255,8 +259,8 @@ function verifyCatalogue() {
     total += report.bytes
     original += report.originalBytes
   }
-  console.log('PASS all room files', {
-    rooms: rooms.length,
+  console.log('PASS verified room files', {
+    rooms: selected.length,
     count,
     changed,
     clipped,
