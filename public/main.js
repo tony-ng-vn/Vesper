@@ -1,3 +1,4 @@
+import { nameplates } from './nameplates.js'
 import { guestStyles } from './wardrobe.js'
 import { createHouseLife, mark } from './rituals.js'
 import { placeById } from './life.js'
@@ -607,7 +608,7 @@ function frame(now, r) {
       focusRect.width / 2 + 6,
       focusRect.height / 2 + 6,
     )
-  let shown = new Set()
+  const names = []
   for (let person of [...residents, ...list]) {
     let npc = !!person.hint,
       point = headFor(person) || placeById(person.rest) || person,
@@ -629,25 +630,9 @@ function frame(now, r) {
     let label =
       person.name +
       (npc ? '  ·  Talk' : person.playing ? '  ·  Playing' : person.rest ? '  ·  Seated' : '')
-    const width = Math.min(109, Math.ceil(label.length * 3.95 + 13))
-    if (!fits(p[0], p[1], width, 16)) continue
-    avoid(p[0], p[1], width, 18)
-    let el = document.getElementById('tag' + person.id)
-    if (!el) {
-      el = document.createElement('button')
-      el.className = 'nameplate'
-      el.id = 'tag' + person.id
-      el.dataset.do = npc ? 'resident' : 'dm'
-      el.dataset.v = person.id
-      $('#markers').appendChild(el)
-    }
-    el.style.maxWidth = 2 * width + 'px'
-    if (el.textContent !== label) el.textContent = label
-    el.style.left = p[0] + 'px'
-    el.style.top = p[1] + 'px'
-    shown.add(el)
+    const half = Math.min(109, Math.ceil(label.length * 3.95 + 13))
+    names.push({ person, npc, label, d, x: p[0], y: p[1], half })
   }
-  for (let e of document.querySelectorAll('.nameplate')) if (!shown.has(e)) e.remove()
 
   let candidates = tables
     .filter((t) => t.room === r.id)
@@ -689,6 +674,26 @@ function frame(now, r) {
     near = table(cursor.table)
     if (near) markers[near.id].hidden = true
   }
+  // Reserve the heads and table controls before choosing guest labels.
+  const previous = new Map()
+  for (const e of document.querySelectorAll('.nameplate')) previous.set(e.dataset.v, e)
+  for (const { person, npc, label, x, y, half } of nameplates(names, innerWidth, previous, fits)) {
+    let el = previous.get(person.id)
+    if (!el) {
+      el = document.createElement('button')
+      el.className = 'nameplate'
+      el.id = 'tag' + person.id
+      el.dataset.do = npc ? 'resident' : 'dm'
+      el.dataset.v = person.id
+      $('#markers').appendChild(el)
+    }
+    previous.delete(person.id)
+    el.style.maxWidth = 2 * half + 'px'
+    if (el.textContent !== label) el.textContent = label
+    el.style.left = x + 'px'
+    el.style.top = y + 'px'
+  }
+  for (const e of previous.values()) e.remove()
   const entrance =
     r.id === 'promenade' && !near && !data.match && !data.season && !data.lobby && !walkingTo()
   let w = walkingTo(),

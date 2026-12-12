@@ -123,7 +123,8 @@ function pigments(T, design, guest) {
   return palette
 }
 
-function tailor(T, kit, cut, near, visitor) {
+function tailor(T, kit, cut, near, visitor, gallery) {
+  const distant = gallery ? [] : null
   const p = [],
     bindings = [],
     triangles = []
@@ -147,13 +148,28 @@ function tailor(T, kit, cut, near, visitor) {
       pitch = closed ? cols : cols + 1
     for (let j = 0; j <= rows; j++)
       for (let i = 0; i < pitch; i++) point(sample(i / cols, j / rows, j), pigment, bind)
-    for (let j = 0; j < rows; j++)
-      for (let i = 0; i < cols; i++) {
-        const a = start + j * pitch + i,
-          b = start + j * pitch + ((i + 1) % pitch)
-        if (invert) triangles.push(a, a + pitch, b, b, a + pitch, b + pitch)
-        else triangles.push(a, b, a + pitch, b, b + pitch, a + pitch)
+    function tessellate(indices, across, down) {
+      for (let j = 0; j < down; j++) {
+        const row = Math.round((j * rows) / down)
+        const base = start + row * pitch
+        const step = (Math.round(((j + 1) * rows) / down) - row) * pitch
+        for (let i = 0; i < across; i++) {
+          const a = base + Math.round((i * cols) / across)
+          const b = base + (Math.round(((i + 1) * cols) / across) % pitch)
+          if (invert) indices.push(a, a + step, b, b, a + step, b + step)
+          else indices.push(a, b, a + step, b, b + step, a + step)
+        }
       }
+    }
+    tessellate(triangles, cols, rows)
+    // Resample each panel separately so a coarse face never crosses a
+    // seam. Keep the same end rings, mask openings and joint weights.
+    if (distant)
+      tessellate(
+        distant,
+        closed ? max(4, Math.round(cols * 0.55)) : Math.ceil(cols / 2),
+        Math.ceil(rows / 2),
+      )
   }
   function shell(rows, pigment, bind, cols = ringN, fold = 0) {
     grid(
@@ -881,6 +897,15 @@ function tailor(T, kit, cut, near, visitor) {
     signature = Math.imul(signature ^ Math.round(x * 10000), 16777619)
   for (const x of g.index.array) signature = Math.imul(signature ^ x, 16777619)
   g.userData.signature = signature >>> 0
+  if (distant) {
+    // The gallery mesh reuses all buffers including the signed light bake.
+    // Sharing the binding attribute also handles a bake arriving mid-frame.
+    const low = new T.BufferGeometry()
+    for (const [name, attribute] of Object.entries(g.attributes)) low.setAttribute(name, attribute)
+    low.setIndex(distant)
+    low.boundingSphere = g.boundingSphere
+    gallery.set(cut, low)
+  }
   return g
 }
 
@@ -1272,15 +1297,38 @@ void main(){
 
 const contactVertex = `
 varying vec2 v;
+#ifdef CROWD
+attribute vec4 feet;
+attribute vec3 pressure, lightAngle;
+varying vec4 sole;
+varying vec2 strength;
+varying vec3 projection;
+varying float transfer;
+#endif
 void main(){
   v=position.xy;
-  gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+  vec4 pos=vec4(position,1.);
+  #ifdef CROWD
+    sole=feet;
+    strength=pressure.xy;
+    transfer=pressure.z;
+    projection=lightAngle;
+    pos=instanceMatrix*pos;
+  #endif
+  gl_Position=projectionMatrix*modelViewMatrix*pos;
 }`
 const contactFragment = `
+#ifdef CROWD
+varying vec4 sole;
+varying vec2 strength;
+varying vec3 projection;
+varying float transfer;
+#else
 uniform vec4 sole;
 uniform vec2 strength;
 uniform vec3 projection;
 uniform float transfer;
+#endif
 varying vec2 v;
 void main(){
   vec2 q=vec2(v.x,-v.y);
@@ -2062,6 +2110,69 @@ function dais(x, z) {
   const d = hypot(x, z)
   return d > 4.12 ? 0 : d > 3.93 ? 0.064 : d > 3.87 ? 0.087 : 0.1
 }
+// In a crowd the footprints all blend the same ink, so their ordering
+// makes no visual difference. Supply the contact parameters per instance.
+// A seat still receives its own height and hand-off to the floor.
+function crowdShadows(T, cast, plane) {
+  let batch
+  const transform = new T.Matrix4()
+  function dispose() {
+    if (!batch) return
+    cast.remove(batch)
+    batch.geometry.dispose()
+    batch.material.dispose()
+    batch.dispose()
+    batch = null
+  }
+  function update(visible) {
+    const size = visible.length
+    const group = size >= (batch ? 6 : 10)
+    for (const guest of visible) guest.shadow.visible = !group
+    if (!group) {
+      dispose()
+      return
+    }
+    if (!batch || size > batch.instanceMatrix.count) {
+      dispose()
+      const capacity = 2 ** Math.ceil(Math.log2(size))
+      const geometry = plane.clone()
+      for (const [id, n] of [
+        ['feet', 4],
+        ['pressure', 3],
+        ['lightAngle', 3],
+      ]) {
+        const field = new T.InstancedBufferAttribute(new Float32Array(capacity * n), n)
+        geometry.setAttribute(id, field.setUsage(T.DynamicDrawUsage))
+      }
+      const material = new T.ShaderMaterial({
+        defines: { CROWD: 1 },
+        vertexShader: contactVertex,
+        fragmentShader: contactFragment,
+        transparent: true,
+        depthWrite: false,
+      })
+      batch = new T.InstancedMesh(geometry, material, capacity)
+      batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      batch.frustumCulled = false
+      cast.add(batch)
+    }
+    const { feet, pressure, lightAngle } = batch.geometry.attributes
+    for (let i = 0; i < size; i++) {
+      const { g, shadow } = visible[i]
+      g.updateMatrix()
+      shadow.updateMatrix()
+      batch.setMatrixAt(i, transform.multiplyMatrices(g.matrix, shadow.matrix))
+      const { sole, strength, transfer, projection } = shadow.material.uniforms
+      sole.value.toArray(feet.array, i * 4)
+      pressure.setXYZ(i, strength.value.x, strength.value.y, transfer.value)
+      projection.value.toArray(lightAngle.array, i * 3)
+    }
+    batch.count = size
+    for (const field of [batch.instanceMatrix, feet, pressure, lightAngle]) field.needsUpdate = true
+  }
+  return { update, dispose }
+}
+
 export function createCompany(
   T,
   kit,
@@ -2090,7 +2201,8 @@ export function createCompany(
       f.g.add(f.ware)
     }
   }
-  const garments = new Map(),
+  const gallery = new Map(),
+    garments = new Map(),
     baked = new Map()
   function light(buffer) {
     if (!buffer || buffer.byteLength < 4) return false
@@ -2114,14 +2226,17 @@ export function createCompany(
     return true
   }
   const shadowPlane = new T.PlaneGeometry(2.82, 2.82)
-  function suit(cut, near, visitor) {
+  const shadows = crowdShadows(T, cast, shadowPlane)
+  const visible = []
+  let guests = 0
+  function suit(cut, near, visitor, far = false) {
     const key = cut + 4 * Number(near) + 8 * Number(visitor)
     if (!garments.has(key)) {
-      const g = tailor(T, kit, cut, near, visitor)
+      const g = tailor(T, kit, cut, near, visitor, visitor && !near ? gallery : null)
       shadeSuit(g, baked.get(key))
       garments.set(key, g)
     }
-    return garments.get(key)
+    return far ? gallery.get(cut) : garments.get(key)
   }
   // Compile the nearest unused suit during an idle slot. Keep the small
   // silhouette mesh while the player is farther than five metres away.
@@ -2196,7 +2311,19 @@ export function createCompany(
     g.add(body, shadow)
     g.scale.set(broad, tall, broad)
     g.visible = false
+    const guest = style !== null && id !== 'self-portrait'
+    if (guest) guests++
+    // Two guests in the same suit need different idle rhythms. Seed
+    // network figures from their stable identity, independent of dye.
+    let phase = index + 0.17 * cut
+    if (guest && person.id) {
+      let hash = 2166136261
+      for (let i = 0; i < id.length; i++) hash = Math.imul(hash ^ id.charCodeAt(i), 16777619)
+      phase = ((hash >>> 0) / 0x100000000) * 13
+    }
     const f = {
+      guest,
+      far: false,
       g,
       body,
       bone,
@@ -2205,7 +2332,7 @@ export function createCompany(
       style,
       cut,
       visitor,
-      seed: index + 0.17 * cut,
+      seed: phase,
       lane,
       near: false,
       hello: 0,
@@ -2237,6 +2364,7 @@ export function createCompany(
     return g
   }
   function remove(id, f) {
+    if (f.guest && --guests === 0) shadows.dispose()
     cast.remove(f.g)
     f.body.material.dispose()
     f.shadow.material.dispose()
@@ -2251,6 +2379,7 @@ export function createCompany(
     // Menus pause drawing. Play a nod once the room is visible again.
     const respond = free && !reduced ? farewell : null
     if (free || reduced) farewell = undefined
+    visible.length = 0
     for (const f of figures.values()) {
       const { g, body, bone, shadow, person: p, lane } = f
       let travelled = 0,
@@ -2261,7 +2390,7 @@ export function createCompany(
         if (f.style !== null && p.color !== f.style && Number.isInteger(p.color) && outfits[p.color]) {
           f.style = p.color
           f.cut = outfits[p.color][0]
-          body.geometry = suit(f.cut, f.near, true)
+          body.geometry = suit(f.cut, f.near, true, f.far)
           body.material.uniforms.palette.value = pigments(T, outfits[p.color], true)
           body.material.uniforms.tailoring.value.fromArray(tailoring[p.color])
         }
@@ -2329,6 +2458,7 @@ export function createCompany(
       }
       if (!g.visible) continue
       if (p) refresh(f)
+      if (f.guest) visible.push(f)
       const canGreet = !f.visitor && current === room && !reduced
       const angle = wave(atan2(dx, dz) - g.rotation.y)
       if (respond === f && canGreet && d <= 4.35) f.lastReply = seconds
@@ -2348,9 +2478,11 @@ export function createCompany(
       }
       const near = !f.deck && d < (f.near ? 5.74 : 5.16) && (!budget || d < 3.5)
       if (!near && d < 10 && !f.deck && !budget) warm(f)
-      if (f.near !== near) {
+      const far = f.guest && guests >= 10 && d > (f.far ? 9.2 : 10.2)
+      if (f.near !== near || f.far !== far) {
         f.near = near
-        body.geometry = suit(f.cut, near, f.visitor)
+        f.far = far
+        body.geometry = suit(f.cut, near, f.visitor, far)
         body.material.uniforms.ornate.value = Number(near)
       }
       // Sample once at breast height for the suit and anything held.
@@ -2372,6 +2504,13 @@ export function createCompany(
         }
       }
       if (reduced && !p && f.frozen) continue
+      // Slow only the tiny resting breath at the back of a crowded room.
+      // Walking, seat changes, gestures and moving light remain immediate.
+      if (far && !power && !f.peer.gesture && !f.peer.travel && !f.peer.release && !f.peer.handoff) {
+        if (f.frozen === reduced && f.lastPose === f.activity && now < f.nextPose) continue
+        f.lastPose = f.activity
+        f.nextPose = now + 72 + (f.seed % 4) * 7
+      } else f.nextPose = 0
       f.frozen = reduced
       const outdoor = room.id === 'promenade' || room.id === 'orangery'
       body.material.uniforms.daylight.value = Number(outdoor)
@@ -2412,6 +2551,7 @@ export function createCompany(
         visitorStep(g.position.x + x * c + z * s, g.position.z + z * c - x * s)
       }
     }
+    shadows.update(visible)
   }
   return { actor, remove, animate, greet, light }
 }

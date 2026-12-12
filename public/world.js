@@ -3776,8 +3776,9 @@ export function people(data) {
     waitingGuests = data
     return
   }
+  const present = new Set(data.map((person) => person.id))
   for (let [id, f] of figures)
-    if (id !== 'self-portrait' && id !== 'practice' && f.person && !data.some((p) => p.id === id)) {
+    if (id !== 'self-portrait' && id !== 'practice' && f.person && !present.has(id)) {
       company.remove(id, f)
     }
   for (let p of data) {
