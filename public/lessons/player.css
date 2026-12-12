@@ -259,6 +259,7 @@ dialog.film {
 }
 .film .vp-track div {
   position: relative;
+  width: 0;
   height: 100%;
   background: #d7a963;
   border-radius: inherit;
@@ -266,6 +267,9 @@ dialog.film {
     inset 0 0 0 max(1px, 2 * var(--u)) #ffebac86,
     inset 0 2px 4px #ffe9b3a6,
     0 0 14px #efae4da1;
+}
+.film .vp-slider:has(:disabled) .vp-track {
+  opacity: 0.55;
 }
 .film .vp-track div::after {
   content: '';
@@ -285,14 +289,17 @@ dialog.film {
 }
 .film .chapters,
 .film .vp-error {
+  /* Anchor to the picture row so an expanded guide never covers a live
+     turn clock, the close button, or the transport on short screens. */
   position: absolute;
+  grid-area: 2 / 1 / 3 / 2;
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
   padding: clamp(17px, 3vw, 33px);
   border-radius: 22px;
   width: min(91vw, 610px);
-  max-height: calc(100dvh - var(--head) - var(--bar) - 80px);
+  max-height: 100%;
   text-align: left;
   overflow: auto;
   background: #191714f2;
@@ -322,12 +329,32 @@ dialog.film {
   border-top: 1px solid #eeddb639;
 }
 .film .chapters summary {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  list-style: none;
   padding: 12px 0;
   color: var(--brass);
   font:
     600 20px VesperSerif,
     serif;
   cursor: pointer;
+}
+/* Some WebKit fonts render the native marker as a coloured emoji. */
+.film .chapters summary::-webkit-details-marker {
+  display: none;
+}
+.film .chapters summary::before {
+  content: '';
+  width: 0.44em;
+  height: 0.44em;
+  margin-left: 0.12em;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+}
+.film .chapters details[open] summary::before {
+  transform: rotate(45deg);
 }
 .film .chapters p {
   font:
@@ -337,13 +364,34 @@ dialog.film {
   margin: 0 0 16px;
   user-select: text;
 }
+.film .vp-guide-error,
 .film .vp-error {
   display: flex;
-  justify-content: space-between;
+  align-items: center;
+  justify-content: center;
+  gap: 0 1em;
+  flex-wrap: wrap;
+  text-align: center;
 }
+.film .vp-guide-error {
+  min-height: 44px;
+  font-size: clamp(13px, 3.75vw, 16px);
+}
+.film .vp-guide-error button[aria-disabled='true'] {
+  opacity: 0.65;
+  cursor: progress;
+}
+.film .vp-error span {
+  width: 100%;
+}
+.film .vp-guide-error button,
 .film .vp-error button {
+  font-size: inherit;
+  min-height: 44px;
+  padding: 0;
   color: var(--brass);
   text-decoration: underline;
+  text-underline-offset: 0.18em;
 }
 @media (min-aspect-ratio: 5/4) and (max-height: 720px) {
   .film .vp-stage {
@@ -628,5 +676,123 @@ dialog.film:focus {
     left: max(10px, env(safe-area-inset-left));
     top: auto;
     transform: none;
+  }
+}
+
+/* Normal playback keeps the slim rail. Speed and keyboard help live with
+   the chapter index, reachable by the title badge or the C shortcut. */
+.film .vp-current-rate {
+  text-align: center;
+  color: #ffda96;
+  font-size: max(11px, 0.8em);
+  font-weight: 600;
+  padding-top: 0.3em;
+}
+.film .vp-rates {
+  display: grid;
+  grid-template-columns: auto repeat(4, minmax(0, 1fr));
+  align-items: center;
+  gap: clamp(3px, 1vw, 10px);
+  padding: 7px 0;
+  font-size: clamp(13px, 3.7vw, 17px);
+  border-top: 1px solid #eeddb639;
+}
+.film .vp-rates > span {
+  color: var(--brass);
+  padding-right: 0.5em;
+}
+.film .vp-rates label {
+  position: relative;
+  -webkit-tap-highlight-color: #ffdc951c;
+}
+.film .vp-rates label span {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  font-variant-numeric: tabular-nums;
+}
+.film .vp-rates input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  opacity: 0;
+}
+.film .vp-rates input:checked + span {
+  background: #efcf8b21;
+  color: #ffdc95;
+  border-color: #e3bc7388;
+}
+.film .vp-rates input:focus-visible + span {
+  outline: 2px solid #ffda8e;
+  outline-offset: 1px;
+}
+.film .vp-keys dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.65em 1em;
+  font-size: clamp(13px, 3.8vw, 16px);
+  margin: 0 0 17px;
+}
+.film .vp-keys dd {
+  margin: 0;
+  color: #ffdc95;
+  text-align: right;
+}
+.film .chapters .vp-return {
+  min-height: 44px;
+  width: 100%;
+  border-top: 1px solid #eeddb639;
+  padding-bottom: 0;
+  color: #ffdc95;
+}
+@media (max-height: 530px) {
+  .film .chapters {
+    padding-block: 12px;
+  }
+}
+.film .vp-bar[inert] {
+  opacity: 0.55;
+}
+
+@media (max-width: 399px) and (orientation: portrait) {
+  /* Long co-op titles keep both the seat count and the mode readable. */
+  .film .filmhead:has(.vp-coop) {
+    justify-content: center;
+    padding-left: 0;
+  }
+  .film .vp-badge.vp-coop {
+    display: grid;
+    grid-template-columns: auto auto;
+    align-content: center;
+    gap: 2px 5px;
+    padding-inline: 13px;
+    max-width: calc(100% - 128px);
+  }
+  .film .vp-badge.vp-coop span:first-child {
+    grid-column: 1 / -1;
+  }
+  .film .vp-badge.vp-coop img {
+    justify-self: end;
+  }
+}
+@media (max-width: 309px) {
+  .film .vp-bar {
+    gap: 2px;
+    padding-inline: 5px 13px;
+    font-size: 11px;
+  }
+  .film .vp-rates {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .film .vp-rates > span {
+    grid-column: 1 / -1;
+  }
+  .film .chapters summary {
+    font-size: 17px;
   }
 }
