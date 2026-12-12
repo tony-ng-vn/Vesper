@@ -302,6 +302,13 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
     refresh(sockets.keys())
     broadcast()
   }
+  // A private scoreboard, a seat change and a public lobby listing have
+  // different audiences. Keep the roster visible to the entire house.
+  function seasonChanged(t, rosterChanged = false) {
+    for (const { id } of t.members)
+      if (users[id]?.season === t.key && sockets.has(id)) update(users[id])
+    if (rosterChanged) broadcast()
+  }
   function lobbyChanged(l, also = []) {
     if (!l?.private) return all()
     const ids = new Set([...l.ids, ...also])
@@ -412,7 +419,7 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
     // Publish a single consistent scoreboard after all completed tables
     // settle. Intermediate snapshots can contain entire bot histories.
     for (let k of t.matches) settle(k, false)
-    all()
+    seasonChanged(t, true)
   }
   function checkReady(t) {
     if (!t || t.running || t.phase === 'complete') return false
@@ -491,7 +498,7 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
     if (!notify) return
     // Results leave the guests at their existing table. No public roster
     // field changes until a player dismisses the result or joins a rematch.
-    if (t) all()
+    if (t) seasonChanged(t)
     else refresh(m.ids)
   }
   function cleanup(key) {
@@ -884,17 +891,15 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
       p.match = null
       life.rise(id)
       cleanup(k)
-      if (t) all()
-      else {
-        refresh(m.ids)
-        broadcast()
-      }
+      if (t) update(p)
+      else refresh(m.ids)
+      broadcast()
       return
     }
     if (d.verb === 'ready' && t && !m && !t.running && t.phase !== 'complete') {
       if (t.draw) leaveDesk(t, t.members.find((a) => a.id === id).seed)
       if (!t.ready.includes(id)) t.ready.push(id)
-      if (!checkReady(t)) all()
+      if (!checkReady(t)) seasonChanged(t)
       return
     }
     if (d.verb === 'end' && t && !m && !t.running) {
@@ -914,9 +919,12 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
       life.rise(id)
       t.ready = t.ready.filter((a) => a !== id)
       if (t.rejoining) delete t.rejoining[id]
+      // A withdrawal can release a waiting round. Its new member list
+      // already has a stand-in, so notify the departing guest separately.
+      update(p)
       if (!t.members.some((a) => users[a.id]?.season === t.key)) delete seasons[t.key]
       else if (checkReady(t)) return
-      all()
+      seasonChanged(t, true)
       return
     }
     if (busy) update(p, false)
@@ -965,7 +973,8 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
       for (const item of pending.values()) sock.emit('reviewSaved', { owner: p.id, review: item })
     if (review && !pending?.has(review.id)) sendReview(p.id, review)
     if (expire(p.match, restored, Date.now())) return broadcast()
-    if (p.lobby || t || Object.keys(p.invitations || {}).length) all()
+    if (p.lobby || Object.keys(p.invitations || {}).length) all()
+    else if (t) seasonChanged(t, true)
     else {
       if (canRematch(restored)) refresh(restored.ids)
       else update(p)
@@ -987,7 +996,8 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
       ;(t.rejoining ??= {})[p.id] = clock(12)
       dirty = true
     }
-    if (p.lobby || t || Object.keys(p.invitations || {}).length) all()
+    if (p.lobby || Object.keys(p.invitations || {}).length) all()
+    else if (t) seasonChanged(t, true)
     else {
       const result = matches[p.match]
       if (canRematch(result)) refresh(result.ids, false)
@@ -1006,6 +1016,7 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
     if (!timed(m) || now < m.deadline) return false
     if (m.ids.length > 2) {
       // Resolve one batch only. A just-opened round has its own deadline.
+      const rev = m.s.rev
       const late = m.ids.flatMap((_, i) => (active(m.s, i) ? [i] : []))
       for (const i of late) {
         const id = m.ids[i]
@@ -1014,7 +1025,7 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
       }
       m.deadline = clock(90)
       if (m.s.over) settle(key)
-      else all()
+      else publishMove(m, rev)
       return true
     }
     const absent = m.ids.flatMap((id, i) => (users[id] && active(m.s, i) ? [i] : []))
