@@ -1,6 +1,7 @@
 import { nameplates } from './nameplates.js'
 import { onStream, wire } from './stream.js'
 import { renewalDelay, seatRecovery } from './renewal.js'
+import { houseTime } from './horology.js'
 import { guestStyles } from './wardrobe.js'
 import { createHouseLife, mark } from './rituals.js'
 import { placeById } from './life.js'
@@ -577,6 +578,11 @@ function frame(now, r, pose, heading = me.yaw, castMoved = false) {
     if (timer && timer.textContent !== label) timer.textContent = label
     if (film.open && $('.filmhead p')) $('.filmhead p').textContent = 'Turn clock · ' + label
   }
+  if (mode === 'map') {
+    const clock = $('#house-time')
+    const label = houseTime(clockNow()).label
+    if (clock && clock.textContent !== label) clock.textContent = label
+  }
   if (mode === 'season') {
     for (const time of modal.querySelectorAll('[data-watch]')) {
       const label = tableClock(Number(time.dataset.watch))
@@ -1042,7 +1048,9 @@ function mapView() {
     'map',
     address(r.id, true),
     'World map',
-    '<p>Select a room to walk there. The south garden opens onto the Orangery.</p><div class="floor">' +
+    '<p>House time <time id="house-time">' +
+      houseTime(clockNow()).label +
+      '</time> · Choose a room to walk there.</p><div class="floor">' +
       rooms
         .map(
           (a) =>

@@ -1,5 +1,6 @@
 import { stickInput, strideGoal, followPath, seatBlend } from './locomotion.js'
 import { unpackModel, unpackVista, unpackLight } from './asset-wire.js'
+import { houseTime, setHands, printFace } from './horology.js'
 import { loadProbes, probe as sampleRoomLight, probeDirection } from './probes.js'
 import { viewpoints } from './lens.js'
 import { guestStyles } from './wardrobe.js'
@@ -837,6 +838,22 @@ function ring(x, y, z, r, t, c, axis = 0, k = 36) {
   const g = (geoCache['ring' + k] ??= new T.TorusGeometry(1, 0.021, 6, k))
   add(g, x, y, z, r, r, t / 0.021, c, 1, axis)
 }
+let clockReading, blankDial
+function syncTime(now) {
+  if (clockReading?.minute === Math.floor(now / 60000)) return
+  clockReading = houseTime(now)
+  const face = tex.clock
+  const canvas = face.image
+  if (!blankDial) {
+    blankDial = canvas.cloneNode()
+    blankDial.getContext('2d').drawImage(canvas, 0, 0)
+  }
+  printFace(canvas.getContext('2d'), blankDial, clockReading)
+  face.needsUpdate = true
+  const hall = built.arena
+  if (hall) for (const mesh of hall.children) if (mesh.userData.dial) setHands(mesh, clockReading)
+  if (hall?.visible || built.scribe?.visible || built.horology?.visible) renderVersion++
+}
 function dial() {
   if (quick) return
   for (const [r, col, z] of [
@@ -859,33 +876,18 @@ function dial() {
       -a,
     )
   }
-  for (const [a, r] of [
-    [-1.06, 1.58],
-    [0.97, 2.31],
+  // These four solids replace the four fixed pieces in the visibility
+  // stream. The face and its reflection have the same handedness locally.
+  const start = batch.used
+  const y = 9.38
+  for (const [r, w, z] of [
+    [1.6, 0.097, -9.613],
+    [2.41, 0.056, -9.571],
   ]) {
-    box(
-      Math.sin(a) * r * 0.39,
-      9.38 + Math.cos(a) * r * 0.39,
-      -9.412,
-      0.079,
-      r * 1.22,
-      0.055,
-      0xffce6e,
-      1,
-      -a,
-    )
-    box(
-      Math.sin(a) * r * 0.86,
-      9.38 + Math.cos(a) * r * 0.86,
-      -9.4,
-      0.23,
-      0.23,
-      0.051,
-      brass,
-      1,
-      pi / 4 - a,
-    )
+    box(0, y + r * 0.36, z, w, r * 1.15, 0.024, 0xffdf82, 1)
+    box(0, y + r * 0.86, z + 0.006, w * 1.79, w * 1.79, 0.034, 0xf4bd6b, 1, pi / 4)
   }
+  batch.dial = { start, face: Math.sign(matrix.elements[10]), y, count: (batch.used - start) / 2 }
   cyl(0, 9.38, -9.39, 0.278, 0.33, brass, 1, 24, 1, pi / 2)
   cyl(0, 9.38, -9.16, 0.199, 0.165, gold, 1, 24, 1, pi / 2)
 }
@@ -3248,7 +3250,7 @@ function startMesh() {
   staging ??= { capacity: 0, i: new Uint32Array(0), extra: new Uint32Array(0) }
   batch = staging
   batch.used = batch.count = batch.trimmed = 0
-  batch.trim = null
+  batch.trim = batch.dial = null
 }
 function geometry() {
   const geo = new T.BufferGeometry()
@@ -3272,6 +3274,10 @@ function finishMesh(mat, order) {
   if (!batch.used) return
   let mesh = new T.Mesh(geometry(), mat)
   mesh.renderOrder = order
+  if (batch.dial) {
+    mesh.userData.dial = batch.dial
+    if (clockReading) setHands(mesh, clockReading)
+  }
   if (sampler && mesh.geometry.index.count >= 3072) prepareChunks(mesh, root.position)
   root.add(mesh)
   startMesh()
@@ -3298,6 +3304,15 @@ function prepareChunks(mesh, origin) {
     const end = Math.min(start + step, i < main ? split : index.length)
     chunkBox.makeEmpty()
     for (let j = start; j < end; j++) chunkBox.expandByPoint(pt.fromArray(points, 3 * index[j]))
+    // The hand tips must remain in this chunk's bounds at every angle.
+    const dial = mesh.userData.dial
+    if (dial)
+      for (let i = start; i < end; i++) {
+        if (index[i] < dial.start || index[i] >= dial.start + 2 * dial.count) continue
+        chunkBox.expandByPoint(pt.set(-2.6, dial.y - 2.6, points[3 * index[i] + 2]))
+        chunkBox.expandByPoint(pt.set(2.6, dial.y + 2.6, points[3 * index[i] + 2]))
+        break
+      }
     chunkBox.translate(origin).expandByScalar(0.01)
     chunkBox.min.toArray(boxes, i * 6)
     chunkBox.max.toArray(boxes, i * 6 + 3)
@@ -4539,6 +4554,7 @@ export function init(canvas, hooks) {
       requestAnimationFrame(frame)
       return
     }
+    syncTime(nowInHouse())
     const pose = [
       cam.position.x,
       cam.position.z,
