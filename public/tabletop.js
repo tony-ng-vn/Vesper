@@ -972,7 +972,7 @@ function dealer(root, felt, m, actionFace) {
 }
 
 function navigate(e) {
-  if (e.altKey || e.shiftKey || e.metaKey || e.ctrlKey || !e.key.startsWith('Arrow')) return
+  if (e.defaultPrevented || e.altKey || e.shiftKey || e.metaKey || e.ctrlKey || !e.key.startsWith('Arrow')) return
   const button = e.target.closest('[data-do="act"]')
   if (!button) return
   const across = ['ArrowRight', 'ArrowLeft'].includes(e.key)
