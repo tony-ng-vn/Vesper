@@ -3,6 +3,7 @@ import {
   checkpoint,
   beginRecord,
   recordMove,
+  recordBotMove,
   completeRecord,
   creditGame,
   control,
@@ -11,7 +12,7 @@ import {
 import { randomBytes, randomUUID } from 'node:crypto'
 import { attachDatabase } from './postgres.js'
 import { sharedLife } from './life.js'
-import { catalog, games, view, start, bot, active, clock, finish } from './games.js'
+import { catalog, games, view, start, active, clock, finish } from './games.js'
 import { roster, configure, createSeason, stage, resolveStage, stageGame } from './survival.js'
 import { residents, table, roomAt, distance, clear } from '../public/plan.js'
 const code = () => randomBytes(4).toString('hex').toUpperCase()
@@ -298,7 +299,7 @@ export function house(db, sockets, vault, batch = false) {
     for (let [i, id] of m.ids.entries())
       if (active(m.s, i) && (!users[id] || m.auto?.includes(id))) {
         let rev = m.s.rev
-        recordMove(m, i, bot(m.s, i), users[id] ? 'auto' : 'bot')
+        recordBotMove(m, i, users[id] ? 'auto' : 'bot')
         if (rev !== m.s.rev) {
           m.deadline = clock(90)
           if (m.s.turn === -1) break
@@ -882,7 +883,7 @@ export function house(db, sockets, vault, batch = false) {
       for (const i of late) {
         const id = m.ids[i]
         const source = !users[id] ? 'bot' : m.auto?.includes(id) ? 'auto' : 'timeout'
-        recordMove(m, i, bot(m.s, i), source)
+        recordBotMove(m, i, source)
       }
       m.deadline = clock(90)
       if (m.s.over) settle(key)

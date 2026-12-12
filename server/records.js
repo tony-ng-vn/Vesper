@@ -4,7 +4,7 @@ import { seatResult } from '../public/scoring.js'
 // Authoritative decisions only. Never serialize the engine, its random deck,
 // or a second player's information set into an observation.
 import { randomUUID } from 'node:crypto'
-import { games, play, view, active } from './games.js'
+import { games, play, playBot } from './games.js'
 
 export function beginRecord(match, users) {
   return {
@@ -39,15 +39,21 @@ function observe(v) {
     hint,
     prompt,
     prize,
-    strip,
+    // Copy the mutable leaves of the seat view, including its private
+    // clue list. Cell text, IDs, labels and memory symbols are primitives.
+    strip: strip?.map((c) => ({ ...c })),
     cols,
-    lines,
-    memorize,
+    lines: lines?.map((edge) => edge.slice()),
+    memorize: memorize?.slice(),
   }
-  if (clueGames.has(v.id) && v.log.length) observation.log = v.log
+  if (clueGames.has(v.id) && v.log.length) observation.log = v.log.slice()
   if (v.cells) {
-    observation.cells = v.cells.map((c) => c.text)
-    observation.lit = v.cells.flatMap((c, i) => (c.lit ? [i] : []))
+    observation.cells = []
+    observation.lit = []
+    for (let i = 0; i < v.cells.length; i++) {
+      observation.cells.push(v.cells[i].text)
+      if (v.cells[i].lit) observation.lit.push(i)
+    }
   }
   // Keep natural labels for hidden hands, bids and quiz choices. Grid
   // actions already have a stable square ID and need no duplicate strings.
@@ -57,7 +63,7 @@ function observe(v) {
     if (v.actions.some((a) => a.kind === 'cell'))
       observation.cellActions = v.actions.filter((a) => a.kind === 'cell').map((a) => a.id)
   }
-  return structuredClone(observation)
+  return observation
 }
 function anonymize(text, names) {
   if (!text) return
@@ -77,18 +83,27 @@ export function control(m, seat, action) {
   })
 }
 export function recordMove(m, seat, id, source) {
+  return typeof id === 'string' && recordAction(m, seat, source, id)
+}
+export function recordBotMove(m, seat, source = 'bot') {
+  return recordAction(m, seat, source)
+}
+function recordAction(m, seat, source, requested) {
   const { s, record } = m
-  if (!record || !active(s, seat) || typeof id !== 'string') return false
-  const v = view(s, seat)
-  const choice = v.actions.find((a) => a.id === id)
-  if (!choice) return false
-  const before = observe(v),
-    prior = v.log[0],
-    priorCount = v.log.length,
+  if (!record) return false
+  let before, prior, priorCount, answer, id, label
+  function capture(v, choice) {
+    before = observe(v)
+    prior = v.log[0]
+    priorCount = v.log.length
     answer = s.q ? s.answer : undefined
-  if (!play(s, seat, id)) return false
+    id = choice.id
+    label = choice.kind === 'cell' && v.cols ? cellName(Number(id), v.cols) : choice.label
+  }
+  const accepted =
+    requested === undefined ? playBot(s, seat, capture) : play(s, seat, requested, capture)
+  if (!accepted) return false
   const { started, events } = record
-  const label = choice.kind === 'cell' && v.cols ? cellName(Number(id), v.cols) : choice.label
   events.push({
     seq: (m.record.base || 0) + events.length + 1,
     type: 'move',

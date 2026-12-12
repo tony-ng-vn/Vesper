@@ -17,7 +17,11 @@ const nearby = (i, n, diagonal = false) =>
     .slice(0, diagonal ? 4 : 2)
     .flatMap(([x, y]) => [next(i, n, x, y), next(i, n, -x, -y)])
     .filter((t) => t >= 0)
-const free = (s) => seq(s.b.length).filter((i) => s.b[i] < 0)
+function free(s) {
+  const slots = []
+  for (let k = 0; k < s.b.length; k++) if (s.b[k] < 0) slots.push(k)
+  return slots
+}
 function run(b, n, i, p) {
   return Math.max(
     ...dirs.map(
@@ -44,7 +48,8 @@ function lineGame(n, goal, kind) {
       s.tint = seq(n * n, () => pick(['◆', '✦', '✤', '✧']))
     },
     view(s, i) {
-      let legal = seq(n * n).filter((k) => available(s, i, k))
+      const legal = []
+      for (let k = 0; k < n * n; k++) if (available(s, i, k)) legal.push(k)
       return {
         hint: 'You play ' + tokens[i] + '  ·  Connect ' + goal + ' in a line',
         ...grid(
@@ -97,10 +102,10 @@ register(
   lineGame(5, 4, 'stack'),
 )
 function territory(kind, n) {
+  const links = seq(n * n, (k) => nearby(k, n))
   function allowed(s, i) {
-    let spaces = free(s)
-    if (kind === 'trail' && s.head[i] != null) return nearby(s.head[i], n).filter((t) => s.b[t] < 0)
-    return spaces
+    if (kind === 'trail' && s.head[i] != null) return links[s.head[i]].filter((t) => s.b[t] < 0)
+    return free(s)
   }
   return {
     setup(s) {
@@ -133,7 +138,7 @@ function territory(kind, n) {
       let k = +id
       s.b[k] = i
       s.head[i] = k
-      let adj = nearby(k, n)
+      let adj = links[k]
       s.score[i] += s.value[k]
       if (kind === 'garden') s.score[i] += 2 * adj.filter((t) => s.b[t] === i).length
       if (kind === 'walls') {
@@ -142,7 +147,7 @@ function territory(kind, n) {
       }
       if (kind === 'orbit')
         for (let j of adj)
-          if (s.b[j] === 1 - i && s.b[2 * j - k] === i && nearby(j, n).includes(2 * j - k)) {
+          if (s.b[j] === 1 - i && s.b[2 * j - k] === i && links[j].includes(2 * j - k)) {
             s.b[j] = i
             s.score[i] += s.value[j]
             s.score[1 - i] -= s.value[j]
@@ -199,34 +204,30 @@ const dots = seq(24, (i) => {
   return [l, 3, u, u, u, 3, l, l][i % 8] + 7 * [l, l, l, 3, u, u, u, 3][i % 8]
 })
 const millLinks = (k) =>
-  [...new Set(mills.flatMap((m) => m.flatMap((v, a) => (v === k ? [m[a - 1], m[a + 1]] : []))))].filter(
-    (v) => v != null,
-  )
+  [
+    ...new Set(mills.flatMap((m) => m.flatMap((v, a) => (v === k ? [m[a - 1], m[a + 1]] : [])))),
+  ].filter((v) => v != null)
 const inMill = (s, p, k) => mills.some((m) => m.includes(k) && m.every((a) => s.b[a] === p))
 function mover(goat) {
+  // The board graph never changes. Use the same links for the visible
+  // lines and the move rules, and copy any edge exported to a seat.
+  const points = goat ? seq(25) : dots
+  const links = points.map((_, k) => (goat ? nearby(k, 5, k % 2 === 0) : millLinks(k)))
   const connections = goat
-    ? seq(25).flatMap((i) =>
-        nearby(i, 5, i % 2 === 0)
-          .filter((j) => j > i)
-          .map((j) => [i, j]),
-      )
+    ? links.flatMap((edges, i) => edges.filter((j) => j > i).map((j) => [i, j]))
     : mills.map((m) => [dots[m[0]], dots[m[2]]])
 
   function dest(s, i, k) {
-    if (!goat) return (s.score[i] === 3 ? free(s) : millLinks(k)).filter((t) => s.b[t] === -1)
-    let adj = nearby(k, 5, k % 2 === 0)
-    return adj
-      .map((j) =>
-        s.b[j] === -1
-          ? j
-          : i === 1 &&
-              s.b[j] === 0 &&
-              s.b[2 * j - k] === -1 &&
-              nearby(j, 5, j % 2 === 0).includes(2 * j - k)
-            ? 2 * j - k
-            : -1,
-      )
-      .filter((j) => j >= 0)
+    if (!goat && s.score[i] === 3) return free(s)
+    const destinations = []
+    for (const j of links[k]) {
+      if (s.b[j] === -1) destinations.push(j)
+      else if (goat && i === 1 && s.b[j] === 0) {
+        const beyond = 2 * j - k
+        if (s.b[beyond] === -1 && links[j].includes(beyond)) destinations.push(beyond)
+      }
+    }
+    return destinations
   }
   function legal(s, i) {
     if (s.take) {
@@ -253,8 +254,7 @@ function mover(goat) {
           : s.from != null
             ? 'Select destination'
             : 'Choose a piece'
-      let points = goat ? seq(25) : dots,
-        values = seq(goat ? 25 : 49, () => null),
+      let values = Array(goat ? 25 : 49).fill(null),
         decor = {}
       points.forEach((k, j) => {
         values[k] = s.b[j] < 0 ? '·' : (goat ? ['♙', '♜'] : tokens)[s.b[j]]
@@ -294,7 +294,7 @@ function mover(goat) {
           s.from = k
           return
         } else {
-          const captured = goat && !nearby(s.from, 5, s.from % 2 === 0).includes(k)
+          const captured = goat && !links[s.from].includes(k)
           if (captured) {
             s.b[(s.from + k) / 2] = -1
             s.score[1]++

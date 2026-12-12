@@ -91,9 +91,15 @@ function pairs(v, { expert }) {
   return mate ?? choose(allowed.filter((k) => !seen.has(k))) ?? choose(allowed)
 }
 
-const taxi = (a, b, n) => Math.abs((a % n) - (b % n)) + Math.abs(Math.floor(a / n) - Math.floor(b / n))
+const taxi = (a, b, n) =>
+  Math.abs((a % n) - (b % n)) + Math.abs(Math.floor(a / n) - Math.floor(b / n))
 const distances = range(36).map((a) => range(36).map((b) => taxi(a, b, 6)))
+// An untouched board has exactly the same distance tree for every hidden
+// target. Reuse its scores only. Each seat still breaks ties afresh.
+let openingOdds
 function hunt(v, { expert }) {
+  if (expert && openingOdds && v.actions.length === distances.length)
+    return best(v.actions, (a) => openingOdds[a.id]).id
   const revealed = v.cells.flatMap((c, k) => (c.text !== '' ? [[k, +c.text]] : []))
   const valid = ids(v).filter((k) => revealed.every(([j, d]) => distances[k][j] === d))
   if (!expert || valid.length <= 2) return choose(valid)
@@ -112,6 +118,10 @@ function hunt(v, { expert }) {
         losses += group.length * memo.get(key)
       }
     return 1 - losses / set.length
+  }
+  if (valid.length === distances.length) {
+    openingOdds = distances.map((_, k) => success(valid, k))
+    return best(valid, (k) => openingOdds[k])
   }
   return best(valid, (k) => success(valid, k))
 }
