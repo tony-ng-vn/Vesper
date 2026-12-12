@@ -79,6 +79,36 @@ export const tables = rooms.flatMap((r) =>
     return { id, x: x + r.x, z: z + r.z, radius, room: r.id }
   }),
 )
+// Build one seat registry for the rig, seat selection, geometry and collision.
+function chairs(t) {
+  if (t.id === 'seal') return []
+  const hero = t.id === 'crown'
+  const seats = [],
+    n = hero ? 8 : 4,
+    scale = hero ? 1.06 : 0.86
+  for (let i = 0; i < n; i++) {
+    if (hero && (i === 0 || i === 7)) continue
+    const yaw = ((i + 0.5) * Math.PI * 2) / n
+    const offset = t.radius + 0.39
+    seats.push({
+      id: t.id + '-' + i,
+      kind: 'chair',
+      room: t.room,
+      table: t.id,
+      label: 'Chair ' + (seats.length + 1),
+      scale,
+      yaw,
+      x: t.x + Math.sin(yaw) * offset,
+      z: t.z + Math.cos(yaw) * offset,
+      height: scale * 0.698,
+    })
+  }
+  return seats
+}
+const gameSeats = new Map(tables.map((t) => [t.id, chairs(t)]))
+export function seatsAt(id) {
+  return gameSeats.get(id) || []
+}
 export const table = (id) => tables.find((t) => t.id === id)
 // Direct invitations and tournament transfers need an actual standing
 // point. The long dining bench and the Council walls both narrow the aisle.
@@ -144,8 +174,20 @@ function footprint(r) {
   }
   const edges = (edge, along) => mirror(edge, 13, along, 13, true)
   const { id } = r
-  for (const t of tables)
-    if (t.room === id) circles.push({ x: t.x - r.x, z: t.z - r.z, radius: t.radius + 0.58 })
+  for (const t of tables) {
+    if (t.room !== id) continue
+    circles.push({ x: t.x - r.x, z: t.z - r.z, radius: t.radius + 0.58 })
+    // The posts sit 44 cm behind the pivot. The inner edge overlaps the
+    // table disc, while the outside protects the back and side posts.
+    for (const seat of seatsAt(t.id)) {
+      const rear = 0.07 * seat.scale
+      circles.push({
+        x: seat.x - r.x + rear * Math.sin(seat.yaw),
+        z: seat.z - r.z + rear * Math.cos(seat.yaw),
+        radius: 0.54 * seat.scale + 0.108,
+      })
+    }
+  }
   edges(10.95, 2.05)
   edges(10.46, 2.4)
   // Exterior walls close the full width. Shared walls leave a central door.
@@ -308,6 +350,55 @@ export function traversable(from, to, open = false) {
   }
   return true
 }
+// Clip a requested manual stride to first contact, then spend only its
+// tangential component. Test both legs and the straight chord. A slow
+// frame must never carry the camera through a corner between paints.
+export function slide(from, dx, dz, open = false) {
+  const x = from.x, z = from.z
+  const goal = { x: x + dx, z: z + dz }
+  if (traversable(from, goal, open)) return goal
+  if (!Number.isFinite(dx) || !Number.isFinite(dz) || !clear(x, z, open)) return { x, z }
+
+  // A sprint advances at most 1.28 m per frame. Fourteen bisections
+  // locate the first obstruction to within a tenth of a millimetre.
+  function fractionalStep(start, vx, vz) {
+    let lo = 0, hi = 1
+    for (let i = 0; i < 14; i++) {
+      const t = (lo + hi) / 2
+      goal.x = start.x + vx * t
+      goal.z = start.z + vz * t
+      if (traversable(start, goal, open) && (start === from || traversable(from, goal, open))) lo = t
+      else hi = t
+    }
+    return lo
+  }
+  const lo = fractionalStep(from, dx, dz)
+  const hit = { x: x + dx * lo, z: z + dz * lo }
+  function along(ax, az, clip = false) {
+    const left = 1 - lo
+    const end = { x: hit.x + ax * left, z: hit.z + az * left }
+    if (traversable(hit, end, open) && traversable(from, end, open)) return end
+    // Keep the usable part of a glide when a chair breaks the curve.
+    if (clip) {
+      const t = fractionalStep(hit, ax * left, az * left)
+      return { x: hit.x + ax * left * t, z: hit.z + az * left * t }
+    }
+  }
+  const room = roomAt(hit.x, hit.z)
+  for (const disc of collision.get(room).circles) {
+    const nx = hit.x - room.x - disc.x, nz = hit.z - room.z - disc.z
+    const length = nx * nx + nz * nz
+    const dot = dx * nx + dz * nz
+    if (dot < 0 && length < (disc.radius + 0.00011) ** 2) {
+      const inward = dot / length
+      return along(dx - inward * nx, dz - inward * nz, true)
+    }
+  }
+  // A straight approach should stop, even when its held key stays down.
+  if (!dx || !dz) return hit
+  return along(dx, 0) || along(0, dz) || hit
+}
+
 export function sight(from, to, r) {
   if (r?.id !== 'council' || to.z === from.z) return true
   for (const wall of [r.z - 2.44, r.z + 2.44]) {
