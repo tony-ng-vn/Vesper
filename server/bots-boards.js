@@ -548,12 +548,22 @@ function morris(v, { expert, prior }) {
   // A close alternative is preferable to oscillating until the move limit.
   // Keep the penalty below the cost of a capture or a forced mill.
   const previous = prior.findLast(([p]) => p === seat)
+  // A side with only three stones can fly and vary the exact board
+  // without forcing a meaningful change in the opponent's formation.
+  const own = (code) => code.replaceAll(String(1 - seat), '.')
+  let formations
+  if (expert && v.score[1 - seat] === 3 && v.score[seat] > 5) {
+    formations = new Set()
+    for (const [p, , , code] of prior)
+      if (p !== seat && typeof code === 'string') formations.add(own(code))
+  }
   function repetition(a, k) {
     if (a < 0 || !prior.length) return 0
     const code = position(b)
     const revisits = prior.filter(([p, , , state]) => p !== seat && state === code).length
     const reverse = previous?.[1] === k && previous[2] === a
-    return 8 * Math.min(1, revisits * 0.68) + (reverse ? 0.62 : 0)
+    const repeat = formations?.has(own(code)) ? 4 : 0
+    return repeat + 8 * Math.min(1, revisits * 0.68) + (reverse ? 0.62 : 0)
   }
   function evaluate(a, k) {
     if (a >= 0) b[a] = -1
