@@ -17,6 +17,49 @@ import {
   walkingTo,
 } from '../public/navigation.js'
 
+test('the nearby seat action reaches the same standing point without waiting for a draw', async () => {
+  const crown = table('crown')
+  let visits = 0
+  const arrived = () => visits++
+  configure({})
+  bindNavigation({})
+  placeMe(0, 7.32)
+  assert.ok(walk(crown, arrived))
+  assert.equal(walkingTo(), crown, 'a guided walk remains a walk')
+  for (let i = 0; i < 30 && walkingTo(); i++) advance(0.05, true, false)
+  await Promise.resolve()
+  assert.equal(visits, 1)
+  const landing = { ...me }
+
+  placeMe(0, 7.32)
+  assert.ok(walk(crown, arrived, false, { takeSeat: true }))
+  assert.equal(walkingTo(), null)
+  assert.deepEqual(me, landing)
+  assert.equal(visits, 1, 'the checked arrival runs after the input handler')
+  await Promise.resolve()
+  assert.equal(visits, 2)
+})
+
+test('a distant table, a partition and the locked gate still constrain a seat request', () => {
+  configure({})
+  bindNavigation({})
+  const unexpected = () => assert.fail('unexpected instant arrival')
+  for (const [x, z, id] of [
+    [0, 9, 'crown'],
+    [15.75, 25.75, 'pact'],
+    [0, 7.32, 'tour'],
+  ]) {
+    placeMe(x, z)
+    assert.ok(walk(table(id), unexpected, false, { takeSeat: true }))
+    assert.equal(walkingTo(), table(id))
+    assert.deepEqual([me.x, me.z], [x, z])
+    stop()
+  }
+  placeMe(0, 7.32)
+  assert.equal(walk(table('eclipse'), unexpected, false, { takeSeat: true }), false)
+  assert.equal(walkingTo(), null)
+})
+
 // Exercise exactly the same module used by 3D, the journal and room view.
 // Resetting the view callbacks simulates a graphics handoff, not a new player.
 test('every table has the same legal arrival on foot, direct, and after a rendering handoff', async () => {

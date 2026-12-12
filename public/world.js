@@ -4684,13 +4684,9 @@ export function init(canvas, hooks, device = {}) {
   let handFrame = ''
   let castDirty = false
   nowInHouse = hooks.clock || Date.now
-  tex = textures(hooks.catalog)
-  hooks.readyTitles?.then(() => {
-    tex?.relabel()
-    renderVersion++
-  })
   renderer.info.autoReset = false
   materials()
+  const castLight = readAsset('/materials/cast-ao.bin', 7000).catch(() => null)
   scene = new T.Scene()
   cast = new T.Scene()
   updateEmbers = createEmbers(T, cast)
@@ -4704,21 +4700,27 @@ export function init(canvas, hooks, device = {}) {
     const key = r.id + Number(open) + Number(quick)
     if (outlook === key) return
     outlook = key
-    for (const nearby of lightRooms(r))
+    const cells = lightRooms(r).map((nearby) =>
       loadProbes(nearby.id).then((ok) => {
         if (ok) castDirty = true
-      })
+      }),
+    )
     const jobs = []
     for (const id of sightlines(r, open, quick)) if (!distant.has(id)) jobs.push(loadVistas(id))
-    if (jobs.length) {
-      pendingMaps++
-      Promise.all(jobs).finally(() => {
-        pendingMaps--
-        if (outlook === key) renderVersion++
-      })
-    }
+    pendingMaps++
+    Promise.all([...cells, ...jobs]).finally(() => {
+      pendingMaps--
+      if (jobs.length && outlook === key) renderVersion++
+    })
   }
-  surroundings(roomAt(me.x, me.z))
+  // Begin the scans and sightlines before painting the procedural textures.
+  // Until admission, the default camera may be in an entirely different room.
+  if (!hooks.life || hooks.life()) surroundings(roomAt(me.x, me.z))
+  tex = textures(hooks.catalog)
+  hooks.readyTitles?.then(() => {
+    tex?.relabel()
+    renderVersion++
+  })
   cam = new T.PerspectiveCamera(65, innerWidth / innerHeight, 0.045, 95)
   function resize() {
     cam.aspect = innerWidth / innerHeight
@@ -4749,13 +4751,15 @@ export function init(canvas, hooks, device = {}) {
       hooks.residentCue,
       houseTime,
     )
-    // The cast can appear immediately, even on a cold network.
-    fetch('/materials/cast-ao.bin')
-      .then((response) => (response.ok ? response.arrayBuffer() : null))
+    // Include the guests' own shading in the first draw. Loading it after
+    // the room can otherwise change a stationary guest's face in one frame.
+    pendingMaps++
+    castLight
       .then((buffer) => {
         if (buffer && company.light(buffer)) castDirty = true
       })
       .catch(() => {})
+      .finally(() => pendingMaps--)
     for (const [i, r] of residents.entries()) {
       const g = company.actor(r.id, i)
       g.position.set(r.x, level(r.x, r.z), r.z)
@@ -4800,7 +4804,16 @@ export function init(canvas, hooks, device = {}) {
     },
   })
   let boot = 0,
+    prepared = '',
     fallback = device.fromRooms
+  function showRooms(loading) {
+    if (fallback) return
+    fallback = true
+    view = last = prepared = ''
+    inMotion = false
+    settle = 0
+    hooks.roomMode(true, false, loading)
+  }
   function frame(now) {
     if (!fallback && waitingForKit && !lost && quality !== 'rooms' && now < grace) {
       requestAnimationFrame(frame)
@@ -4811,32 +4824,23 @@ export function init(canvas, hooks, device = {}) {
       quality === 'rooms' ||
       waitingForKit ||
       (!!fallback && hooks.paused() && !hooks.restoreSeat?.())
-    if (fallback !== roomsOnly) {
-      fallback = roomsOnly
-      hooks.roomMode(roomsOnly, false, waitingForKit)
-      last = ''
-    }
-    let dt = Math.min((now - prev) * 0.001, 0.16)
+    const dt = Math.min((now - prev) * 0.001, 0.16)
     prev = now
     if (roomsOnly) {
+      showRooms(waitingForKit)
       advance(dt, hooks.free(), hooks.open())
       hooks.paint(now, roomAt(me.x, me.z))
       requestAnimationFrame(frame)
       return
     }
     localLife = hooks.life?.()
-    stageOpponent(hooks.opponent?.())
-    step(dt, hooks.free(), hooks.open())
-    surroundings(oldRoom)
-    if (!boot) {
-      visibleRooms(oldRoom, hooks.open())
-      boot = performance.now()
-    }
-    if (!last && pendingMaps && performance.now() - boot < 1600) {
+    if (!localLife && hooks.life) {
       requestAnimationFrame(frame)
       return
     }
-    syncTime(nowInHouse())
+    stageOpponent(hooks.opponent?.())
+    step(dt, hooks.free(), hooks.open())
+    surroundings(oldRoom)
     const pose = [
       cam.position.x,
       cam.position.z,
@@ -4844,6 +4848,23 @@ export function init(canvas, hooks, device = {}) {
       cam.rotation.y,
       cam.rotation.x,
     ].join(',')
+    if (!last) {
+      // Room controls remain usable while the first capture is being built.
+      // A guest can travel or take a seat before the original room is ready.
+      const key = [pose, hooks.open(), innerWidth, innerHeight, quality].join(',')
+      if (key !== prepared) {
+        visibleRooms(oldRoom, hooks.open())
+        prepared = key
+        boot ||= performance.now()
+      }
+      if (pendingMaps) {
+        if (performance.now() - boot >= 1600) showRooms(true)
+        if (fallback) hooks.paint(now, oldRoom)
+        requestAnimationFrame(frame)
+        return
+      }
+    }
+    syncTime(nowInHouse())
     const viewpoint = [cam.position.x, cam.position.y, cam.position.z].join(',')
     const environment = [
       hooks.open(),
@@ -4981,6 +5002,12 @@ export function init(canvas, hooks, device = {}) {
       handFrame = handKey
       previousCast = guests
       idle = now + (software ? (quality === 'print' ? 380 : water ? 108 : 145) : adaptive ? 60 : 42)
+    }
+    // Swap the backplate and controls in the same paint as the complete
+    // world. Revealing the canvas before its first draw exposes an empty frame.
+    if (fallback !== false) {
+      fallback = false
+      hooks.roomMode(false, false, false)
     }
     hooks.paint(now, roomAt(me.x, me.z), pose, cam.rotation.y, castMoved)
     requestAnimationFrame(frame)

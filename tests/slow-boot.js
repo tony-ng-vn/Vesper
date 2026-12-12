@@ -28,6 +28,17 @@ await p.route('**/materials/atelier.bin', async (route) => {
   await route.continue().catch(() => {})
   kitCompleted = true
 })
+const floor = '**/materials/arena-bake.png'
+let releaseMap,
+  requested = false
+const pendingMap = new Promise((resolve) => {
+  releaseMap = resolve
+})
+await p.route(floor, async (route) => {
+  requested = true
+  await pendingMap
+  await route.continue().catch(() => {})
+})
 const click = (s) => p.locator(s).first().click()
 const shot = (file) =>
   p.screenshot({ path: dir + '/' + file + '.jpg', quality: 93, animations: 'disabled' })
@@ -40,6 +51,8 @@ try {
   stats.controllableMs = Date.now() - start
   assert.ok(kitRequests > 0 && !kitCompleted)
   await click('#roomAccess [data-v=crown]')
+  await p.waitForSelector('#seatPlace')
+  assert.match(await p.innerText('#seatPlace'), /Chair/)
   await click('[data-v=practice]')
   await p.waitForSelector('.hand button.card')
   stats.inGameMs = Date.now() - start
@@ -81,8 +94,44 @@ try {
   await click('[data-do=reviewStep][data-v="1"]')
   assert.match(await p.innerText('.record-turn'), /You played 7/)
   await click('.chronicle [data-do=interact]')
+  await p.evaluate(() => {
+    const view = document.getElementById('view')
+    const watch = new MutationObserver(() => {
+      if (view.hidden) return
+      watch.disconnect()
+      // Sample as soon as the canvas replaces Room view, while the drawing
+      // buffer is still available. A later screenshot can miss a blank frame.
+      const gl = view.getContext('webgl2')
+      const rgb = [0.25, 0.5, 0.75].map((x) => {
+        const pixel = new Uint8Array(4)
+        gl.readPixels(view.width * x, view.height / 2, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+        return [...pixel.slice(0, 3)].join(',')
+      })
+      window.firstView = { width: view.width, height: view.height, rgb }
+    })
+    watch.observe(view, { attributes: true, attributeFilter: ['hidden'] })
+  })
   await click('[data-do=dismiss]')
+  // The model is here but one room texture is still delayed. Keep real
+  // controls and the backplate together even beyond the old 1.6 s cutoff.
+  await p.waitForSelector('#roomAccess button[data-v=crown]:visible')
+  await p.waitForTimeout(1900)
+  assert.ok(requested)
+  assert.equal(await p.isVisible('#view'), false)
+  assert.ok(await p.isVisible('#backplate'))
+  await click('#roomAccess [data-do=book]')
+  await p.waitForSelector('#filter')
+  const loadedMap = p.waitForResponse(floor)
+  releaseMap()
+  await loadedMap
+  assert.ok(await p.isVisible('#filter'), 'loading the texture interrupted the journal')
+  await p.keyboard.press('Escape')
   await p.waitForSelector('#view:visible')
+  stats.firstView = await p.evaluate(() => window.firstView)
+  assert.equal(stats.firstView.width, 1024)
+  assert.equal(stats.firstView.height, 660)
+  assert.ok(new Set(stats.firstView.rgb).size > 1, 'uniform first canvas')
+  assert.equal(await p.isVisible('#backplate'), false)
   await p.waitForSelector('#focus [data-do=interact]:visible')
   assert.match(await p.innerText('#focus'), /Crown & Ash/)
   assert.equal(await p.innerText('#status'), 'Exploring')
@@ -99,6 +148,7 @@ try {
   throw e
 } finally {
   release()
+  releaseMap()
   writeFileSync(dir + '/report.json', JSON.stringify({ stats, errors }, null, 2))
   await browser.close()
 }
