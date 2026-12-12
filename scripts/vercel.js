@@ -30,7 +30,7 @@ writeFileSync(
   'dist/index.html',
   readFileSync('public/index.html', 'utf8')
     .replace('<html lang="en">', '<html lang="en" data-host="vercel">')
-    .replace('/socket.io/socket.io.js', '/lib/socket.io.min.js'),
+    .replace('/socket.io/socket.io.min.js', '/lib/socket.io.min.js'),
 )
 for (const name of ['materials', 'lessons'])
   cpSync('public/' + name, 'dist/' + name, { recursive: true })
