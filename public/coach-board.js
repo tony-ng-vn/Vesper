@@ -1,6 +1,7 @@
 // Spatial tactics and route proofs. A board tip receives no future
 // state or opposing hand, even for a masked or cooperative position.
 import { cellName as square } from './patterns.js'
+import { ledgerMoves } from './ledger.js'
 import { fenceMoves } from './fence.js'
 import { lanternPlan } from './lantern.js'
 import { fiveThreats, lightPlan, pathPairing } from './deduction.js'
@@ -776,6 +777,34 @@ function lights(b, k, cap) {
         word(plan.length, 'press', 'presses') +
         '.'
 }
+// The final personal total can be a poor guide. Even the seventh pick
+// chooses which row and column the opponent may use to finish.
+function ledgerReply(b, k, i) {
+  const plan = ledgerMoves(b.cells, squares(b), b.score, i, b.round)
+  if (!plan || b.round === 8) return ''
+  const selected = plan.choices.find((m) => m.id === k)
+  const best = plan.choices.find((m) => m.score === plan.best)
+  if (!selected) return ''
+  const cell = (n) => square(n, 5)
+  const better = (m) =>
+    cell(m.id) + (m.score ? ' lets you force a win.' : ' guarantees at least a draw.')
+  const reply = (m) =>
+    cell(m.id) +
+    ' lets your rival ' +
+    (m.score ? 'force a win' : 'hold a draw') +
+    (m.reply == null ? '' : ' by replying at ' + cell(m.reply)) +
+    '.'
+  if (selected.score < plan.best) return reply(selected) + ' ' + better(best)
+  if (b.round === 7) {
+    const higher = plan.choices.find(
+      (m) =>
+        m.score < selected.score && +b.cells[m.id] > +b.cells[k] && b.score[i] + +b.cells[m.id] <= 25,
+    )
+    if (higher) return better(selected) + ' Taking more at ' + reply(higher)
+  }
+  return ''
+}
+
 // The third pick leaves one personal turn. A reply can force every tile
 // above the remaining budget, even when affordable tiles exist elsewhere.
 function ledgerFinish(b, k, seat) {
@@ -986,7 +1015,9 @@ export function boardLesson(game, b, k, i, after, previous, complete) {
     }
     case 'ledger': {
       const finish = ledgerFinish(b, k, i)
-      if (finish) return finish
+      if (finish && b.round < 7) return finish
+      const reply = ledgerReply(b, k, i)
+      if (reply || finish) return reply || finish
       const score = b.score[i] + Number(b.cells[k]),
         left = 4 - Math.ceil(b.round / 2)
       if (score > 25) return 'This pick brought the total to ' + score + ', above the limit of 25.'
