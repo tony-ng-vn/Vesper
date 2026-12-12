@@ -12,6 +12,7 @@ const inside = (n, x, y) => x >= 0 && x < n && y >= 0 && y < n
 function structure(n) {
   if (plans.has(n)) return plans.get(n)
   const slots = range(n * n),
+    rows = [],
     lines = slots.map(() => []),
     adj = slots.map(() => []),
     goal = n === 5 ? 4 : 5
@@ -21,23 +22,27 @@ function structure(n) {
     for (const [dx, dy] of axes) {
       if (inside(n, x + (goal - 1) * dx, y + (goal - 1) * dy)) {
         const line = range(goal).map((d) => k + d * (dx + n * dy))
-        for (const j of line) lines[j].push(line)
+        for (const j of line) lines[j].push(rows.length)
+        rows.push(line)
       }
       if (!dx || !dy)
         for (const sign of [1, -1])
           if (inside(n, x + dx * sign, y + dy * sign)) adj[k].push(k + sign * (dx + n * dy))
     }
   }
-  const graph = { slots, lines, adj, goal }
+  const center = (n - 1) / 2
+  const middle = slots.map((k) => Math.hypot((k % n) - center, Math.floor(k / n) - center) * 0.58)
+  const graph = { slots, rows, lines, adj, goal, middle }
   plans.set(n, graph)
   return graph
 }
 
 function line(v, { prior, expert, relaxed }) {
   const n = v.cols,
-    { lines, goal } = structure(n),
+    plan = structure(n),
+    { rows, goal, middle } = plan,
     stack = v.id === 'stack'
-  if (stack && expert) return highGround(v, lines)
+  if (stack && expert) return highGround(v, plan)
   const b = tiles(v).map((x) => (x ? stones.indexOf(x[0]) : -1))
   if (v.id === 'blind') {
     // The decorative sigil is not an ownership marker. Only use observed
@@ -45,44 +50,53 @@ function line(v, { prior, expert, relaxed }) {
     for (let k = 0; k < b.length; k++) if (v.cells[k].text) b[k] = 2
     for (const [k, i] of prior.slice(expert ? 0 : relaxed ? -8 : -18)) b[k] = i
   }
-  const center = (n - 1) / 2
-  function estimate(k, seat) {
-    let score = 0,
-      single = -1,
-      double = false
-    for (const group of lines[k]) {
-      let ours = 0,
-        gap = -1,
-        blocked = false
-      for (const j of group)
-        if (j !== k) {
-          if (b[j] === seat) ours++
-          else if (b[j] === -1) gap = j
-          else {
-            blocked = true
-            break
-          }
-        }
-      if (blocked) continue
-      if (ours === goal - 1) return 1e7
-      if (ours === goal - 2) {
-        if (single >= 0 && single !== gap) double = true
-        single = gap
-        score += 500
-      } else score += ours === goal - 3 ? 34 : ours ? 4 : 0.6
-    }
-    return score + (double ? 22000 : 0)
+  // Read each potential winning line once. Add its contribution in the same
+  // order to every candidate that can use it, for either player. For a
+  // two-move threat track the other gap to distinguish a fork from an
+  // overlap that can be blocked with a single reply.
+  const stride = b.length
+  const scores = new Float64Array(stride * 2)
+  const gaps = new Int16Array(stride * 2).fill(-1)
+  function add(index, owned, gap) {
+    if (scores[index] === 1e7) return
+    if (owned === goal - 1) scores[index] = 1e7
+    else if (owned === goal - 2) {
+      if (gaps[index] === -1) gaps[index] = gap
+      else if (gaps[index] !== gap) gaps[index] = -2
+      scores[index] += 500
+    } else scores[index] += owned === goal - 3 ? 34 : owned ? 4 : 0.6
   }
+  rows: for (const row of rows) {
+    let own = 0,
+      other = 0,
+      spaces = 0
+    for (let i = 0; i < goal; i++) {
+      const k = row[i],
+        x = b[k]
+      if (x < 0) spaces += k
+      else if (x === 2) continue rows
+      else if (x === v.seat) own++
+      else other++
+    }
+    if (own && other && (!stack || other > 1)) continue
+    for (let i = 0; i < goal; i++) {
+      const k = row[i],
+        empty = b[k] === -1
+      if (!empty && (!stack || b[k] === v.seat)) continue
+      const rivals = other - Number(!empty)
+      const gap = spaces - (empty ? k : 0)
+      if (!rivals) add(k, own, gap)
+      if (!own) add(k + stride, rivals, gap)
+    }
+  }
+  const threat = (i) => scores[i] + (gaps[i] === -2 && scores[i] !== 1e7 ? 22000 : 0)
   return best(
     ids(v),
     (k) => {
-      const attack = estimate(k, v.seat),
-        cover = b[k] < 0 ? estimate(k, 1 - v.seat) : 0
-      const middle = Math.hypot((k % n) - center, Math.floor(k / n) - center)
-      // If a stack already belongs to the rival it cannot be their next
-      // destination. Covering it can still remove the base of another threat.
-      const removal = stack && b[k] >= 0 ? Math.min(400, estimate(k, 1 - v.seat) * 0.68) : 0
-      return attack + cover * (expert ? 0.9 : 0.76) + removal - middle * 0.58
+      const defense = threat(k + stride)
+      // A rival cannot cover its own stone, but removing it can stop a line.
+      const cover = stack && b[k] >= 0 ? Math.min(400, defense * 0.68) : defense * (expert ? 0.9 : 0.76)
+      return threat(k) + cover - middle[k]
     },
     expert ? 0.95 : 2.6,
   )
@@ -98,13 +112,10 @@ const stackStrength = Int32Array.from(range(625), (n) => {
   const reward = [0, 3, 32, 250, 1e7]
   return (y ? 0 : reward[a] + x * 13) - (x ? 0 : reward[b] + y * 13)
 })
-function highGround(v, lines) {
+function highGround(v, { slots, rows: unique, lines: byCell }) {
   const tops = v.cells.map((c) => (c.text ? stones.indexOf(c.text[0]) : -1))
   const height = v.cells.map((c) => +c.text[1] || 0),
     own = v.seat
-  const slots = range(25),
-    unique = Array.from(new Set(lines.flat()))
-  const byCell = lines.map((group) => group.map((row) => unique.indexOf(row)))
   const weights = (seat, h) => (seat === -1 ? 0 : seat === own ? (h === 3 ? 26 : 1) : h === 3 ? 130 : 5)
   const counts = unique.map((row) => sum(row.map((j) => weights(tops[j], height[j]))))
   // Encode visible counts and locked counts separately as four base-five digits.
@@ -332,13 +343,18 @@ const pits = [0, 1, 2, 3, 7, 11, 15, 14, 13, 12, 8, 4]
 function sow(v, { expert }) {
   const b = pits.map((k) => +v.cells[k].text)
   function turn(board, k, depth, alpha, beta) {
+    let seeds = board[k]
+    // Only the landing pit contributes at the leaf. Account for a complete
+    // lap landing back in the newly emptied pit, without copying the board.
+    if (depth === 1) {
+      const last = (k + seeds) % 12
+      return (last === k ? 0 : board[last]) + Math.ceil(seeds / 12)
+    }
     const next = board.slice()
-    let seeds = next[k]
     next[k] = 0
     while (seeds--) next[(k = (k + 1) % 12)]++
     const score = next[k]
     next[k] = 0
-    if (depth === 1) return score
     let response = -Infinity
     for (let j = 0; j < 12; j++)
       if (next[j]) {
@@ -359,30 +375,49 @@ const boxes = range(9)
 const adjacentBox = edges.map((_, i) => boxes.filter((mask) => mask & (1 << i)))
 function fence(v, { expert }) {
   const options = ids(v).map((k) => (k - 1) / 2)
-  const mask = sum(options.map((k) => 1 << k))
-  const endgame = options.length <= (expert ? 13 : 10)
-  const memo = new Map()
+  if (options.length > (expert ? 13 : 10)) {
+    const mask = sum(options.map((k) => 1 << k))
+    return edges[
+      best(options, (k) => {
+        const next = mask ^ (1 << k)
+        let scored = 0,
+          gifts = 0
+        for (const box of adjacentBox[k]) {
+          const open = box & next
+          if (!open) scored++
+          else if (!(open & (open - 1))) gifts++
+        }
+        return scored ? 10 * scored + gifts : -gifts
+      })
+    ]
+  }
+
+  // Only open edges matter. Renumber them in action order so all at most
+  // 8192 endgames fit in a small contiguous table. Removing a bit always
+  // leaves a smaller index, so the continuation is already solved.
+  const local = options.map((k) =>
+    adjacentBox[k].map((box) =>
+      options.reduce((mask, j, i) => (box & (1 << j) ? mask | (1 << i) : mask), 0),
+    ),
+  )
+  const full = (1 << options.length) - 1
+  const value = new Int8Array(full + 1)
   function evaluate(state, k) {
     const next = state ^ (1 << k)
-    let scored = 0,
-      gifts = 0
-    for (const box of adjacentBox[k]) {
-      const open = box & next
-      if (!open) scored++
-      else if (!(open & (open - 1))) gifts++
-    }
-    if (!endgame) return scored ? 10 * scored + gifts : -gifts
-    if (!next) return scored
-    // A closure leaves the drawing hand with the same player.
-    if (!memo.has(next)) {
-      let value = -Infinity
-      for (let bits = next; bits; bits &= bits - 1)
-        value = Math.max(value, evaluate(next, 31 - Math.clz32(bits & -bits)))
-      memo.set(next, value)
-    }
-    return scored ? scored + memo.get(next) : -memo.get(next)
+    const sides = local[k]
+    const scored = Number(!(sides[0] & next)) + Number(sides.length === 2 && !(sides[1] & next))
+    // Completing a box keeps the turn, even on a double closure.
+    return scored ? scored + value[next] : -value[next]
   }
-  return edges[best(options, (k) => evaluate(mask, k))]
+  for (let state = 1; state < full; state++) {
+    let score = -10
+    for (let bits = state; bits; bits &= bits - 1) {
+      const k = 31 - Math.clz32(bits & -bits)
+      score = Math.max(score, evaluate(state, k))
+    }
+    value[state] = score
+  }
+  return edges[options[best(range(options.length), (k) => evaluate(full, k))]]
 }
 
 const cubeMemo = new Map()
