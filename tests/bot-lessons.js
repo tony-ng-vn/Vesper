@@ -1,13 +1,13 @@
 // Inspect decisions, replay lessons and opt-in exports using synthetic matches only.
 // Inputs are real rule projections, including the acting seat’s own clues.
+import { hash, keyed, options } from '../scripts/bot-tools.js'
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
 import { openSync, closeSync, writeFileSync } from 'node:fs'
 import { start, games, active, view, bot } from '../server/games.js'
 import { beginRecord, recordMove, completeRecord, decisions, playerRecord } from '../server/records.js'
 import { coach } from '../public/coach.js'
 import { lesson } from '../public/patterns.js'
-const opt = Object.fromEntries(process.argv.slice(2).map((k) => k.slice(2).split('=')))
+const opt = options()
 const seed = Number(opt.seed || 345029),
   trials = Number(opt.trials || 12)
 const ids = Object.keys(games).filter((k) => !opt.games || opt.games.split(',').includes(k))
@@ -16,11 +16,7 @@ assert(Number.isSafeInteger(seed) && Number.isSafeInteger(trials) && trials > 0 
 assert(skills.every((s) => ['relaxed', 'house', 'expert'].includes(s)))
 // Create a fresh synthetic-only corpus. Never read a save, account or archive.
 const sampleFile = opt.samples ? openSync(opt.samples, 'wx', 0o600) : null
-const hash = (x) => createHash('sha256').update(JSON.stringify(x)).digest('hex')
-const stream = (...args) => {
-  let n = parseInt(hash([seed, ...args]).slice(0, 8), 16)
-  return () => ((n = (Math.imul(n, 1664525) + 1013904223) | 0) >>> 0) / 4294967296
-}
+const stream = (...args) => keyed([seed, ...args])
 const names = ['Mara', 'Silas', 'Rook', 'Juno', 'Iris', 'Mercer', 'Noor', 'Edda']
 function audit(v, choice, row, seen, visited) {
   const k = +choice

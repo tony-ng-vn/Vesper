@@ -3,11 +3,12 @@
 // In preview mode use actual encrypted receipts and verify recovery.
 import { writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
+import { cpu, stream, options } from '../scripts/bot-tools.js'
 import assert from 'node:assert/strict'
 import { house, emptyHouse } from '../server/network.js'
 import { receipts } from '../server/vault.js'
 import { createSeason } from '../server/survival.js'
-const opt = Object.fromEntries(process.argv.slice(2).map((k) => k.slice(2).split('=')))
+const opt = options()
 const rounds = Number(opt.rounds || 8),
   mode = opt.mode || 'worker',
   games = (opt.games || 'goats,mill,five,blind,crown,stairs').split(',')
@@ -19,13 +20,8 @@ const digest = createHash('sha256'),
   reports = {}
 const [realRandom, realNow] = [Math.random, Date.now]
 let now = Date.UTC(2026, 11, 12, 18)
-function cpu() {
-  const { user, system } = process.threadCpuUsage()
-  return user + system
-}
 function run(id, r) {
-  let seed = 29997 + r
-  Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) | 0) >>> 0) / 4294967296
+  Math.random = stream(29997 + r)
   let db = emptyHouse(),
     sockets = new Map(),
     h = house(db, sockets, vault, worker, mode === 'local' ? () => {} : undefined),

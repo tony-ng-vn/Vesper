@@ -1,5 +1,6 @@
 // Seeded in-process dealer workload. No listener, real account, storage,
 // browser or network transport. Every recorded decision must still resolve.
+import { cpu, stream, options } from '../scripts/bot-tools.js'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -7,7 +8,7 @@ import { house, emptyHouse } from '../server/network.js'
 import { games, catalog, start } from '../server/games.js'
 import { beginRecord } from '../server/records.js'
 import { createSeason } from '../server/survival.js'
-const opt = Object.fromEntries(process.argv.slice(2).map((x) => x.slice(2).split('=')))
+const opt = options()
 const seed = +(opt.seed || 619831),
   trials = +(opt.trials || 6),
   waves = +(opt.waves || 48)
@@ -17,17 +18,7 @@ const competitive = selected.filter((g) => !g.solo && !g.coop)
 assert(selected.length && Number.isSafeInteger(seed) && trials > 0 && waves > 0)
 const saved = [Date.now, Math.random]
 let now = Date.UTC(2026, 11, 12, 18)
-const random = (key) => {
-  let state = seed ^ key
-  return () => {
-    state = (Math.imul(state, 1664525) + 1013904223) | 0
-    return (state >>> 0) / 4294967296
-  }
-}
-const cpu = () => {
-  const { user, system } = process.threadCpuUsage()
-  return user + system
-}
+const random = (key) => stream(seed ^ key)
 const probes = new Map()
 let views = 0
 function measure(label, fn, warm = false) {

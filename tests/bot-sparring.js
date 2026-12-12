@@ -3,14 +3,14 @@
 // For an existing checkout: --reference=../baseline/server/bots.js
 // --trials=24 --games=small,veil --seed=924701 --opponents=house,expert,uniform,pressure
 // --output=after.json --compare=before.json
+import { hash, keyed, options } from '../scripts/bot-tools.js'
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
-import { createHash } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
 import { start, play, view, catalog, active } from '../server/games.js'
 import { decide } from '../server/bots.js'
 
-const opt = Object.fromEntries(process.argv.slice(2).map((x) => x.slice(2).split('=')))
+const opt = options()
 const reference = opt.reference ? (await import(pathToFileURL(opt.reference))).decide : decide
 const games = catalog().filter((g) => !opt.games || opt.games.split(',').includes(g.id))
 const trials = +(opt.trials || 8),
@@ -22,18 +22,11 @@ assert(Number.isSafeInteger(seed) && Number.isSafeInteger(trials) && trials > 0 
 assert(
   skillNames.includes(skill) && peers.every((k) => [...skillNames, 'uniform', 'pressure'].includes(k)),
 )
-const hash = (x) => createHash('sha256').update(JSON.stringify(x)).digest('hex')
 const roster = ['Mara', 'Silas', 'Rook', 'Juno', 'Iris', 'Mercer', 'Noor', 'Edda']
 const sum = (a) => a.reduce((x, y) => x + y, 0)
 const mean = (a) => sum(a) / a.length
 const fmt = (x) => +x.toFixed(4)
-function stream(...args) {
-  let n = parseInt(hash([seed, ...args]).slice(0, 8), 16)
-  return () => {
-    n = (Math.imul(n, 1664525) + 1013904223) | 0
-    return (n >>> 0) / 4294967296
-  }
-}
+const stream = (...args) => keyed([seed, ...args])
 const pick = (a) => a[Math.floor(Math.random() * a.length)]
 function spar(v, role, prior, lastPair) {
   if (skillNames.includes(role)) return reference(v, role, prior, lastPair)
@@ -96,7 +89,7 @@ function match(g, role, sample, focal) {
     const last = s.id === 'pact' ? s.history : undefined
     const action = i === focal ? decide(v, skill, s.recalled, last) : spar(v, role, s.recalled, last)
     Math.random = deal
-    assert.ok(play(s, i, action), JSON.stringify([g.id, role, sample, focal, i, action]))
+    if (!play(s, i, action)) assert.fail(JSON.stringify([g.id, role, sample, focal, i, action]))
     if (i === focal) opening ??= action
     trace.push([i, action])
   }

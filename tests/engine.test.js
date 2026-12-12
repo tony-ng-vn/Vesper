@@ -2,6 +2,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { games, bot, view, active, play, start, pick } from '../server/games.js'
 import { tables, route } from '../public/plan.js'
+import { solveSeven, withRandom } from './fixtures.js'
+import { keyed } from '../scripts/bot-tools.js'
+
 test('all registered games and hidden vault reachable', () => {
   for (let id in games)
     assert.ok(
@@ -11,31 +14,34 @@ test('all registered games and hidden vault reachable', () => {
   for (let t of tables) assert.ok(route({ x: 0, z: 7 }, t, t.radius + 1.54, true).length, t.id)
 })
 for (let id in games)
-  test('legal games terminate / ' + id, () => {
-    for (let run = 0; run < 10; run++) {
-      let s = start(id)
-      for (let j = 0; j < 560 && !s.over; j++) {
-        let i = active(s, 0) ? 0 : 1
-        assert.ok(active(s, i))
-        let data = view(s, i)
-        assert.ok(data.actions.length > 0, JSON.stringify(s))
-        let a =
-          id === 'seven'
-            ? solveSeven(s)
-            : run % 2 === 0
-              ? bot(s, i)
-              : pick(
-                  data.actions.filter(
-                    (a) => a.id !== 'back' && a.id !== 'undo' && a.id !== 'reset' && a.id !== 'shuffle',
-                  ),
-                ).id
-        assert.ok(play(s, i, a), JSON.stringify({ a, s }))
+  test('legal games terminate / ' + id, () =>
+    withRandom(keyed([process.env.VESPER_TEST_SEED || '20261212', id]), () => {
+      for (let run = 0; run < 10; run++) {
+        let s = start(id)
+        for (let j = 0; j < 560 && !s.over; j++) {
+          let i = active(s, 0) ? 0 : 1
+          assert.ok(active(s, i))
+          let data = view(s, i)
+          if (!data.actions.length) assert.fail(JSON.stringify(s))
+          let a =
+            id === 'seven'
+              ? solveSeven(s)
+              : run % 2 === 0
+                ? bot(s, i)
+                : pick(
+                    data.actions.filter(
+                      (a) =>
+                        a.id !== 'back' && a.id !== 'undo' && a.id !== 'reset' && a.id !== 'shuffle',
+                    ),
+                  ).id
+          if (!play(s, i, a)) assert.fail(JSON.stringify({ a, s }))
+        }
+        if (!s.over) assert.fail(JSON.stringify(s))
+        assert.ok([-1, 0, 1].includes(s.winner))
+        assert.ok(s.score.every(Number.isFinite))
       }
-      assert.ok(s.over, JSON.stringify(s))
-      assert.ok([-1, 0, 1].includes(s.winner))
-      assert.ok(s.score.every(Number.isFinite))
-    }
-  })
+    }),
+  )
 test('sealed moves are private, immutable and scored correctly', () => {
   let s = start('crown')
   let before = JSON.stringify(view(s, 1))
@@ -72,13 +78,3 @@ test('Morris allows changing a selection without spending a turn', () => {
   assert.equal(s.from, null)
   assert.equal(s.b[0], 0)
 })
-
-// Independent construction of an odd-order square, then a permutation by swaps.
-function solveSeven(s) {
-  let target = seq49.map(
-    (k) => 1 + 7 * ((Math.floor(k / 7) + k - 3 + 7) % 7) + ((Math.floor(k / 7) + 2 * k + 1) % 7),
-  )
-  let j = target.findIndex((v, k) => s.b[k] !== v)
-  return String(s.first == null ? j : s.b.indexOf(target[j]))
-}
-const seq49 = Array.from({ length: 49 }, (_, i) => i)

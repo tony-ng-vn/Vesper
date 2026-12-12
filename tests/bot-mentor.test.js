@@ -9,6 +9,7 @@ import {
   completeRecord,
 } from '../server/records.js'
 import { coach } from '../public/coach.js'
+import { atRoll } from './fixtures.js'
 
 const users = { left: {}, right: {} }
 function match(id, names) {
@@ -19,15 +20,6 @@ function match(id, names) {
 function tip(m, n = -1) {
   const r = playerRecord(completeRecord('test', m, users), 'left')
   return coach(r, r.events.at(n), n)
-}
-function fixed(draw, fn) {
-  const original = Math.random
-  Math.random = () => draw
-  try {
-    return fn()
-  } finally {
-    Math.random = original
-  }
 }
 
 test('Twins remembers completed public flips only, even after the six-row clue list has moved on', () => {
@@ -61,14 +53,14 @@ test('Relaxed opponents act on a forced public clue and avoid an empty Oracle qu
   h.target = 35
   assert.ok(play(h, 0, '0'))
   assert.equal(
-    fixed(0, () => bot(h, 1, 'relaxed')),
+    atRoll(0, () => bot(h, 1, 'relaxed')),
     '35',
   )
   const o = match('oracle')
   o.s.possible[0] = [2, 4, 8, 10]
   o.s.secret[1] = 8
   for (const draw of [0, 0.3, 0.75, 0.99]) {
-    const move = fixed(draw, () => bot(o.s, 0, 'relaxed'))
+    const move = atRoll(draw, () => bot(o.s, 0, 'relaxed'))
     assert.ok(['q0', 'q3'].includes(move))
   }
   assert.ok(recordMove(o, 0, 'q1', 'human'))
@@ -79,11 +71,11 @@ test('House Covenant residents differ on opening trust and cover a last-round le
   const bold = match('pact', ['Sable', 'Rook'])
   const careful = match('pact', ['Iris', 'Rook'])
   assert.equal(
-    fixed(0.24, () => bot(bold.s, 0, 'house')),
+    atRoll(0.24, () => bot(bold.s, 0, 'house')),
     '1',
   )
   assert.equal(
-    fixed(0.24, () => bot(careful.s, 0, 'house')),
+    atRoll(0.24, () => bot(careful.s, 0, 'house')),
     '0',
   )
   for (let j = 0; j < 5; j++) {
@@ -111,7 +103,7 @@ test('Gold Standard can counter a steady low bid but cannot see a sealed change 
     assert.ok(recordMove(m, 0, j < 2 ? '1' : '0', 'human'))
     assert.ok(recordMove(m, 1, '0', 'human'))
   }
-  const next = () => fixed(0.01, () => bot(m.s, 0))
+  const next = () => atRoll(0.01, () => bot(m.s, 0))
   assert.equal(next(), '1')
   assert.ok(recordMove(m, 1, '4', 'human'))
   assert.equal(next(), '1')

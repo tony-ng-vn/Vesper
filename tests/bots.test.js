@@ -1,66 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { active, bot, catalog, play, start, view } from '../server/games.js'
-import { decide } from '../server/bots.js'
+import { bot, catalog, play, start, view } from '../server/games.js'
 import { solveQuestion } from '../server/bots-puzzles.js'
 import { mixture } from '../server/bots-mix.js'
 import { openings, reply, training as crownTraining } from '../server/bots-crown.js'
 import { bellPolicy, training as bellsTraining } from '../server/bots-bells.js'
+import { seeded } from './fixtures.js'
+
 const levels = ['relaxed', 'house', 'expert']
-function seeded(seed, fn) {
-  const original = Math.random
-  let state = seed
-  Math.random = () => {
-    state = (Math.imul(1664525, state) + 1013904223) | 0
-    return (state >>> 0) / 4294967296
-  }
-  try {
-    return fn()
-  } finally {
-    Math.random = original
-  }
-}
-test('Every policy chooses legal actions directly in all 61 games, even during multi-step turns', () => {
-  for (const level of levels)
-    seeded(20261212, () => {
-      for (const { id } of catalog()) {
-        const s = start(id)
-        s.skill = level
-        for (let j = 0; j < 650 && !s.over; j++) {
-          const i = active(s, 0) ? 0 : 1,
-            v = view(s, i),
-            snapshot = JSON.stringify(s)
-          const choice = decide(v, level, s.recalled, s.id === 'pact' ? s.history : undefined)
-          assert.equal(JSON.stringify(s), snapshot, id)
-          assert.equal(v.skill, level)
-          assert.ok(
-            v.actions.some((a) => a.id === choice),
-            JSON.stringify([level, id, i, choice, v]),
-          )
-          assert.ok(play(s, i, choice), id)
-        }
-        assert.ok(s.over, id)
-        if (
-          [
-            'cube',
-            'relay',
-            'eclipse',
-            'maze',
-            'order',
-            'cipher',
-            'lock',
-            'tour',
-            'seven',
-            'route',
-            'constellation',
-          ].includes(id)
-        ) {
-          if (id === 'cube' && level === 'expert') assert.equal(s.score[0], s.score[1])
-          if (id !== 'cube') assert.equal(s.winner, 0, id)
-        }
-      }
-    })
-})
 test('A sealed action and its label survive a save privately, with no effect on a rival policy', () => {
   seeded(2001, () => {
     for (const { id } of catalog()) {

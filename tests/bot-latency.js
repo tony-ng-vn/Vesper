@@ -3,31 +3,19 @@
 // Default full matches, --fixed warmed positions, or --burst=mixed|sealed for 100 seats.
 // Optional --seed=283103 --trials=8 --skills=expert,house,relaxed --games=five,crown
 // A policy, its opponent and the deal never share a random stream.
+import { cpu, hash, keyed as random, options } from '../scripts/bot-tools.js'
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { start, play, active, catalog, bot, view } from '../server/games.js'
 
-const args = Object.fromEntries(process.argv.slice(2).map((x) => x.replace(/^--/, '').split('=')))
+const args = options()
 const games = catalog().filter((g) => !args.games || args.games.split(',').includes(g.id))
 const trials = Number(args.trials || 8),
   seed = Number(args.seed || 283103)
 const profiles = (args.skills || 'expert,house,relaxed').split(',')
 assert(Number.isSafeInteger(trials) && trials > 0 && Number.isSafeInteger(seed) && games.length)
 assert(profiles.every((p) => ['expert', 'house', 'relaxed'].includes(p)))
-const hash = (x) => createHash('sha256').update(JSON.stringify(x)).digest('hex')
-function random(key) {
-  let n = parseInt(hash(key).slice(0, 8), 16)
-  return () => {
-    n = (Math.imul(n, 1664525) + 1013904223) | 0
-    return (n >>> 0) / 4294967296
-  }
-}
 const names = ['Mara', 'Silas', 'Noor', 'Rook', 'Perrin', 'Sol', 'Edda', 'Juno']
-const cpu = () => {
-  const { user, system } = process.threadCpuUsage()
-  return user + system
-}
 const summary = (a) => {
   const wall = a.map((v) => v.wall).sort((a, b) => a - b)
   const sortedCpu = a.map((v) => v.cpu).sort((a, b) => a - b)
