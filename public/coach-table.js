@@ -638,6 +638,18 @@ export function tableLesson(game, b, id, i, after, previous, complete, round) {
       if (!Number.isInteger(need) || !face) return ''
       if (!need) return 'Your own dice alone supported this claim.'
       if (need > 3) return 'Even three matching dice across the table could not make this claim true.'
+      if (id === 'check' && amount === need && need >= 2) {
+        const opener = previous().at(-1)
+        if (
+          opener &&
+          opener.round === b.round &&
+          opener.id === String(face) &&
+          opener.before?.hint === 'No claim yet'
+        ) {
+          const support = need === 3 ? 'all three' : 'at least two'
+          return `You named ${face} without holding it. Your rival may have counted on you for one. For ${amount} × ${face} to hold, ${support} of their dice had to show ${face}.`
+        }
+      }
       // At least 1, 2 or 3 matches in three ordered rolls of fair dice.
       return (
         'This claim needed at least ' +
