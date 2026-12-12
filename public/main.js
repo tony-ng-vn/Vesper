@@ -224,11 +224,12 @@ const send = (verb, opts = {}) => {
     proposed = command
     showProposal()
     if (!synchronized || !socket.connected) {
-      toast('Reconnecting. Your move will be checked when the table returns.')
+      toast('Reconnecting. Your move will be checked when the table returns.', 'connection')
       return true
     }
   } else if (!synchronized || !socket.connected) {
-    if (verb !== 'move' && verb !== 'reviewAck') toast('Reconnecting. Please try again once connected.')
+    if (verb !== 'move' && verb !== 'reviewAck')
+      toast('Reconnecting. Please try again once connected.', 'connection')
     return false
   }
   if (['resign', 'dismiss', 'autoplay'].includes(verb)) command.key = data.match?.key
@@ -244,11 +245,13 @@ const send = (verb, opts = {}) => {
 const name = (id) => games[id]?.name || 'Sealed Gate'
 const mySeason = () => data.season?.members.find((m) => m.id === data.me.id)
 const isFree = () => !mode && talk.hidden && !film.open
-function toast(msg) {
-  $('#toast').textContent = msg
-  $('#toast').classList.add('visible')
+function toast(msg, source) {
+  const el = $('#toast')
+  el.toggleAttribute('data-reconnecting', source === 'connection')
+  el.textContent = msg
+  el.classList.add('visible')
   clearTimeout(toastTime)
-  toastTime = setTimeout(() => $('#toast').classList.remove('visible'), 3300)
+  toastTime = setTimeout(() => el.classList.remove('visible'), 3300)
 }
 let soundscape
 function acousticState() {
@@ -2558,12 +2561,22 @@ socket.on('disconnect', (reason) => {
     toast('This guest is active in another tab. Use a separate browser profile for a second guest.')
   else
     reconnectNotice = setTimeout(() => {
-      if (!socket.connected) toast('Reconnecting…')
+      if (!socket.connected) toast('Reconnecting…', 'connection')
     }, 1250)
 })
 socket.on('state', (s) => {
   const restored = !synchronized
   synchronized = true
+  if (restored) {
+    // A chat or room notice may already have replaced the reconnect notice.
+    const notice = $('#toast[data-reconnecting]')
+    if (notice) {
+      clearTimeout(toastTime)
+      notice.classList.remove('visible')
+      notice.removeAttribute('data-reconnecting')
+      notice.textContent = ''
+    }
+  }
   if (Number.isFinite(s.now)) serverOffset = s.now - Date.now()
   submitPending(s)
   resuming = false

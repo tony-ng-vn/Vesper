@@ -53,11 +53,15 @@ try {
     const send = WebSocket.prototype.send
     const test = (window.delivery = { ready: false, pause: false, drop: false, actions: 0 })
     WebSocket.prototype.send = function (message) {
-      if (message === '5') test.ready = true // Engine.IO upgrade to WebSocket
+      if (message === '5') {
+        test.ready = true // Engine.IO upgrade to WebSocket
+        test.socket = this
+      }
       if (typeof message === 'string' && message.includes('"verb":"act"')) {
         test.actions++
         if (test.drop) {
           test.drop = false
+          test.ready = false
           this.close()
           return
         }
@@ -108,18 +112,87 @@ try {
   // The private review below verifies the committed count on either path.
   assert.equal(await p.evaluate(() => delivery.drop), false)
   assert.equal(await p.locator(card(2)).count(), 0)
+  assert.equal(await p.locator('#toast.visible[data-reconnecting]').count(), 0)
   await shot('card-recovered')
+
+  // Keep the reconnect notice up long enough to see it, then make sure
+  // a fresh server state also clears this message from the live region.
+  await p.waitForFunction(() => delivery.ready)
+  await p.context().setOffline(true)
+  await p.evaluate(() => {
+    delivery.ready = false
+    delivery.socket.close()
+  })
+  await p.waitForSelector('#toast.visible[data-reconnecting]')
+  assert.match(await p.innerText('#toast'), /Reconnecting/)
+  await shot('offline')
+  await p.context().setOffline(false)
+  await p.waitForFunction(() => delivery.ready)
+  await p.waitForSelector('#toast[data-reconnecting]', { state: 'detached' })
+  assert.doesNotMatch(await p.innerText('#toast'), /Reconnecting/)
+  await after(3, 5)
+  await shot('online')
   await p.tap('[data-do=confirmResign]')
   await p.tap('[data-do=resign]')
+  await p.waitForSelector('.regalia[data-phase=result] .royal-focus h3:text("Defeat")')
+  await mate.waitForSelector('.regalia[data-phase=result] .royal-focus h3:text("Victory")')
+  await shot('card-defeat')
   await p.tap('[data-do=review]')
   await p.waitForSelector('.record-turn')
   assert.match(await p.innerText('.review-nav'), /Move 1 of 2/)
   assert.match(await p.innerText('.record-turn'), /You played 7/)
   await p.tap('[data-do=reviewStep][data-v="1"]')
   assert.match(await p.innerText('.record-turn'), /You played 2/)
+  await p.tap('.chronicle [data-do=interact]')
+  for (const guest of [p, mate]) {
+    await guest.click('[data-do=dismiss]')
+    await guest.waitForSelector('#roomAccess [data-v=mill]')
+  }
+
+  // After leaving a finished match, exercise the corresponding board path.
+  // The other player can concede while our move is still in transit.
+  await p.tap('#roomAccess [data-v=mill]')
+  await p.tap('[data-v=private]')
+  const next = await p.innerText('.code')
+  await mate.goto(base + '/#join=' + next)
+  await mate.click('[data-do=acceptLink]')
+  const grid = '.inlaid[data-game=mill]'
+  await p.waitForSelector(grid + '[data-phase=turn]')
+  await mate.waitForSelector(grid + '[data-phase=waiting]')
+  assert.equal(await p.locator('.regalia, [aria-busy=true]').count(), 0)
+  await p.waitForFunction(() => delivery.ready)
+  await p.evaluate(() => (delivery.pause = true))
+  await p
+    .locator(grid + ' .cell[data-do=act]')
+    .first()
+    .tap()
+  await p.waitForSelector('.matchTitle [role=status]:text("Awaiting confirmation")')
+  assert.equal(await p.locator(busy).count(), 1)
+  assert.equal(await mate.locator('.cell[data-do=act],.cell[aria-busy=true]').count(), 0)
+  await shot('board-pending')
+  await mate.click('[data-do=confirmResign]')
+  await mate.click('[data-do=resign]')
+  await p.waitForSelector(grid + '[data-phase=result] h2:text("Victory")')
+  await mate.waitForSelector(grid + '[data-phase=result] h2:text("Defeat")')
+  assert.equal(await p.locator(busy + ',.last-play,.dealer-note').count(), 0)
+  await shot('board-victory')
+  await p.tap('[data-do=dismiss]')
+  await p.tap('#roomAccess [data-v=crown]')
+  await p.tap('[data-v=practice]')
+  await p.waitForSelector(card(7))
+  // Deliver the old packet after a new table has opened. Confirm a fresh
+  // move still works and the previous board cannot mark the new hand.
+  await p.evaluate(() => delivery.release())
+  await p.tap(card(7))
+  await after(2, 6)
+  assert.equal(await p.locator('.inlaid, .ivory.sealed').count(), 0)
+  await shot('fresh-hand')
+  await p.tap('[data-do=confirmResign]')
+  await p.tap('[data-do=resign]')
+  for (const guest of [p, mate]) await guest.click('[data-do=dismiss]')
   assert.deepEqual(errors, [])
   console.log(
-    'Confirmed two moves after one withheld action, a conflicting tap, a rules detour and one dropped connection.',
+    'Confirmed two moves, a conflicting tap, a rules detour, a dropped connection, a late board move and a fresh table.',
   )
 } catch (e) {
   console.error(errors, (await p.innerText('body')).slice(-500))

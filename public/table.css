@@ -4806,3 +4806,103 @@ body.still #modal,
 body.still #modal > .panel {
   backdrop-filter: none;
 }
+
+/* The dealer borrows the empty ledger until the first play is recorded. */
+.inlaid .seatBottom .logs > .dealer-note {
+  color: #f1ddb3;
+  text-wrap: pretty;
+}
+.inlaid .dealer-note::before {
+  content: '';
+  display: inline-block;
+  width: 0.47em;
+  height: 0.47em;
+  margin: 0 0.68em 0.11em 0.14em;
+  transform: rotate(45deg);
+  background: linear-gradient(120deg, #fff0bd, #ba8640);
+}
+.inlaid .last-play {
+  color: #fff1d4;
+  font: 500 clamp(16px, 2.6dvh, 25px) / 1.3 VesperSerif, serif;
+  text-align: center;
+  text-wrap: balance;
+  max-width: 92%;
+  overflow-wrap: anywhere;
+}
+.inlaid .last-play small {
+  display: block;
+  margin-bottom: 0.45em;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #ffdfa2;
+  font: 500 clamp(12px, 1.8dvh, 16px) VesperUI, sans-serif;
+}
+@media (max-height: 600px) {
+  .inlaid .last-play small {
+    display: none;
+  }
+  .inlaid .last-play {
+    max-width: 100%;
+    font-size: 14px;
+  }
+}
+
+/* Keep the score medallions and captions on one baseline. In the stacked
+   portrait layout the local seat says “You”, so its neighbour has more room. */
+@media (max-width: 640px) and (orientation: portrait) and (min-height: 546px) {
+  #modal .inlaid .score:not(.group) .rival:only-child {
+    max-width: 100%;
+  }
+  #modal .inlaid:not([data-game='bingo']) .score:not(.group) .rival + .rival {
+    max-width: 65%;
+  }
+  #modal .inlaid:not([data-game='bingo']) .score:not(.group) .rival {
+    font-size: clamp(14px, 4.2vw, 18px);
+  }
+}
+@media (min-height: 650px) {
+  .inlaid .seatBottom .logs {
+    height: 2lh;
+  }
+}
+.inlaid .grid.lights .cell.glowing {
+  color: #67320e;
+}
+.inlaid .grid.lights .cell .imprint {
+  width: 42%;
+  height: 42%;
+}
+.inlaid[data-game='seven'] .grid.question .cell:not(.lit) {
+  color: #251506;
+}
+/* Preserve the board proportions on short screens, but make use of spare
+   width/height on larger phones and fit seven bids to one row. */
+@media (min-height: 760px) {
+  #modal .inlaid[data-game='doubt'] .hand .move {
+    min-height: 44px;
+  }
+}
+@media (min-width: 375px) and (max-width: 640px) and (min-height: 760px) and (orientation: portrait) {
+  #modal .inlaid .quiz .hand .move,
+  #modal .inlaid:is([data-game='word'], [data-game='flags']) .hand .move,
+  #modal .inlaid.auction .hand .move,
+  #modal .inlaid:is([data-game='claim'], [data-game='lock'], [data-game='cipher'], [data-game='order']) .hand .move,
+  #modal .inlaid[data-game='weights'] .hand .indexed {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  #modal .inlaid:is(.auction, [data-game='weights'], [data-game='difference']) .hand {
+    column-gap: clamp(2px, calc(13vw - 47px), 6px);
+  }
+  #modal .inlaid[data-game='oracle'] .hand .move {
+    min-height: 44px;
+  }
+  #modal .inlaid:is([data-game='mill'], [data-game='fence']) .felt .grid {
+    --sz: clamp(44px, 11.15vw, 62px);
+  }
+}
+@media (max-width: 420px) and (min-height: 546px) and (max-height: 650px) {
+  #modal .inlaid[data-phase='result'] .felt .grid.lineGame {
+    --sz: min(calc(40dvh / var(--rows)), calc(78vw / var(--n)), 60px);
+  }
+}

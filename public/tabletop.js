@@ -267,7 +267,7 @@ function board(grid, m, actionFace, previous) {
       if (id === 'blind' && /[◆✦✤✧]/.test(text)) el.classList.add('sigil')
     }
     if (id === 'sow' && text) {
-      name = text + ' seeds'
+      name = text + (text === '1' ? ' seed' : ' seeds')
       el.classList.add('seedbed')
       const seeds = part('span', 'grain')
       for (let i = 0; i < Number(text); i++) {
@@ -298,6 +298,15 @@ function board(grid, m, actionFace, previous) {
       el.classList.add('face-down')
     }
     if (text === '○' || text === '●') name = text === '○' ? 'Ivory stone' : 'Dark stone'
+    if (id === 'relay' || id === 'eclipse') {
+      if (text === '☀') stamp(el, text)
+      name = text === '☀' ? 'Lit' : 'Unlit'
+      el.setAttribute('aria-pressed', String(text === '☀'))
+    }
+    if (id === 'seven' && valid) {
+      name = 'Tile ' + text
+      el.setAttribute('aria-pressed', String(!!entry.lit))
+    }
     if (!name && !text && valid) name = 'Empty'
     if (name) el.setAttribute('aria-label', cellName(k, n) + ' ' + name)
   }
@@ -517,7 +526,7 @@ function waiting(felt, m, actionFace) {
   const rack = back.parentElement
   if (m.sealedLabel == null) {
     // Claimants and dice players already have their private pieces on display.
-    if (felt.querySelector('.strip')) rack.remove()
+    if (felt.querySelector('.strip') || m.id === 'oracle') rack.remove()
     return
   }
   const label = String(m.sealedLabel)
@@ -628,6 +637,28 @@ function drawAction(felt, m, buttons) {
     felt.querySelector('.hint')?.after(gauge)
   }
 }
+// Numeric buttons can stand for a bid, a guess or one of several identical
+// cards. Give them meaningful names without changing the visible layout.
+function nameChoice(button, id, index, count) {
+  const value = button.dataset.v
+  if (!/^\d+$/.test(value)) return
+  const text = button.textContent.trim()
+  let label
+  if (['bound', 'bid', 'gems', 'bingo', 'bells'].includes(id)) {
+    const unit = id === 'bells' ? 'second' : 'coin'
+    label = 'Bid ' + value + ' ' + unit + (value === '1' ? '' : 's')
+  } else if (['lock', 'cipher', 'order'].includes(id)) label = 'Enter ' + text
+  else if (id === 'claim') label = 'Claim ' + text
+  else if (id === 'doubt') {
+    const [n, face] = text.split(' × ')
+    label = 'Claim ' + n + (n === '1' ? ' die' : ' dice') + ' showing ' + face
+  } else if (id === 'formula') label = 'Play ' + text + ', card ' + (index + 1) + ' of ' + count
+  else if (id === 'memory') label = 'Keep positions ' + text.replace(' + ', ' and ')
+  else if (id === 'mirror') label = 'Row ' + text
+  else if (kinds.get(id) === 'question' && /^\d+$/.test(text)) label = 'Answer ' + text
+  if (label) button.setAttribute('aria-label', label)
+}
+
 function hand(felt, m, actionFace) {
   const { id } = m
   if (id === 'recall' || (kinds.get(id) === 'question' && !['word', 'seven', 'bingo'].includes(id)))
@@ -642,8 +673,10 @@ function hand(felt, m, actionFace) {
   if (id === 'difference' || id === 'recall') {
     for (const button of buttons) stamp(button, button.dataset.v)
   }
-  for (const [k, b] of buttons.entries())
+  for (const [k, b] of buttons.entries()) {
     if (b.classList.contains('card')) indexCard(b, m.actions[k].label)
+    else nameChoice(b, id, k, buttons.length)
+  }
   if (id === 'dice') {
     buttons.forEach((b, i) => {
       const n = faces.indexOf(m.actions[i]?.label) + 1
@@ -684,6 +717,120 @@ function hand(felt, m, actionFace) {
   }
 }
 
+// The dealer uses the empty ledger, yielding its place to the first real
+// entry. These are mechanics only, never hints about a private hand.
+const guidance = {
+  five: 'Diagonals count. Scores show the longest line.',
+  blind: 'Sigils hide who placed each stone.',
+  stack: 'Cover rival stones up to three layers high.',
+  garden: 'Each friendly tile sharing an edge adds 2.',
+  walls: 'The highest free tile beside yours is blocked.',
+  trail: 'Start anywhere. Then follow a shared edge.',
+  orbit: 'Trap one rival between two of yours to steal it.',
+  mill: 'Line up three stones to take a rival stone.',
+  goats: 'Trap the tigers before they catch five goats.',
+  tour: 'Move two squares, then one at a right angle.',
+  stairs: 'Higher wins 2. One rank below wins 3 instead.',
+  small: 'Play a number and predict their card for 2.',
+  bid: 'Only the winning bidder pays. Ties cancel.',
+  bells: 'Both spend their time, even on a tie.',
+  bingo: 'Both pay. Completing a line adds 4.',
+  gems: 'Each matching jewel you own adds 2.',
+  pact: 'You can talk before you commit.',
+  veil: 'The Keeper can tell the truth or bluff in chat.',
+  weights: 'Heavier wins unless the sum goes over the limit.',
+  stock: 'Pick the same firm and you split its value.',
+  dice: 'Triples beat a run. A run beats a pair.',
+  river: 'Keep two cards for your best five-card hand.',
+  memory: 'Keep two from memory to add to the flop.',
+  twenty: 'Going over 21 scores zero.',
+  draw: 'A void costs all your unbanked points.',
+  race: 'Roll a one and lose your unbanked points.',
+  risk: 'Each draw adds one chance in eight of a loss.',
+  claim: 'A caught bluff gives the challenger 6.',
+  doubt: 'Count that face across both hands.',
+  rect: 'Single squares and overlaps count.',
+  cubes: 'Include every cube under the top layer.',
+  sum: 'Diagonals count. Count each line just once.',
+  pyramid: 'Add the two stones directly below each one.',
+  tower: 'Apply each new floor to the running total.',
+  magic: 'Each row, column and diagonal totals 15.',
+  pairs: 'Match two tiles to take another turn.',
+  cipher: 'Use four different digits. No repeats.',
+  lock: 'Choose three digits. Repeats are allowed.',
+  sow: 'Collect all the seeds in the last pit you reach.',
+  hunt: 'Misses show distance in steps, no diagonals.',
+  maze: 'Reach the flag before you run out of steps.',
+  path: 'Extend the path to trap your opponent.',
+  relay: 'Turn all lights off together. Presses flip a cross.',
+  eclipse: 'Turn all lights off. Each press flips a cross.',
+  seven: 'Choose two tiles to exchange them.',
+  formula: 'Work left to right. Bank after three digits.',
+  oracle: 'Ask privately or guess their secret number.',
+  order: 'Use 1 to 5 once each. Only exact spots count.',
+  ledger: 'Stay at or below 25 after four picks.',
+  cube: 'Roll right or down to score the new top face.',
+  bound: 'Score twice your smallest set plus saved coins.',
+  route: 'Land exactly on the star.',
+  fence: 'Complete a square to take another turn.',
+  constellation: 'Link both pairs without crossing paths.',
+}
+
+function dealer(root, felt, m) {
+  const ledger = root.querySelector('.seatBottom .logs')
+  if (!ledger) return
+  if (m.over) {
+    // Only a plain scoring finish has a final scoring play. A timeout,
+    // concession or special victory has its own reason in the heading.
+    if (m.names.length !== 2 || m.summary !== m.score.join(' – ')) return
+    if (m.seat === 1) {
+      const status = root.querySelector('.matchTitle [role=status]')
+      if (status?.firstChild) status.firstChild.data = m.score[1] + ' – ' + m.score[0] + ' '
+    }
+    const line = ledger.firstElementChild
+    const controls = felt.querySelector('[data-do=dismiss]')?.parentElement
+    if (!m.cols && line && controls) {
+      const closing = part('div', 'last-play')
+      closing.append(part('small', '', 'Last play'), line)
+      controls.before(closing)
+    }
+    return
+  }
+
+  const { id } = m
+  const hint = felt.querySelector('.hint')
+  if (hint && id === 'tour' && m.cells.every((c) => !c.text))
+    hint.textContent = 'Choose a starting square'
+  if (hint && (id === 'relay' || id === 'eclipse')) {
+    const left = (id === 'relay' ? 18 : 15) - m.round + 1
+    const lit = m.cells.filter((c) => c.text === '☀').length
+    hint.textContent = lit + ' lit · ' + left + (left === 1 ? ' press left' : ' presses left')
+  }
+  if (m.play) {
+    if (!ledger.childElementCount && guidance[id]) {
+      const note = part('div', 'dealer-note', guidance[id])
+      note.setAttribute('role', 'note')
+      note.setAttribute('aria-label', 'Dealer')
+      ledger.append(note)
+    }
+    return
+  }
+
+  // A sealed or waiting player has no legal move. Preserve the private
+  // information in the first part of the hint, never ask them to play twice.
+  if (!hint) return
+  if (id === 'veil' || id === 'oracle' || id === 'mill' || id === 'goats') {
+    const split = m.hint?.lastIndexOf('·')
+    if (split > 0 && hint.lastChild?.nodeType === Node.TEXT_NODE)
+      hint.lastChild.data = m.hint.slice(0, split).trim()
+  } else if (id === 'dice') hint.textContent = 'Discarded die'
+  else if (id === 'stock') hint.textContent = 'Your investment'
+  else if (id === 'pact') hint.textContent = 'Your decision'
+  else if (id === 'memory') hint.textContent = 'Flop'
+  else if (id === 'stairs') hint.textContent = 'Your card'
+  else if (id === 'sow') hint.textContent = 'Clockwise play'
+}
+
 function navigate(e) {
   if (e.altKey || e.shiftKey || e.metaKey || e.ctrlKey || !e.key.startsWith('Arrow')) return
   const button = e.target.closest('[data-do="act"]')
@@ -719,6 +866,15 @@ let last
 export function dressTable(root, m, actionFace) {
   if (!root || root.hasAttribute('data-dressed')) return
   root.setAttribute('data-dressed', '')
+  // Read the clock on demand. Updating a live turn label once a second
+  // would continuously interrupt someone listening to the legal choices.
+  const clock = root.querySelector('#timer')
+  if (clock) {
+    clock.setAttribute('role', 'timer')
+    clock.setAttribute('aria-label', 'Time remaining')
+    clock.setAttribute('aria-live', 'off')
+    clock.closest('[role=status]')?.setAttribute('aria-atomic', 'false')
+  }
   root.dataset.game = m.id
   root.dataset.phase = m.over ? 'result' : m.play ? 'turn' : m.sealed != null ? 'sealed' : 'waiting'
   root.querySelector('[data-do=autoplay]')?.setAttribute('aria-pressed', String(!!m.auto))
@@ -742,6 +898,7 @@ export function dressTable(root, m, actionFace) {
     if (grid) board(grid, m, actionFace, prev)
     strips(felt, m, actionFace)
     hand(felt, m, actionFace)
+    dealer(root, felt, m)
   }
   root.addEventListener('keydown', navigate)
   last = {
