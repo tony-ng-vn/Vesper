@@ -165,7 +165,6 @@ function materials() {
     'tiles',
     'tilesNR',
     'marble',
-    'parquet',
     'oak',
     'velvetNR',
   ])
@@ -648,8 +647,11 @@ function add(g, x, y, z, w, h, d, c, type = 0, rx = 0, ry = 0, rz = 0) {
   const green = sampler ? Math.round((65535 / 1.125) * color.g) : color.g
   const blue = sampler ? Math.round((65535 / 1.125) * color.b) : color.b
   for (let j = 0, k = 3 * start; j < attr.position.count; j++, k += 3) {
-    pt.fromBufferAttribute(attr.position, j).applyMatrix4(work)
-    norm.fromBufferAttribute(attr.normal, j).applyNormalMatrix(normalMatrix)
+    // All house primitives and kit pieces provide dense Float32 triples.
+    pt.fromArray(attr.position.array, 3 * j).applyMatrix4(work)
+    // BoxGeometry has four consecutive corners per flat face.
+    if (g !== boxG || (j & 3) === 0)
+      norm.fromArray(attr.normal.array, 3 * j).applyNormalMatrix(normalMatrix)
     p[k] = pt.x
     p[k + 1] = pt.y
     p[k + 2] = pt.z
@@ -2992,10 +2994,15 @@ function build(r) {
   cold ||= r.id === 'horology'
   domestic = ['home', 'kitchen', 'dorm'].includes(r.id)
   layers = {}
+  // This 1024-square map is used only on wooden floors. Keep a valid
+  // null binding in other rooms even after the first domestic visit.
+  const wooden = domestic || r.id === 'library'
+  if (sampler && wooden) scans.parquet ??= { value: scan('parquet.webp') }
   const mat = new T.ShaderMaterial({
     ...worldShader,
     uniforms: {
       ...scans,
+      parquet: wooden && scans.parquet ? scans.parquet : { value: null },
       mirror,
       sunlight,
       mirrorPass,
@@ -3016,7 +3023,7 @@ function build(r) {
       chill: { value: +cold },
       hall: { value: +high },
       station: { value: outside ? 2 : conservatory ? 1 : 0 },
-      wooden: { value: +['home', 'kitchen', 'dorm', 'library'].includes(r.id) },
+      wooden: { value: +wooden },
       noiseTex: { value: tex.noise },
       ground: { value: tex.floor },
     },
@@ -3120,7 +3127,11 @@ function build(r) {
   flushLayers()
   root.updateMatrixWorld(true)
   for (const child of root.children) {
-    child.geometry.computeBoundingBox()
+    const geometry = child.geometry
+    if (!geometry.boundingBox) geometry.computeBoundingBox()
+    // A box already drives our visibility. Reuse its conservative sphere
+    // so Three never scans these static vertices twice more on first draw.
+    geometry.boundingSphere ??= geometry.boundingBox.getBoundingSphere(new T.Sphere())
     child.userData.bounds = child.geometry.boundingBox.clone().applyMatrix4(child.matrixWorld)
     child.matrixAutoUpdate = false
   }
@@ -3278,7 +3289,11 @@ function prepareChunks(mesh, origin) {
     chunkBox.max.toArray(boxes, i * 6 + 3)
     start = end
   }
-  geo.index.setUsage(T.DynamicDrawUsage)
+  // The initial bufferData (also on context restore) uploads the entire
+  // index stream. Do not resend a pre-upload compaction on the next turn.
+  geo.index.setUsage(T.DynamicDrawUsage).onUpload(function () {
+    this.clearUpdateRanges()
+  })
   mesh.userData.chunks = { step, main, split, count, boxes, live: new Uint8Array(count).fill(1) }
 }
 function reflectedFrustum(target, floor, roll) {
@@ -4389,6 +4404,8 @@ export function init(canvas, hooks) {
     palmLight = new Float32Array(3),
     palmDirection = new Float32Array(3)
   let handFrame = ''
+  // Actor textures and local probes never change the static room plate.
+  let castDirty = false
   offSeat = hooks.rise
   nowInHouse = hooks.clock || Date.now
   // Keep multisampling on devices with a real GPU. On a CPU rasterizer it
@@ -4418,7 +4435,7 @@ export function init(canvas, hooks) {
     scene.background = new T.Color(0x180f0d)
     loadVistas()
     loadProbes()
-      .then(() => renderVersion++)
+      .then(() => { castDirty = true })
       .catch(() => {})
   }
   cam = new T.PerspectiveCamera(65, innerWidth / innerHeight, 0.045, 95)
@@ -4454,7 +4471,7 @@ export function init(canvas, hooks) {
       fetch('/materials/cast-ao.bin')
         .then((response) => (response.ok ? response.arrayBuffer() : null))
         .then((buffer) => {
-          if (buffer && company.light(buffer)) renderVersion++
+          if (buffer && company.light(buffer)) castDirty = true
         })
         .catch(() => {})
       for (const [i, r] of residents.entries()) {
@@ -4598,6 +4615,7 @@ export function init(canvas, hooks) {
     if (
       (!paused || !last) &&
       (recapture ||
+        castDirty ||
         guests !== previousCast ||
         animate ||
         handFrame !== handKey ||
@@ -4678,6 +4696,7 @@ export function init(canvas, hooks) {
           inMotion,
         )
       }
+      castDirty = false
       handFrame = handKey
       previousCast = guests
       idle = now + (software ? (quality === 'print' ? 380 : water ? 108 : 145) : 42)
