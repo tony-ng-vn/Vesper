@@ -269,6 +269,7 @@ function mover(goat) {
       if (s.from != null) out.actions.push(act('back', 'Change piece'))
       return {
         ...out,
+        reserve: [...s.reserve],
         // Return mutable copies of the static graph so a view cannot
         // mutate another caller's available lines.
         lines: connections.map((edge) => edge.slice()),

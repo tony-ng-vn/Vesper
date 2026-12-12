@@ -1786,23 +1786,6 @@ function actionFace(a) {
   }
   return esc(label)
 }
-function prize(v) {
-  const ash = v.text.startsWith('♨')
-  return (
-    '<span class="prize ' +
-    (ash ? 'ash' : '') +
-    (v.lit ? ' lit' : v.done ? ' spent' : '') +
-    '" aria-label="' +
-    (ash ? 'Ash ' : 'Crown ') +
-    v.text.slice(2) +
-    (v.lit ? ', current' : v.done ? ', played' : '') +
-    '">' +
-    icon(ash ? 'ash' : 'crown') +
-    '<b>' +
-    v.text.slice(2) +
-    '</b></span>'
-  )
-}
 // Only decorate public state. Each legal move and its id come from the match.
 function stripItem(item) {
   const value = String(item.text)
@@ -1906,7 +1889,6 @@ function matchView() {
         actions,
         icon,
         learn,
-        prize,
         rules: guideOpen,
         season: data.season,
         heading: title,

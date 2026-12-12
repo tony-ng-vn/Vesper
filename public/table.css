@@ -93,16 +93,6 @@
   border-radius: clamp(14px, 2vw, 36px);
   box-shadow: 0 22px 66px #050300d1;
 }
-.regalia .royal-felt::before {
-  content: '';
-  background: url(/materials/royal.webp) center/100% 100% no-repeat;
-  position: absolute;
-  inset: 0;
-  border: none;
-  border-radius: 0;
-  z-index: -2;
-  opacity: 1;
-}
 .regalia .royal-felt:after {
   display: none;
 }
@@ -442,12 +432,6 @@
   }
   .regalia .royal-felt {
     height: min(86dvh, 179vw);
-  }
-  .regalia .royal-felt:before {
-    width: 100cqh;
-    height: 100cqw;
-    inset: 50% auto auto 50%;
-    transform: translate(-50%, -50%) rotate(90deg);
   }
   .royal-caption {
     gap: 4px;
@@ -1340,30 +1324,51 @@
   isolation: isolate;
   text-shadow: 0 2px 4px #0007;
 }
-.inlaid .felt::before {
-  background: url(/materials/royal.webp) center / 100% 100% no-repeat;
-  position: absolute;
+/* Size the brass carving, candle and coins independently of table length.
+   The illustration is 1586 x 992. A 263 px corner becomes a square at
+   every aspect ratio, and the centre of the cloth stays continuous. */
+#modal .tabletop:not(.from-chair) .felt {
+  --corner: min(17.2vw, 19.5dvh, 228px);
+  --edge: calc(var(--corner) * .195);
+  --lip: calc(var(--corner) * .33);
+  --rails: #000 var(--edge), transparent var(--lip) calc(100% - var(--lip)), #000 calc(100% - var(--edge));
+}
+#modal .tabletop:not(.from-chair) .felt::before {
   inset: 0;
   opacity: 1;
   z-index: -2;
-}
-.inlaid .felt::after {
-  inset: 2.5% 2%;
-  opacity: 0.91;
-  background:
-    url(/materials/baize.webp) center/295px,
-    radial-gradient(
-      ellipse at 40% 27%,
-      color-mix(in srgb, var(--pool) 55%, var(--nap)),
-      var(--nap) 55%,
-      var(--rim) 95%
-    );
-  background-blend-mode: soft-light;
-  mix-blend-mode: normal;
+  border-image: url(/materials/royal.webp) 26.5% 16.6% / var(--corner) stretch;
+  background: none;
   mask-image:
-    linear-gradient(transparent, #000 14% 86%, transparent),
-    linear-gradient(90deg, transparent, #000 12% 88%, transparent);
-  mask-composite: intersect;
+    radial-gradient(circle var(--corner) at 0 0, #000 72%, transparent 95%),
+    radial-gradient(circle var(--corner) at 0 100%, #000 64%, transparent 86%),
+    radial-gradient(circle var(--corner) at 100% 100%, #000 64%, transparent 86%),
+    radial-gradient(circle var(--corner) at 100% 0, #000 54%, transparent 71%),
+    var(--tips),
+    linear-gradient(var(--rails)),
+    linear-gradient(90deg, var(--rails));
+}
+#modal .inlaid .felt {
+  --tips: none;
+  background:
+    radial-gradient(ellipse 34% 50% at 5% 6%, #ffc25f32, transparent 75%),
+    linear-gradient(117deg, #03030569, transparent 30% 65%, #12070952),
+    url(/materials/baize.webp) center/250px,
+    radial-gradient(ellipse at 43% 35%, color-mix(in srgb,var(--pool) 38%,var(--nap)),var(--nap) 51%,var(--rim) 94%);
+  background-blend-mode: normal,normal,soft-light,normal;
+}
+#modal .inlaid .felt::after {
+  inset: 0;
+  opacity: .055;
+  mix-blend-mode: normal;
+  background: url(/materials/astrolabe.svg) center/min(76%, 60dvh) auto no-repeat;
+}
+#modal .regalia:not(.from-chair) .royal-felt {
+  --tips: radial-gradient(circle var(--corner) at calc(100% - var(--corner) * .72) calc(var(--corner) * .56), #000 28%, transparent 36%);
+  background:
+    radial-gradient(ellipse at 6% 7%, #ffad3d2a, #071b1826 28%, #071b182b),
+    url(/materials/royal.webp) center / auto 126% no-repeat,
+    radial-gradient(ellipse at 40% 25%, #155443, #03221d 85%);
 }
 .inlaid .felt :is(.grid, .btn, .chip, .card, .rival strong) {
   text-shadow: none;
@@ -1717,10 +1722,6 @@
   }
 }
 @media (max-width: 640px) and (orientation: portrait) {
-  .inlaid .felt::before {
-    background-image: url(/materials/royal.webp);
-    mask-image: linear-gradient(#0009, #000 20% 83%, #0009);
-  }
   .inlaid .score:not(.group) {
     padding-inline: 1%;
   }
@@ -3864,9 +3865,6 @@
 .inlaid.auction .strip .chip.engraved {
   color: transparent;
 }
-#modal .regalia .royal-felt {
-  background: radial-gradient(ellipse at 40% 25%, #155443, #03221d 85%);
-}
 .regalia .royal-felt:has(.embers):after {
   content: '';
   display: block;
@@ -4920,4 +4918,258 @@ body.still #modal > .panel {
   #modal .inlaid[data-phase='result'] .felt .grid.lineGame {
     --sz: min(calc(40dvh / var(--rows)), calc(78vw / var(--n)), 60px);
   }
+}
+/* Resolved coins carry their owner below the face. The first-person
+   view and short displays keep the same result in the spoken label. */
+.regalia .royal-path .prize:is(.own, .other, .burned) {
+  opacity: 1;
+  filter: none;
+  background-color: #421a0d;
+  background-blend-mode: luminosity;
+  box-shadow:
+    0 2px 0 #382312,
+    0 3px 5px #07030192;
+}
+.regalia .royal-path .prize.spent:is(.own, .other, .burned) {
+  color: #d5c3a1;
+}
+.regalia .royal-path .prize.own {
+  background-color: #67501b;
+}
+.regalia .royal-path .prize.burned {
+  background-color: #0e1112;
+}
+.regalia .royal-path .prize em {
+  display: none;
+  position: absolute;
+  inset: calc(100% + 5px) 0 auto;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  font:
+    500 clamp(11px, 1.7cqh, 16px)/1.12 VesperUI,
+    sans-serif;
+  color: #e2d4bc;
+  text-shadow: 0 1px 3px #030202;
+}
+.regalia .royal-path .prize.own em {
+  color: #ffdb88;
+  font-weight: 600;
+}
+.regalia .royal-path .prize.burned em {
+  color: #e2b9a1;
+}
+.regalia .royal-result .royal-path {
+  display: none;
+}
+@container (min-height: 532px) {
+  .regalia:not(.from-chair) .royal-path .prize em {
+    display: block;
+  }
+}
+@container (min-height: 634px) {
+  .regalia:not(.from-chair) .royal-result .royal-path {
+    display: flex;
+    position: relative;
+    inset: auto;
+    transform: none;
+    margin-bottom: 1.4em;
+  }
+}
+.regalia .hand .ivory {
+  box-shadow:
+    inset 0 0 0 1px #fff4c9b8,
+    0 1px 0 #945825,
+    0 2px 0 #e2ba72,
+    0 3px 0 #8d5f31,
+    0 4px 0 #634322,
+    2px 6px 4px #1009047a,
+    5px 10px 12px #030200b0;
+}
+.regalia .hand .ivory:before {
+  display: block;
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    calc(114deg + var(--tilt) * 4),
+    #fff2cb4d,
+    transparent 48%,
+    #91501714
+  );
+}
+.regalia .ivory .value {
+  text-shadow:
+    0 1px 0 #fff8de,
+    0 -1px 0 #4f2317;
+}
+.regalia .royal-felt .hand .ivory.sealed:after {
+  width: 44cqw;
+  inset: auto auto 1% 50%;
+  border: 1px solid #792615;
+  border-radius: 48% 54% 47% 53% / 51% 46% 54% 49%;
+  color: #ffdf98;
+  background: radial-gradient(
+    circle at 40% 35%,
+    #c6442e,
+    #791115 52%,
+    #e06741 56%,
+    #8a1714 61%,
+    #4a100e 72%
+  );
+  box-shadow:
+    inset 1px 1px 1px #ffa470a6,
+    0 1px 0 #431007,
+    1px 3px 4px #37190cc7;
+  text-shadow: 0 1px 2px #320408;
+  font-size: 23cqw;
+}
+.regalia .royal-recap .shown-rank {
+  background: linear-gradient(113deg, #fff4db, #eac68c);
+  box-shadow:
+    0 1px 0 #b47943,
+    1px 2px 5px #020100a8;
+}
+.regalia .royal-recap .royal-cards {
+  padding-block: 3px;
+}
+@media (max-aspect-ratio: 5/4) {
+  .regalia .royal-felt .hand {
+    gap: 0.86cqw;
+  }
+  .regalia .hand .ivory {
+    width: min(12.35cqw, max(44px, 11.9cqw), 12cqh);
+  }
+}
+/* The score itself wears the colour of the stone at that seat. */
+.inlaid .score:not(.group) .rival.piece-score.ivory strong {
+  background: #efdcc1 url(/materials/shell.webp) center/103% no-repeat;
+  color: #311a0e;
+  text-shadow: 0 1px #fff2df;
+  box-shadow:
+    inset 0 2px 2px #fffbec99,
+    0 2px 0 #876645,
+    1px 4px 6px #020101a8;
+}
+.inlaid .score:not(.group) .rival.piece-score.ebony strong {
+  background: #182022 url(/materials/jade.webp) center/103% no-repeat;
+  color: #fff1d0;
+  text-shadow: 0 1px 2px #000;
+  box-shadow:
+    inset 0 0 0 1px #dac59780,
+    0 2px 0 #120d08,
+    1px 4px 6px #020101a8;
+}
+.inlaid .piece-count {
+  min-width: 0;
+  text-align: left;
+}
+.inlaid .piece-count span {
+  max-width: 100%;
+  display: block;
+}
+.inlaid .piece-count small {
+  display: block;
+  color: #ffda98;
+  font:
+    500 clamp(11px, 1.7dvh, 16px)/1.24 VesperUI,
+    sans-serif;
+  text-transform: none;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.inlaid .piece-score:not(.you) .piece-count {
+  text-align: right;
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .inlaid.board-layout .piece-score:not(.you) .piece-count {
+    text-align: left;
+  }
+}
+.inlaid .stock-tray {
+  display: none;
+}
+@media (min-width: 1050px) and (min-height: 640px) and (min-aspect-ratio: 7/5) {
+  .inlaid.board-layout:not(.from-chair) .stock-tray {
+    pointer-events: none;
+    position: absolute;
+    top: 55%;
+    left: 17%;
+    transform: translate(-50%, -50%);
+    --diameter: min(3vw, 4.8dvh, 54px);
+    display: grid;
+    grid-template-columns: repeat(3, var(--diameter));
+    gap: calc(var(--diameter) * 0.18);
+    padding: calc(var(--diameter) * 0.35);
+    border-radius: 12px;
+    border: 1px solid #382013;
+    background:
+      linear-gradient(121deg, #b66c3933, #ffcf7214, #461a0f12),
+      #663314 url(/materials/maple.webp) center/cover;
+    background-blend-mode: normal, multiply;
+    box-shadow:
+      inset 0 1px 0 #ffd78a,
+      inset 0 0 0 2px #a27146,
+      inset 0 0 0 4px #2a110a,
+      inset 0 0 0 5px #976337,
+      inset 0 2px 9px #1c0b02,
+      0 3px #3d180f,
+      0 5px #251009,
+      1px 7px 12px #050100ad;
+  }
+  .inlaid.board-layout:not(.from-chair) .stock-tray.far {
+    left: 83%;
+  }
+  .inlaid.board-layout:not(.from-chair) .stock-tray.pasture {
+    --diameter: min(2.6vw, 4.2dvh, 46px);
+    grid-template-columns: repeat(5, var(--diameter));
+  }
+}
+.inlaid .stock-well,
+.inlaid .stock-well .stone,
+.inlaid .stock-well .prop {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+}
+.inlaid .stock-well {
+  border-radius: 50%;
+  background: radial-gradient(circle at 65% 87%, #4f2d14, #210e08 75%);
+  box-shadow:
+    inset 0 2px 5px #150902bf,
+    0 1px 0 #db9a5d;
+}
+.inlaid .stock-well .stone {
+  border-radius: 50%;
+  box-shadow: 0 2px 3px #140903;
+  background: #f1dbc7 url(/materials/shell.webp) center/cover;
+}
+.inlaid .stock-well .stone.black {
+  background: #191a19 url(/materials/jade.webp) center/cover;
+}
+.inlaid .stock-well .prop {
+  object-fit: contain;
+  filter: drop-shadow(2px 2px 2px #0009);
+}
+.inlaid .grid.lattice .lines {
+  filter: drop-shadow(0 1px 0 #fff5cfb0);
+}
+.inlaid .grid:is(.lattice, .lineGame) .cell:not([data-height]) .stone {
+  box-shadow:
+    inset 0 1px 1px #fff8ed80,
+    0 1px 0 #a38865,
+    0 2px 0 #8d653e,
+    0 4px 3px #3e210db8,
+    2px 6px 6px #3e210d52;
+}
+.inlaid .grid:is(.lattice, .lineGame) .cell:not([data-height]) .stone.black {
+  box-shadow:
+    inset 0 1px 1px #fff8ed80,
+    0 1px 0 #211408,
+    0 2px 0 #190d05,
+    0 4px 3px #3e210db8,
+    2px 6px 6px #3e210d52;
 }

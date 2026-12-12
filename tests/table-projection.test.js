@@ -53,3 +53,71 @@ test('The Great Square exposes sixteen totals in board order, including after a 
     assert.equal(m.score[0], lines.filter((x) => x === 175).length)
   }
 })
+
+test('Crown awards disclose only resolved rounds, including ties and a restored old table', () => {
+  const s = start('crown', ['One', 'Two', 'Three'])
+  s.pots = [3, -4, 5, 2, -2, 1, 4]
+  const first = view(s, 0)
+  assert.equal(first.awards, undefined)
+  assert.ok(play(s, 2, '6'))
+  assert.ok(play(s, 1, '6'))
+  assert.deepEqual(view(s, 0), first)
+  assert.ok(play(s, 0, '1'))
+  const second = view(s, 0)
+  assert.deepEqual(second.awards, { 1: -1 })
+  assert.equal(second.strip[0].awarded, undefined)
+  assert.ok(play(s, 1, '5'))
+  assert.deepEqual(view(s, 0), second)
+  assert.ok(play(s, 2, '3'))
+  assert.ok(play(s, 0, '2'))
+  assert.deepEqual(view(s, 2).awards, { 1: -1, 2: 0 })
+  assert.deepEqual(second.awards, { 1: -1 })
+  // A save from before the feature can resume without fabricating winners.
+  delete s.awards
+  assert.equal(view(s, 2).awards, undefined)
+  for (const seat of [2, 0, 1]) assert.ok(play(s, seat, String([6, 1, 4][seat])))
+  assert.deepEqual(view(s, 0).awards, { 2: 0, 3: 0 })
+})
+test('Three of a Kind reveals only the kept dice of the last completed round', () => {
+  const s = start('dice')
+  for (let i = 0; i < 5; i++) {
+    s.d = [
+      [2, 3, 4, 1],
+      [6, 4, 3, 2],
+    ]
+    const mine = view(s, 0)
+    assert.equal(mine.trios, undefined)
+    assert.ok(play(s, 1, '0'))
+    assert.deepEqual(view(s, 0), mine)
+    assert.equal(view(s, 1).trios, undefined)
+    assert.ok(play(s, 0, '3'))
+  }
+  assert.ok(s.over)
+  assert.equal(s.winner, -1)
+  const hands = view(s, 1).trios
+  assert.deepEqual(hands, [
+    [2, 3, 4],
+    [4, 3, 2],
+  ])
+  hands[1].push(6)
+  assert.deepEqual(view(s, 0).trios, [
+    [2, 3, 4],
+    [4, 3, 2],
+  ])
+  delete s.trios
+  assert.equal(view(s, 0).trios, undefined)
+})
+for (const id of ['goats', 'mill']) {
+  test(id + ' reserve follows placement and does not consume a piece twice', () => {
+    const s = start(id)
+    const first = view(s, 0)
+    const expected = id === 'goats' ? [20, 0] : [9, 9]
+    assert.deepEqual(first.reserve, expected)
+    const { id: move } = first.actions[0]
+    assert.ok(play(s, 0, move))
+    assert.equal(play(s, 0, move), false)
+    assert.deepEqual(view(s, 1).reserve, [expected[0] - 1, expected[1]])
+    assert.deepEqual(view(s, 0).reserve, view(s, 1).reserve)
+    assert.deepEqual(first.reserve, expected)
+  })
+}
