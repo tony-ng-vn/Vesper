@@ -376,15 +376,16 @@ export function createHouseLife({
   }
   function peers(before, after) {
     if (!before.length) return
+    const prior = new Map()
+    for (const p of before) prior.set(p.id, p)
+    const room = locator()
+    if (!room) return
+    const own = self()?.id
     for (const g of after) {
-      if (g.id === self()?.id) continue
+      if (g.id === own) continue
       const location = placeById(g.rest) || g
-      if (roomAt(location.x, location.z) !== locator() || distance(me, location) > 9) continue
-      changed(
-        before.find((p) => p.id === g.id),
-        g,
-        { x: location.x, z: location.z, room: locator().id, motion: g.motion },
-      )
+      if (distance(me, location) > 9 || roomAt(location.x, location.z) !== room) continue
+      changed(prior.get(g.id), g, { x: location.x, z: location.z, room: room.id, motion: g.motion })
     }
   }
   return { dispatch, join, quick, changed, peers, seating }

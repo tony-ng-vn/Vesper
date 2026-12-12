@@ -54,10 +54,18 @@ A visible held item adds one opaque draw using the existing character material a
 - `public/plan.js` defines each resident, location, hint and associated game. `public/world.js` owns the camera, scene, connection updates and actor clock. `public/cast.js` owns the wardrobe and performance.
 - The original Blender kit provides the chased mask, sleeves, gloves, boots and breeches. The runtime constructs the cowl, pleated coat, cloak, belt, pins, earrings, combs, plumes and four held objects. A resident wears an individual combination of dyes, metal, stone, stature and shoulder width.
 - All dimensions are metres. A neutral figure looks down the positive Z axis. The ankle, knee and hip pivots are 0.094, 0.449 and 0.885 m above the floor. Each actor has a private array of 16 transforms, including the grip. Two weights per vertex connect the limbs. The card fan, watch hand and loose page animate around local hinges inside the same draw.
-- Four cuts each have a resident and an empty-handed version, with two distances per version. Near geometry enters at 5.16 m and remains until 5.74 m. Speed mode caps the near distance at 3.5 m. Upstairs visitors stay on the cheaper mesh. Idle time prepares nearby suits where the browser supports it.
+- Four cuts each have a resident and an empty-handed version, with two base distances per version. Near geometry enters at 5.16 m and remains until 5.74 m. Speed mode caps the near distance at 3.5 m. Upstairs visitors stay on the cheaper mesh. Idle time prepares nearby suits where the browser supports it.
 - An embroidered version of the house crest follows the folds of each cloak. Its coverage falls off with distance to avoid shimmer. Visitors wear a quieter palette than residents. Their schedules and gestures are local to the browser.
 - Each visible figure uses one body mesh and one transparent contact plane per render pass. A close-up may also receive a second, supersampled pass. Contact follows the boot positions and weakens under a lifted heel. The sun direction and visibility texture match the garden shader. Interior metal uses approximate reflected window and rail highlights.
-- The 16 shared position, normal, binding and triangle buffers occupy 3,352,492 bytes together. Distance models use 3,182–3,350 triangles, close models 17,668–19,266, plus two triangles for the contact plane. These are geometry counts. Driver overhead, framebuffer storage, the Blender kit, texture memory and the rest of the room are additional costs.
+- The 16 base meshes share position, normal, binding and triangle buffers that occupy 3,352,492 bytes together. Distance models use 3,182–3,350 triangles, close models 17,668–19,266, plus two triangles for the contact plane. These are geometry counts. Driver overhead, framebuffer storage, the Blender kit, texture memory and the rest of the room are additional costs.
+
+## Crowded rooms
+
+With at least ten other guests in the house, a guest beyond 10.2 m uses a coarser triangle pattern and returns to the regular mesh inside 9.2 m. The four patterns use 1,102–1,130 triangles each and add 26,748 bytes of indices in total. They share the actual joints, normals, fabric colours and baked shading with the regular costumes. A seated guest still occupies the measured chair and retains the same pose and prop. Only distant idle breathing updates less often. Steps, gestures and seat changes still update immediately.
+
+At ten visible guests their contact planes combine into a single instanced draw. Each instance has its own boot positions, weight, direction of light and seat height. Below six visible guests the shared draw releases its buffers. Residents, portraits and local practice partners retain their own contact planes.
+
+The house reserves screen space for heads and table controls before placing names. Nearby conversations and guests in the centre of the view get priority. An existing label has a small advantage to reduce flicker when two players pass. Narrow screens permit two guest labels, and leave them out if the controls would overlap. The guest list still includes every player.
 
 ## Lighting and regeneration
 
@@ -88,12 +96,12 @@ Run the browser check against a disposable local server, with `PORT` set to its 
 PORT=3000 SHOTS=captures/cast node tests/cast.js
 PORT=3000 SHOTS=captures/cast-route node tests/cast-route.js
 PORT=3000 SHOTS=captures/cast-guests node tests/cast-guests.js
-node --test tests/cast-life.test.js
+node --test tests/cast-life.test.js tests/cast-crowd.test.js
 node studio/cast-viewer.js docs/Cast.html
 SHOTS=captures/wardrobe node tests/cast-viewer.js docs/Cast.html
 ```
 
-The smoke test places the real camera, checks reduced motion, selects Mara's public Talk button, closes the conversation, and samples the promenade at two points in a stride. It saves live WebGL frames and a JSON log with render-buffer dimensions, draws, triangles and the current pose. The Node suite separately checks path clearance, turning and contact, both detail levels, the bake signatures, fallback geometry, reduced motion, guest interpolation and cleanup, aisle yielding and gallery elevations.
+The smoke test places the real camera, checks reduced motion, selects Mara's public Talk button, closes the conversation, and samples the promenade at two points in a stride. It saves live WebGL frames and a JSON log with render-buffer dimensions, draws, triangles and the current pose. The Node suite separately checks path clearance, turning and contact, three detail levels, the bake signatures, fallback geometry, reduced motion, guest interpolation and cleanup, aisle yielding and gallery elevations.
 
 The route check uses public controls on a 390 × 844 phone viewport with WebGL disabled. It chooses Mara as a practice partner on its disposable guest account, returns to the resident directory and visits all twelve people. The inspection test loads the standalone HTML from memory, blocks network access and exercises all twelve resident selections, mask zoom, the camera and motion controls at 1,370 × 850, 390 × 844 and 320 × 568.
 
