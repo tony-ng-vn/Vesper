@@ -146,15 +146,70 @@ function groupCrown(v, h, left, pots, expert, nerve) {
   }
   return h[best(range(n), (k) => payoff[0][k] + future(((1 << n) - 1) ^ (1 << k), 1))]
 }
-function gemAuction(v, prior, own, rival) {
+// Only the high bidder pays here. If nobody else can bid, a coin
+// buys any remaining lot. Compare spending it now to saving it for the
+// best later collection, including increasing rewards for matching gems.
+function unopposed(v, coins) {
+  const gems = v.id === 'gems'
+  const held = gems ? [...(v.holdings ?? numbers(v.hint))] : []
+  const lots = v.strip.slice(v.round - 1).map((c) => (gems ? ['☀', '♦', '●'].indexOf(c.text) : +c.text))
+  function value(i, left) {
+    if (!left) return 0
+    const tag = lots[i]
+    const points = gems ? 1 + 2 * held[tag] : tag
+    if (gems) held[tag]++
+    const buy = points + value(i + 1, left - 1)
+    if (gems) held[tag]--
+    return lots.length - i === left ? buy : Math.max(buy, value(i + 1, left))
+  }
+  return Number(value(0, coins) > value(1, coins))
+}
+
+// For a winner-pays auction only the winning price affects the next
+// position. Evaluate each price once and share it across losing bids.
+function priceMatrix(ownMax, otherMax, future) {
+  const wins = [future(0)],
+    losses = [wins[0]]
+  for (let i = 1; i <= ownMax; i++) wins.push(future(i))
+  for (let j = 1; j <= otherMax; j++) losses.push(future(-j))
+  return wins.map((win, i) => losses.map((loss, j) => (i > j ? win : i < j ? loss : wins[0])))
+}
+// For the final two or three jewels, compare the actual score after
+// each counterbid. A larger remaining balance can force the last jewel.
+function gemsEndgame(mine, theirs, lots, cash, other, diff) {
+  function matrix(k, a, b, d) {
+    const gem = lots[k]
+    function future(price) {
+      const x = a - Math.max(0, price),
+        y = b + Math.min(0, price)
+      const gain = price > 0 ? 1 + 2 * mine[gem] : price < 0 ? -(1 + 2 * theirs[gem]) : 0
+      if (price > 0) mine[gem]++
+      if (price < 0) theirs[gem]++
+      let result
+      if (k === lots.length - 2) {
+        const last = lots[k + 1]
+        const end = d + gain + (x > y ? 1 + 2 * mine[last] : x < y ? -(1 + 2 * theirs[last]) : 0)
+        result = end + Math.sign(end) * 32
+      } else result = mixture(matrix(k + 1, x, y, d + gain), 32).value
+      if (price > 0) mine[gem]--
+      if (price < 0) theirs[gem]--
+      return result
+    }
+    return priceMatrix(Math.min(a, b + 1), Math.min(b, a + 1), future)
+  }
+  return sample(mixture(matrix(0, cash, other, diff)).policy)
+}
+function gemAuction(v, prior, own, rival, expert) {
   const lots = v.strip.map((x) => ['☀', '♦', '●'].indexOf(x.text)),
     gem = lots[v.round - 1]
-  const mine = numbers(v.hint),
+  const mine = v.holdings?.slice() ?? numbers(v.hint),
     theirs = [0, 0, 0],
     future = [0, 0, 0]
   prior.forEach((m, k) => {
     if (m[1 - v.seat] > m[v.seat]) theirs[lots[k + v.round - 1 - prior.length]]++
   })
+  if (expert && v.round >= 6 && prior.length === v.round - 1)
+    return gemsEndgame(mine, theirs, lots.slice(v.round - 1), own, rival, margin(v))
   for (const c of lots.slice(v.round)) future[c]++
   // Sets earn the odd numbers 1, 3, 5, so their total is the square
   // of the count. The shared quadratic term cancels when comparing
@@ -209,6 +264,7 @@ function auction(v, { prior, expert, nerve }) {
   const max = Math.min(own, rival + 1)
   if (rounds === 1 || !own) return max
   if (expert && v.id === 'bingo') return guild(v, prior, own, rival)
+  if (expert && !rival && own < rounds && (v.id === 'gems' || v.id === 'bid')) return unopposed(v, own)
   if (!rival) return max
   if (v.id === 'bells') {
     const policy =
@@ -216,7 +272,7 @@ function auction(v, { prior, expert, nerve }) {
     if (policy && (expert || Math.random() < 0.65)) return sample(policy)
     return Math.max(0, Math.min(max, Math.round(own / rounds + nerve + Math.random() * 3 - 1.5)))
   }
-  if (v.id === 'gems') return gemAuction(v, prior, own, rival)
+  if (v.id === 'gems') return gemAuction(v, prior, own, rival, expert)
   if (v.id === 'bingo') return tileAuction(v, prior, own, rival)
   const lots = v.strip.slice(v.round - 1).map((x) => +x.text)
   const lot = lots[0],
@@ -302,11 +358,7 @@ function bound(v, { prior, expert }) {
       const d = projected(aa, x, x + y + 2, rest) - projected(bb, y, x + y + 2, rest)
       return last ? Math.sign(d) * 12 + d : d
     }
-    const wins = [future(0)],
-      losses = [wins[0]]
-    for (let x = 1; x <= Math.min(4, cash, other + 1); x++) wins.push(future(x))
-    for (let y = 1; y <= Math.min(4, other, cash + 1); y++) losses.push(future(-y))
-    return wins.map((win, x) => losses.map((loss, y) => (x > y ? win : x < y ? loss : wins[0])))
+    return priceMatrix(Math.min(4, cash, other + 1), Math.min(4, other, cash + 1), future)
   }
   const pay = matrix(us, them, own, rival, v.round - 1, expert ? 3 : 2)
   return sample(mixture(pay).policy)
@@ -327,6 +379,23 @@ function ranks(v, { prior, expert }) {
         : a > b === a + b <= t
           ? a
           : -b
+  // A consistent run of lowest or highest legal cards is publicly
+  // observable. Hedge against it without assuming the next bid is known.
+  function respond(matrix) {
+    if (expert && stairs && prior.length >= 2) {
+      const history = spent(prior, 1 - v.seat)
+      const low = history.every((rank, j) => rank === j + 1)
+      const high = history.every((rank, j) => rank === 8 - j)
+      if (low || high) {
+        const weight = history.length === 2 ? 0.46 : 0.72
+        for (const row of matrix) {
+          const guess = low ? row[0] : row.at(-1)
+          for (let k = 0; k < row.length; k++) row[k] = row[k] * (1 - weight) + guess * weight
+        }
+      }
+    }
+    return mine[sample(mixture(matrix).policy)]
+  }
   // In the endgame, finishing ahead matters more than raw points.
   // The next load limit is a fresh public die roll. Average over all
   // six possible limits, solving only after each hypothetical reveal.
@@ -351,7 +420,7 @@ function ranks(v, { prior, expert }) {
         }),
       )
     }
-    return mine[sample(mixture(matrix(mine, other, margin(v), limit)).policy)]
+    return respond(matrix(mine, other, margin(v), limit))
   }
   const worth = (a, list) =>
     sum(list.map((b) => (stairs ? payoff(a, b) : sum(range(6).map((r) => payoff(a, b, r + 6))) / 6))) /
@@ -361,10 +430,10 @@ function ranks(v, { prior, expert }) {
       (b) => payoff(a, b, limit) + (mine.length === 1 ? 0 : 0.81 * (worth(b, mine) - worth(a, other))),
     ),
   )
-  return mine[sample(mixture(pay).policy)]
+  return respond(pay)
 }
-function small(v, { prior }) {
-  const dealer = numbers(v.hint)[0]
+function small(v, { prior, expert }) {
+  const dealer = v.dealer ?? numbers(v.hint)[0]
   const past = prior.map((m) => m[1 - v.seat])
   const options = range(11).filter((n) => !past.includes(n))
   const high = options.filter((n) => n > dealer).length,
@@ -374,6 +443,21 @@ function small(v, { prior }) {
     .map((x) => x / 2)
   const less = own.filter((x) => x < dealer).length,
     more = own.filter((x) => x > dealer).length
+  if (expert) {
+    // A match scores immediately and denies the other prediction. When
+    // forced off the dealer, hide on the short side but vary the play.
+    const above = more > 0 && (!less || Math.random() < (more < less ? 0.82 : more > less ? 0.18 : 0.5))
+    const rank = own.includes(dealer) ? dealer : choose(own.filter((x) => x > dealer === above))
+    if (!low || !high) return rank * 2 + Number(high > 0)
+    // Exact matches are public. Repeated deliberate blocks hint at an
+    // opponent who saves the shorter side to defeat a majority guess.
+    const matches = past.filter((card, j) =>
+      v.log[past.length - 1 - j]?.endsWith(' against ' + card),
+    ).length
+    const likelyShort = matches >= 2 && Math.random() < 0.82
+    const guessHigh = high === low ? Math.random() < 0.5 : high > low !== likelyShort
+    return rank * 2 + Number(guessHigh)
+  }
   const move = best(own, (x) => (x === dealer ? 10 : x > dealer ? less - more : more - less), 1.5)
   return 2 * move + Number(high > low || (high === low && Math.random() < 0.5))
 }
@@ -470,6 +554,15 @@ function bluff(v, { prior, nerve, expert }) {
         return calls ? value : -d
       }
     }
+    if (expert) {
+      // Previously challenged claims are a warning against a large bluff.
+      // Keep a modest bluff available while a cautious rival still trusts.
+      const called = prior.some((row) => row[0] === v.seat && row[3])
+      const cap = 5
+      if (!called && value < cap && Math.random() < 0.75 + 0.12 * nerve)
+        return choose(range(Math.min(2, cap - value)).map((i) => cap - i))
+      return value
+    }
     if (value >= 7) return value
     const calls = prior.filter((x) => x[0] === v.seat && x[3]).length
     if (Math.random() < (0.35 + 0.1 * nerve) / (1 + calls))
@@ -486,10 +579,17 @@ function bluff(v, { prior, nerve, expert }) {
   if (last) {
     const possible = chance(last)
     if (!possible) return 'check'
+    if (expert && possible < 0.1 && !raises.some((k) => chance(k) === 1)) return 'check'
     // An opponent's voluntary bid suggests more support than a random
     // set of three dice. Do not inspect the other hand to find out.
     if (possible < 0.1 && (possible < 0.01 || Math.random() < (expert ? 0.92 : 0.76))) return 'check'
     if (possible < 0.5 && Math.max(...raises.map(chance)) < 0.25 && Math.random() < 0.75) return 'check'
+  }
+  if (expert) {
+    // A bid fully supported by our own dice cannot lose a challenge. Press
+    // higher when several such bids exist to leave fewer cheap replies.
+    const safe = raises.filter((k) => chance(k) === 1)
+    if (safe.length) return best(safe, (k) => k, 2.5)
   }
   return best(
     raises,
@@ -529,9 +629,9 @@ export function duel(v, ctx) {
         // repeated betrayals while behind. Reward a return to cooperation.
         const edge = margin(v)
         if (v.round === 6) return Number(edge <= 5)
-        if (v.round === 1 && !ctx.pact) return Number(Math.random() < 0.42 + 0.22 * nerve)
+        if (v.round === 1 && !ctx.pact) return Number(Math.random() < 0.58 + 0.24 * nerve)
         if (last && edge <= 0) return 1
-        if (edge > 0) return 0
+        if (edge > 0) return Number(edge === 5 && (v.round === 5 || last))
         if (edge < 0) return 1
         return last
       }
@@ -543,6 +643,15 @@ export function duel(v, ctx) {
       return prices ? prices.slice(1).indexOf('9') : choose([0, 1, 2])
     }
     case 'veil': {
+      if (expert) {
+        const spy = v.round % 2 === v.seat
+        const answers = prior.filter((_, j) => (j + 1) % 2 === v.round % 2).map((m) => m[1 - v.seat])
+        // We can use the public declaration, never chat or a hidden seal.
+        // As Keeper, anticipate trust. As Spy, a varied guess can deny
+        // the bonus to a rival who keeps predicting the same symbol.
+        if (v.declaration != null && Math.random() < 0.92) return v.declaration
+        return best([0, 1, 2], (k) => (spy ? -1 : 1) * answers.filter((x) => x === k).length, 1.35)
+      }
       // With no chat evidence the Spy has no information about the seal.
       if (v.round % 2 === v.seat)
         return v.declaration != null && Math.random() < 0.52 ? v.declaration : choose([0, 1, 2])
