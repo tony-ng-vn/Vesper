@@ -6,6 +6,7 @@ import { tempo } from './bots-tempo.js'
 import { bellPolicy } from './bots-bells.js'
 import { best, choose, ids, margin, numbers, range, sum } from './bots-common.js'
 import { cardNumber, poker, trio } from '../public/scoring.js'
+import { witness, reports } from '../public/witness.js'
 
 const faces = range(7).map((k) => k + 1)
 const masks = range(128).map((m) => faces.filter((k) => m & (1 << (k - 1))))
@@ -553,6 +554,12 @@ function bluff(v, { prior, nerve, expert }) {
   const d = margin(v)
   if (v.id === 'claim') {
     const announced = numbers(v.hint)[0]
+    if (expert) {
+      const plan = witness(v.round, announced ? -d : d)
+      if (announced) return Math.random() < plan.trust[announced] ? 'trust' : 'check'
+      const challenged = prior.some(([seat, claim, , check]) => seat === v.seat && claim < 8 && check)
+      return sample(reports(plan, +v.strip[0].text, challenged))
+    }
     const history = prior.filter((x) => x[0] !== v.seat)
     if (announced) {
       if (v.round === 6) {
@@ -564,38 +571,15 @@ function bluff(v, { prior, nerve, expert }) {
       const lies = history.filter((x) => x[1] > x[2]).length
       // A challenge gains six against a lie and yields eight against
       // the truth. Compare its expected margin to losing the claim.
-      // Expert starts with a higher trust estimate until a public lie.
-      const honest = expert
-        ? (4.2 + history.length - lies) / (5.3 + history.length)
-        : (2.6 + history.length - lies) / (4 + history.length)
-      return (6 + announced) / 14 + (Math.random() - 0.5) * (expert ? 0.22 : 0.36) > honest
-        ? 'check'
-        : 'trust'
+      const honest = (2.6 + history.length - lies) / (4 + history.length)
+      return (6 + announced) / 14 + (Math.random() - 0.5) * 0.36 > honest ? 'check' : 'trust'
     }
     const value = +v.strip[0].text
-    if (expert && v.round === 6) {
-      // A true final claim above the deficit is a guaranteed win unless
-      // the challenger can reduce a nine to eight. A small lie could lose it.
-      if (-d <= value) return value
-      // Only nine can save a draw here. With a smaller deficit adapt
-      // to earlier challenges, otherwise aim to salvage the draw.
-      if (-d === 9) return 9
-      if (-d < 9) {
-        const calls = prior.filter((x) => x[0] === v.seat && x[3]).length
-        return calls ? value : -d
-      }
-    }
-    if (expert) {
-      // Previously challenged claims are a warning against a large bluff.
-      // Keep a modest bluff available while a cautious rival still trusts.
-      const called = prior.some((row) => row[0] === v.seat && row[3])
-      const cap = 5
-      if (!called && value < cap && Math.random() < 0.75 + 0.12 * nerve)
-        return choose(range(Math.min(2, cap - value)).map((i) => cap - i))
-      return value
-    }
     if (value >= 7) return value
-    const calls = prior.filter((x) => x[0] === v.seat && x[3]).length
+    // Older saves may include the unobservable answer to an honest eight.
+    const calls = prior.filter(
+      ([seat, claim, actual, check]) => seat === v.seat && check && !(claim === 8 && actual === 8),
+    ).length
     if (Math.random() < (0.35 + 0.1 * nerve) / (1 + calls))
       return choose(range(7 - value).map((k) => k + value + 1))
     return value

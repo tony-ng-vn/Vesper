@@ -44,7 +44,12 @@ export function recall(s, i, id, shown, reveal) {
   } else if (s.id === 'blind' || s.id === 'orbit') {
     ;(s.recalled ??= []).push([+id, s.id === 'blind' ? i : +shown.cells[+id].text])
   } else if (s.id === 'claim' && (id === 'check' || id === 'trust')) {
-    ;(s.recalled ??= []).push([1 - i, numbers(shown.hint)[0], numbers(s.log[0])[0], id === 'check'])
+    const claim = numbers(shown.hint)[0]
+    const actual = numbers(s.log[0])[0]
+    // An honest eight awards eight either way. The witness cannot tell
+    // which button the challenger pressed from the score or reveal.
+    const checked = claim === 8 && actual === 8 ? null : id === 'check'
+    ;(s.recalled ??= []).push([1 - i, claim, actual, checked])
   }
 }
 
