@@ -1,6 +1,6 @@
 // A twelve-seat programme. Seat numbers, unlike connection and stand-in
 // IDs, survive absences. Only the sheet and the owner's book cross the wire.
-import { editions, rankSeats, settleHeat } from '../public/programme.js'
+import { clinched, editions, rankSeats, settleHeat } from '../public/programme.js'
 import { shuffle } from './games.js'
 import { openDesk, closeDesk, deskView, dealFor, witnessReport } from './accords.js'
 
@@ -183,22 +183,14 @@ function championship(t, row) {
   const { winner, seeds } = row.tables[0]
   for (const f of d.final) f.points += !winner ? 1 : winner === f.seed ? 2 : 0
   row.final = d.final.map((a) => ({ ...a }))
-  const [first, second] = d.final
-  // The higher qualifier wins an equal series. A two-point deficit is
-  // recoverable only for that qualifier when just one game remains.
-  const remaining = 2 * (3 - d.leg)
-  if (
-    d.leg < 3 &&
-    first.points - second.points < remaining &&
-    second.points - first.points <= remaining
-  ) {
+  const champion = clinched(d.final, d.leg)
+  if (!champion) {
     d.leg++
     return ['final', [[...seeds].reverse()]]
   }
-  const best = second.points > first.points ? second : first
-  row.advanced.push(best.seed)
-  row.out.push(seeds.find((n) => n !== best.seed))
-  t.winner = seat(t, best.seed).id
+  row.advanced.push(champion)
+  row.out.push(seeds.find((n) => n !== champion))
+  t.winner = seat(t, champion).id
   return null
 }
 
