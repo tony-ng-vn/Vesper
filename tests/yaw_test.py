@@ -1,9 +1,13 @@
 """Sensitivity checks for tests/yaw.py. Run python tests/yaw_test.py."""
+import json
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
 
-from yaw import critical, measure, validate, warp
+from salon_detail import reveal
+from yaw import capture_pairs, critical, measure, validate, warp
 
 
 H, W, focal = 129, 193, 100
@@ -65,6 +69,38 @@ class AngularChecks(unittest.TestCase):
         for bad in [shifted, soft]:
             row, _ = measure(bad, a, camera(1), self.old)
             self.assertIn('edge contrast', critical(row))
+
+    def test_reveal_coordinates(self):
+        row = camera(0)
+        row['eye'] = [-2., 1.81, 17.6]
+        row['face'][:2] = [-2., 17.6]
+        mask = reveal(row)
+        # Project y=.25 m on the right jamb at z=11.8, 12.0 and 12.2.
+        # The centre belongs to the existing reveal, outside the repair.
+        self.assertTrue(mask[91, 173])
+        self.assertFalse(mask[92, 176])
+        self.assertTrue(mask[93, 179])
+        self.assertFalse(mask[82, 179])
+
+    def test_target_density(self):
+        with TemporaryDirectory() as root:
+            def record(name, scale, offset=0):
+                d = Path(root) / name
+                d.mkdir()
+                rows = [camera(i+offset, s) for s in (1, scale) for i in range(3)]
+                for i, row in enumerate(rows):
+                    row['sample'] = 'yaw' + str(i % 3) + ('ref' if i >= 3 else '')
+                data = dict(layer='room', yawStep=.004, turnCount=3, referenceScale=scale,
+                            samples=rows, errors=[])
+                (d/'salon.json').write_text(json.dumps(data))
+                return d
+            lo, hi = record('two', 2), record('three', 3)
+            pairs = capture_pairs(lo, 'salon', hi)
+            self.assertEqual(pairs[-1][1]['w'], W*3)
+            with self.assertRaises(ValueError):
+                capture_pairs(hi, 'salon', lo)
+            with self.assertRaises(ValueError):
+                capture_pairs(lo, 'salon', record('offset', 3, 1))
 
     def test_reference_integrity(self):
         rows = [camera(i, scale) for scale in (1, 2) for i in range(3)]
