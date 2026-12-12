@@ -349,6 +349,21 @@ const worldShader = {
    float h=dot(texture2D(sunlight,vec2(uv.x,1.-uv.y)).rg,vec2(31.875,.12451172));
    return smoothstep(-.095,-.032,point.y-h);
  }
+ // The hall's prefiltered sun field leaves direct shadows sharp.
+ // Each tile contains three heights at 1 m intervals. Adjacent
+ // tiles share an endpoint for continuous interpolation.
+ float airVisibility(vec3 samplePoint){
+   float h=clamp(samplePoint.z,0.,7.99999);
+   vec2 tile=vec2(mod(floor(h),4.),floor(h*.25));
+   vec2 inset=vec2(.5/96.,.5/112.);
+   vec2 uv=(tile+clamp(samplePoint.xy,inset,1.-inset))*vec2(.25,.5);
+   vec3 cover=texture2D(parquet,vec2(uv.x,1.-uv.y)).rgb;
+   return dot(cover,max(vec3(0.),1.-abs(2.*fract(h)-vec3(0.,1.,2.))));
+ }
+ vec3 airPoint(vec3 p){
+   vec2 shadow=p.xz+p.y*vec2(53.,84.)/83.;
+   return vec3((shadow-vec2(-13.,35.))/vec2(36.,42.),(p.y-.08)*.5);
+ }
  // Project the actual U direction onto the tangent plane. Preserve V
  // handedness on opposite faces, including the undersides of projecting trim.
  vec3 surfaceNormal(vec3 n, vec2 delta, vec3 U, vec3 V) {
@@ -689,13 +704,22 @@ const worldShader = {
      rgb=mix(rgb,haze,f*(station>1.5?.98:.62));
      rgb+=face*vec3(.085,.055,.034);
      if(clarity>.5&&station<1.5&&mirrorPass<.5){
-       vec3 source=world+view*min(dist,23.);
-       float gap=min(dist,23.)/12.;
-       float shift=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
+       // Clip at floor height and the doorway before integration. Each
+       // step samples the fraction of sunlit air, not a binary shadow.
+       vec2 rate=vec2(view.y,-view.z);
+       vec2 cut=vec2(.08-world.y,world.z-60.)*(2.*step(vec2(0.),rate)-1.)
+                /max(abs(rate),.000001);
+       float start=max(0.,max(rate.x>=0.?cut.x:0.,rate.y>=0.?cut.y:0.));
+       float stop=min(min(dist,23.),min(rate.x<0.?cut.x:23.,rate.y<0.?cut.y:23.));
+       float gap=max(0.,stop-start)/8.;
+       vec3 a=airPoint(world+view*start);
+       vec3 delta=(airPoint(world+view*stop)-a)/8.;
        float total=0.;
-       for(int j=0;j<12;j++){
-         vec3 q=source-view*((float(j)+shift)*gap);
-         if(q.z<60.&&q.y>.08)total+=litAt(q);
+       if(textureSize(parquet,0).x>1){
+         for(int j=0;j<8;j++)total+=airVisibility(a+(float(j)+.5)*delta);
+       }else{
+         // Use direct occluders if the field is still loading or unavailable.
+         for(int j=0;j<8;j++)total+=litAt(world+view*(start+(float(j)+.5)*gap));
        }
        // Beer transmittance bounds the integrated density, even at the
        // far end of the nave. Use the same direction as the shadow atlas.
@@ -3273,15 +3297,22 @@ function build(r) {
   cold ||= r.id === 'horology'
   domestic = ['home', 'kitchen', 'dorm'].includes(r.id)
   layers = {}
-  // This 1024-square map is used only on wooden floors. Keep a valid
-  // null binding in other rooms even after the first domestic visit.
+  // Stay within sixteen fragment samplers. Only wooden floors use
+  // parquet. In the glass hall its slot holds projected air visibility.
   const wooden = domestic || r.id === 'library'
   if (sampler && wooden) scans.parquet ??= { value: scan('parquet.webp') }
+  if (sampler && conservatory && !scans.air) {
+    const air = scan('hall-air.png', true)
+    air.generateMipmaps = false
+    air.anisotropy = 1
+    air.minFilter = air.magFilter = T.LinearFilter
+    scans.air = { value: air }
+  }
   const mat = new T.ShaderMaterial({
     ...worldShader,
     uniforms: {
       ...scans,
-      parquet: wooden && scans.parquet ? scans.parquet : { value: null },
+      parquet: (conservatory ? scans.air : wooden && scans.parquet) || { value: null },
       mirror,
       sunlight,
       mirrorPass,
@@ -4504,9 +4535,9 @@ function photograph(enabled) {
        vec2 ray=apertureSun.xy-st;
        float d2=dot(ray,ray);
        float energy=0.;
-       float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
+       // Fixed midpoint taps keep thin roof openings steady during a pan.
        for(int j=0;j<12;j++){
-          vec2 q=st+ray*(.17+.067*(float(j)+jitter));
+          vec2 q=st+ray*(.17+.067*(float(j)+.5));
           float clear=step(.999995,texture2D(depth,clamp(q,vec2(.001),vec2(.999))).x);
           energy+=clear;
        }

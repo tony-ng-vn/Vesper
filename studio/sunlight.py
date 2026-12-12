@@ -7,6 +7,7 @@ from pathlib import Path
 from embreex.rtcore_scene import EmbreeScene
 from embreex.mesh_construction import TriangleMesh
 from PIL import Image
+from hall_air import volume
 import os
 import numpy as np
 
@@ -30,4 +31,5 @@ for k in range(0,ny,96):
     result[k:k+96,:,0]=pixels>>8
     result[k:k+96,:,1]=pixels&255
 Image.fromarray(result).save('public/materials/garden-sun.png',optimize=True)
+Image.fromarray(volume(result)).save('public/materials/hall-air.png', optimize=True)
 print('Sun · metres',result[:,:,0].max()*.125,'coverage',np.mean(result[:,:,0]>0))
