@@ -43,32 +43,61 @@ function roster(before, after) {
   return changes
 }
 
-// Tournament membership, public standings, and private notes often
-// outlive dozens of changing clocks. Diff the projected sheet per guest.
-// Never retain the mutable arrays behind a previous projection.
-function changedBoard(board, prior, changes) {
+// Only inspect the dealer's projected view. Keep immutable signatures
+// per socket because a hand or a private note can change in place.
+function difference(value, previous, season = false) {
   const saved = {}
   const delta = {}
   let changed = false
-  for (const key of Object.keys(board)) {
-    if (board[key] === undefined) continue
-    const value = JSON.stringify(board[key])
-    saved[key] = value
-    if (prior?.[key] !== value) {
-      changed = true
-      delta[key] = board[key]
+  for (const key of Object.keys(value)) {
+    const field = value[key]
+    if (field === undefined) continue
+    const last = previous?.[key]
+    // The last result often spans a page. Replacing a private envelope
+    // must not resend it, or let a removed field survive a new draw.
+    if (season && key === 'sheet' && field) {
+      const next = difference(field, typeof last === 'object' ? last : null)
+      saved.sheet = next.saved
+      if (next.full) delta.sheet = field
+      else if (next.delta) delta.envelope = next.delta
+      else continue
+    } else if (season && key === 'tables') {
+      // Indexes are scoped to a single board. Full rows replace the old
+      // ones, even if a draw or a disconnect changed all their contents.
+      const rows = (saved.tables = [])
+      const edits = []
+      for (let i = 0; i < field.length; i++) {
+        const row = field[i]
+        const sig = JSON.stringify(row)
+        rows.push(sig)
+        if (last?.[i] !== sig) edits.push([i, row])
+      }
+      if (last?.length !== field.length) delta.tables = field
+      else if (!edits.length) continue
+      else if (edits.length === field.length) delta.tables = field
+      else delta.rows = edits
+    } else {
+      const sig = (saved[key] = JSON.stringify(field))
+      if (sig === last) continue
+      if (season && (key === 'ready' || key === 'waiting' || key === 'online') && field.length) {
+        // Resolve these references against this update's member list.
+        delta[key] = field.map((id) => {
+          const at = value.members.findIndex((m) => m.id === id)
+          return at < 0 ? id : at
+        })
+      } else delta[key] = field
     }
+    changed = true
   }
-  // Start with an intact board. Replacing it also removes obsolete fields
-  // (for example the last duel's pair) without leaving stale UI state.
-  if (!prior || prior.key !== saved.key || Object.keys(prior).some((k) => !Object.hasOwn(saved, k)))
-    changes.season = board
-  else if (changed) changes.board = delta
-  return saved
+  const full =
+    !previous ||
+    previous.key !== saved.key ||
+    Object.keys(previous).some((k) => !Object.hasOwn(saved, k))
+  return { saved, full, delta: changed ? delta : null }
 }
 
-// Only committed views reach this boundary. Track private snapshots per
-// *connection*, never per room. Keep immutable field signatures because
+// Track private snapshots per connection. A durable queue can capture
+// deltas early, then release only after commit. Keep signatures because
 // a player's ledger, hands, alliances and history may change in place.
 export function createDelivery() {
   const sent = new WeakMap()
@@ -95,13 +124,18 @@ export function createDelivery() {
     const changes = { now: value.now }
     for (const key of Object.keys(value)) {
       if (key === 'now') continue
-      if (key === 'season' && value.season) {
-        const previous = prior.state?.season
-        signatures.season = changedBoard(
-          value.season,
+
+      if ((key === 'season' || key === 'match' || key === 'me') && value[key]) {
+        const previous = prior.state?.[key]
+        const next = difference(
+          value[key],
           typeof previous === 'object' ? previous : null,
-          changes,
+          key === 'season',
         )
+        signatures[key] = next.saved
+        if (next.full) changes[key] = value[key]
+        else if (next.delta)
+          changes[key === 'season' ? 'board' : key === 'match' ? 'deal' : 'profile'] = next.delta
         continue
       }
       if (key === 'receipt') {
