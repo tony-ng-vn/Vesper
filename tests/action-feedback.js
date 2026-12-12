@@ -75,7 +75,13 @@ try {
     }
   })
   const base = 'http://127.0.0.1:' + (process.env.PORT || 3000)
+  // Before the first state there is no normal disconnect event. Simulate
+  // a host that serves the game but initially rejects the handshake.
+  const handshake = /\/socket\.io\/\?.*transport=polling/
+  await p.route(handshake, (route) => route.abort())
   await p.goto(base)
+  await p.locator('#loading [role=status]').filter({ hasText: 'Retrying' }).waitFor()
+  await p.unroute(handshake)
   await p.waitForSelector('#loading[hidden]', { state: 'attached' })
   await p.click('#tools [data-do=settings]')
   await p.selectOption('#travel', 'direct')
