@@ -1,6 +1,7 @@
 // Room-local positions on the built furniture, in metres. These are points
 // to look at. Walkers must stop short of them on the real room footprint.
-import { room, table } from './plan.js'
+import { room, roomAt, setting, table, traversable } from './plan.js'
+import { cases } from './cases.js'
 import { journeys } from './folio.js'
 import { placeById } from './life.js'
 
@@ -16,6 +17,123 @@ const objects = new Map([
   ['kitchen', { ...counter, action: 'Visit the counter', y: counter.height }],
 ])
 export const objectIn = (id) => objects.get(id)
+
+const reach = 2.15
+const threshold = Math.min(...cases.map((p) => Math.max(Math.abs(p.x), Math.abs(p.z)))) - reach
+// A cabinet is usable only when the guest actually faces the books. Work
+// in the horizontal plane and test the ray height at the front of the shelf.
+export function caseInView(eye) {
+  if (
+    !eye ||
+    Math.max(Math.abs(eye.x), Math.abs(eye.z)) < threshold ||
+    roomAt(eye.x, eye.z)?.id !== 'arena'
+  )
+    return
+  const dx = -Math.sin(eye.yaw),
+    dz = -Math.cos(eye.yaw)
+  for (const p of cases) {
+    const side = Math.abs(p.x) > Math.abs(p.z)
+    const normal = side ? dx : dz
+    const wall = side ? p.x : p.z
+    if (normal * Math.sign(wall) < 0.42) continue
+    const origin = side ? eye.x : eye.z
+    const d = (wall - origin) / normal
+    if (!(d > 0 && d <= reach)) continue
+    const across = side ? eye.z + dz * d - p.z : eye.x + dx * d - p.x
+    if (Math.abs(across) > 1.17) continue
+    const y = 1.81 + Math.tan(eye.pitch ?? 0) * d
+    if (!(y >= 0.97 && y <= 2.7)) continue
+    // Stop the clearance test just short of the built-in cabinet itself.
+    // Otherwise an edge of the corner column can be read through the stone.
+    const t = Math.max(0, (Math.sign(wall) * 10 - origin) / normal)
+    if (traversable(eye, { x: eye.x + dx * t, z: eye.z + dz * t })) return p
+  }
+}
+
+let chapters
+function lessonTimes(sheet) {
+  // Load just the existing chapter index, lazily. A slow or missing index
+  // cannot block browsing, seat counts, navigation or the film player.
+  chapters ??= fetch('/lessons/chapters.json')
+    .then((r) => r.json())
+    .catch(() => {
+      chapters = null
+    })
+  chapters.then((book) => {
+    if (!book || !sheet.isConnected) return
+    for (const button of sheet.querySelectorAll('[data-do=watch]')) {
+      const s = Math.round(book[button.dataset.v]?.duration)
+      if (s > 0 && Number.isFinite(s))
+        button.append(' · ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'))
+    }
+  })
+}
+
+export function openCase(p, { games, seats, learn, actions, panel, btn, escape }) {
+  const r = room(p.target)
+  const edition = setting(r.id)
+  const ids = r.games.filter((id) => games[id])
+  // Show the whole roster first if a single open rules page would fill
+  // the viewport. Native disclosure controls keep keyboard navigation.
+  const compact = matchMedia('(max-height: 620px)').matches
+  const listing = ids
+    .map((id, i) => {
+      const g = games[id]
+      return (
+        '<div class="listing"><details name="case-game"' +
+        (i || compact ? '' : ' open') +
+        '><summary><b>' +
+        escape(g.name) +
+        '</b><span>' +
+        escape(seats(g)) +
+        '</span></summary>' +
+        '<div class="entry"><small>' +
+        (g.solo ? 'Solo · Untimed' : '90 s per online turn · Untimed practice') +
+        '</small><p>' +
+        escape(g.rules) +
+        '</p>' +
+        actions(btn('Walk to table', 'sit', id, 'primary'), learn(id)) +
+        '</div></details></div>'
+      )
+    })
+    .join('')
+  panel(
+    'object',
+    escape(edition.world + ' · ' + edition.chapter),
+    'Table guide',
+    '<div class="editions"><button data-do="visit" data-v="' +
+      r.id +
+      '">Walk to room</button>' +
+      '<button data-do="book">Full journal</button></div>' +
+      '<div class="leaves"><div class="journal trip folio-body" role="group" aria-label="' +
+      escape(r.name + ' · Season ' + edition.season) +
+      '"><div class="room-tab">' +
+      '<img alt="" src="/materials/rooms/' +
+      r.id +
+      '.webp"><span><small>Season ' +
+      edition.season +
+      ' · ' +
+      ids.length +
+      ' games</small><strong>' +
+      escape(r.name) +
+      '</strong></span></div>' +
+      listing +
+      '</div></div>',
+    'folio cabinet',
+  )
+  const sheet = document.querySelector('.cabinet')
+  sheet.querySelector('summary')?.focus({ preventScroll: true })
+  sheet.addEventListener(
+    'toggle',
+    (event) => {
+      const d = event.target
+      if (d.open && (compact || d !== sheet.querySelector('details')))
+        d.scrollIntoView({ block: 'nearest' })
+    },
+    true,
+  )
+  lessonTimes(sheet)
+}
 
 // Follow the guest's existing bookmark and journey preferences. A malformed
 // or out-of-date local bookmark must never grant access to a sealed room.
