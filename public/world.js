@@ -4620,7 +4620,9 @@ export function init(canvas, hooks) {
       if (recapture || inMotion || quality === 'speed') {
         if (moving && economical && !paused) settle = now + 145
         if (!economical || paused || now >= settle) settle = 0
-        inMotion = !!settle
+        // Keep the same materials, details, reflection and exposure when
+        // an integrated GPU misses its budget. Only raster scale can change.
+        inMotion = !!settle && !adaptive
         const pan =
           inMotion &&
           (quality === 'auto' || quality === 'print') &&
@@ -4628,7 +4630,7 @@ export function init(canvas, hooks) {
           now >= fastUntil &&
           !adaptive &&
           !!postMaterial
-        const ratio = inMotion
+        const ratio = settle
           ? Math.min(
               (quality === 'speed' ? 528 : adaptive ? 1280 : pan ? 824 : 644) / innerWidth,
               1,
@@ -4660,7 +4662,7 @@ export function init(canvas, hooks) {
         last = next
         view = pose
       } else composeActors(true)
-      if (photoPending && !inMotion) photoPending()
+      if (photoPending && !settle) photoPending()
       if (!studioPose && !hooks.inGame?.() && (gesture || localLife?.holding)) {
         drawHands(
           renderer,
