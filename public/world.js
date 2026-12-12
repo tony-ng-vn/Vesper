@@ -738,7 +738,49 @@ function decal(texture, x, y, z, w, h, rot = 0, shade = 0xffffff, opacity = 1, h
     dst.uv.push(j % 2, 1 - Math.floor(j / 2))
   }
   for (let j of [0, 2, 1, 2, 3, 1]) dst.i.push(start + j)
+  if (texture.userData?.enamel) mountPlate(dst, x, y, z, w, h)
 }
+// Bronze frame, recessed back and wall brackets. The plate's outer stripe
+// supplies the metal sample for the whole profile in this same draw call.
+function mountPlate(dst, x, y, z, w, h) {
+  const point = (px, py, pz, tint, alpha = 1, u = 0.5, v = 0.988) => {
+    const j = dst.p.length / 3
+    pt.set(x + px, y + py, z + pz).applyMatrix4(matrix)
+    dst.p.push(pt.x, pt.y, pt.z)
+    dst.shift.push(0, 0)
+    dst.uv.push(u, v)
+    dst.rgba.push(tint, tint, tint, alpha)
+    return j
+  }
+  const band = (cx, depth, width, height, tint) => {
+    const a = point(cx - width, height, -depth, tint)
+    point(cx - width, -height, -depth, tint)
+    point(cx + width, -height, -depth, tint)
+    point(cx + width, height, -depth, tint)
+    return a
+  }
+  const sleeve = (a, b) => {
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4
+      dst.i.push(a + i, b + i, a + j, a + j, b + i, b + j)
+    }
+  }
+  const frame = band(0, 0, w / 2, h / 2, 0.99)
+  const lip = band(0, 0.021, w / 2 + 0.019, h / 2 + 0.019, 0.39)
+  const edge = band(0, 0.098, w / 2 + 0.019, h / 2 + 0.019, 0.17)
+  const back = band(0, 0.112, w / 2, h / 2, 0.074)
+  sleeve(frame, lip)
+  sleeve(lip, edge)
+  sleeve(edge, back)
+  dst.i.push(back, back + 2, back + 1, back, back + 3, back + 2)
+  if (room.id === 'orangery' || room.id === 'promenade') return
+  const small = w < 2
+  for (const side of [-1, 1]) {
+    const post = side * (small ? 0.31 : w / 2 - 0.224)
+    sleeve(band(post, 0.106, 0.068, 0.053, 0.345), band(post, small ? 0.29 : 0.838, 0.073, 0.068, 0.094))
+  }
+}
+
 function flushLayers() {
   for (let dst of Object.values(layers)) {
     let geo = new T.BufferGeometry()
@@ -1113,15 +1155,17 @@ function wall(k) {
     for (let j = -5; j <= 5; j++) box(j * 0.44, 2.34, -11.68, 0.055, 4.68, 0.09, iron, 1)
     for (let h of [0.72, 2.6, 4]) box(0, h, -11.63, 5, 0.1, 0.11, brass, 1)
   }
-  if (r && !(high && k === 0))
-    decal(
-      (names[r.id] ??= sign(r.name)),
-      0,
-      high ? 5.03 : rise ? 7.48 : domestic ? 5.047 : 5.53,
-      -10.96,
-      3.65,
-      0.57,
-    )
+  if (r) {
+    const plate = (names[r.id] ??= sign(r.name, r))
+    // Preserve the crown-to-clock sightline. The north exit reads at eye
+    // height on its right pier, directly below the bronze lantern.
+    if (high && k === 0) decal(plate, 3.15, 1.94, -10.69, 1.405, 0.23)
+    else {
+      // Clear the lowest coffer in the lounge (5.0135 m at the beam).
+      const centre = high ? 4.978 : rise ? 7.48 : domestic ? 4.64 : 5.53
+      decal(plate, 0, centre, -10.96, 4.1, 0.67)
+    }
+  }
   if (high && k % 2 === 0) {
     dial()
     cyl(0, 9.38, -10.19, 3.29, 0.72, iron, 1, 56, 1, pi / 2)
@@ -2937,7 +2981,11 @@ function extras() {
 }
 // Shared artwork, geometry templates, and sky resources stay resident.
 // The room-specific light field and traffic map are owned by the room.
-const roomSign = (text) => (names['plate/' + text] ??= sign(text))
+const roomSign = (text) => {
+  const target = rooms.find((r) => r.name.toUpperCase() === text.toUpperCase())
+  if (target) return (names[target.id] ??= sign(target.name, target))
+  return (names['plate/' + text] ??= sign(text))
+}
 const arrivals = new Map()
 const roomLimit = globalThis.navigator?.deviceMemory <= 4 ? 6 : 9
 let roomClock = 0,
