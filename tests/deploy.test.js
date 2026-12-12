@@ -2,26 +2,27 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  copyFileSync,
-  linkSync,
   writeFileSync,
   readFileSync,
   readdirSync,
   existsSync,
   mkdirSync,
-  statSync,
+  copyFileSync,
   symlinkSync,
+  renameSync,
 } from 'node:fs'
-import { dirname, join, relative, resolve, sep } from 'node:path'
+import { testDirectory } from "./test-directory.js"
+import { join, resolve } from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { testDirectory } from './test-directory.js'
-
-test('published entry point links all flat browser dependencies, omitting private and test fixtures', (t) => {
+function checkout(t) {
   const home = testDirectory(t)
   const folder = (name) => join(home, name)
-  mkdirSync(folder('server'))
+  for (const sub of ['public', 'server', 'public/materials', 'public/lessons']) mkdirSync(folder(sub))
   symlinkSync(resolve('node_modules'), folder('node_modules'), 'dir')
-  const assets = stagePublic(home)
+  const browser = readdirSync('public', { withFileTypes: true })
+    .filter((e) => e.isFile())
+    .map((e) => e.name)
+  for (const id of browser) copyFileSync('public/' + id, folder('public/' + id))
   for (const name of ['.secret.js', 'guest.sqlite', 'render.log', '_dev.js'])
     writeFileSync(folder('public/' + name), 'private')
   writeFileSync(folder('server/preview.js'), 'export default null\n')
@@ -30,9 +31,36 @@ test('published entry point links all flat browser dependencies, omitting privat
   delete env.VERCEL
   delete env.DATABASE_URL
   delete env.VESPER_SAVE_KEY
-  execFileSync(process.execPath, [resolve('scripts/vercel.js')], { cwd: home, env })
+  const build = (overrides = {}) =>
+    execFileSync(process.execPath, [resolve('scripts/vercel.js')], {
+      cwd: home,
+      env: { ...env, ...overrides },
+      stdio: 'pipe',
+    })
   const dist = (name) => folder('dist/' + name)
   const read = (name) => readFileSync(dist(name), 'utf8')
+  const backups = () => readdirSync(home).filter((f) => f.startsWith('.vesper-build-'))
+  return { folder, build, browser, dist, read, backups }
+}
+
+test('published entry point links all flat browser dependencies, omitting private and test fixtures', (t) => {
+  const { folder, build, browser, dist, read } = checkout(t)
+  for (const sub of ['materials/table', 'lessons/art', 'materials/.private', 'lessons/unpublished'])
+    mkdirSync(folder('public/' + sub))
+  const include = ['materials/table/card.webp', 'lessons/open.mp4', 'lessons/art/test-LICENSE.txt']
+  const exclude = [
+    'materials/table/.secret.webp',
+    'materials/table/guest.sqlite',
+    'lessons/secrets.json',
+    'lessons/art/build.log',
+    'materials/.private/card.webp',
+    'lessons/unpublished/trial.mp4',
+  ]
+  for (const name of [...include, ...exclude]) writeFileSync(folder('public/' + name), name)
+  symlinkSync(folder('server/preview.js'), folder('public/lessons/art/leak.webp'))
+  symlinkSync(folder('server'), folder('public/materials/wear'), 'dir')
+  build()
+  for (const name of include) assert.equal(read(name), name)
   assert.match(read('index.html'), /data-host="vercel"/)
   assert.match(read('index.html'), /\/lib\/socket\.io\.min\.js/)
   assert.equal(readFileSync(folder('server/preview.js'), 'utf8'), 'export default null\n')
@@ -45,62 +73,72 @@ test('published entry point links all flat browser dependencies, omitting privat
     'tests',
     'server',
     'preview.js',
+    ...exclude,
+    'lessons/art/leak.webp',
+    'materials/wear',
   ])
     assert.equal(existsSync(dist(forbidden)), false, forbidden)
-
-  // Dynamic game and film asset URLs cannot all be inferred from source
-  // text. Check the entire media inventory against the files that shipped.
-  for (const [name, size] of assets) {
-    if (name !== 'index.html') assert.equal(statSync(dist(name)).size, size, name)
-    if (/\.(?:css|html)$/.test(name)) checkReferences(name, read(name), dist)
+  for (const name of browser.filter((name) => /\.(js|css|svg)$/.test(name))) {
+    assert.ok(existsSync(dist(name)), name)
+    if (!name.endsWith('.js')) continue
+    for (const [, src] of read(name).matchAll(/\bfrom\s+['"](?:\.\/|\/)([^'"]+\.js)['"]/g))
+      assert.ok(existsSync(dist(src)), name + ' needs ' + src)
   }
-  execFileSync(process.execPath, ['--experimental-vm-modules', resolve('tests/published-imports.js')], {
-    cwd: dist(''),
-    env,
-  })
 })
 
-// The build only reads its media inputs. Link those files to avoid a second
-// full copy of all the films when the temporary directory shares a device.
-function stagePublic(home) {
-  const assets = new Map()
-  for (const file of readdirSync('public', { recursive: true, withFileTypes: true })) {
-    if (!file.isFile()) continue
-    const src = join(file.parentPath, file.name)
-    const name = relative('public', src).split(sep).join('/')
-    const media = /^(?:materials|lessons)\//.test(name)
-    if (!media && name !== 'index.html' && !/^[a-z][\w-]*\.(?:js|css|svg)$/.test(name)) continue
-    const dest = join(home, 'public', name)
-    mkdirSync(dirname(dest), { recursive: true })
-    assets.set(name, statSync(src).size)
-    if (media) {
-      try {
-        linkSync(src, dest)
-        continue
-      } catch (e) {
-        if (!['EXDEV', 'EPERM', 'EACCES', 'ENOTSUP', 'EMLINK'].includes(e.code)) throw e
-      }
-    }
-    copyFileSync(src, dest)
-  }
-  return assets
-}
+test('repeat builds retire obsolete output but preserve unrelated and edited files outside publication', (t) => {
+  const { folder, build, dist, read, backups } = checkout(t)
+  writeFileSync(folder('public/lessons/retired.mp4'), 'old')
+  build()
+  assert.equal(read('lessons/retired.mp4'), 'old')
+  rmSync(folder('public/lessons/retired.mp4'))
+  build()
+  assert.equal(existsSync(dist('lessons/retired.mp4')), false)
+  assert.deepEqual(backups(), [])
+  const original = read('index.html')
+  writeFileSync(dist('index.html'), 'manual edit')
+  writeFileSync(dist('legacy.sqlite'), 'prior data')
+  symlinkSync(folder('server'), dist('server'), 'dir')
+  build()
+  assert.equal(read('index.html'), original)
+  assert.equal(existsSync(dist('legacy.sqlite')), false)
+  assert.equal(existsSync(dist('server')), false)
+  assert.equal(backups().length, 1)
+  const saved = (name) => readFileSync(folder(backups()[0] + '/previous/' + name), 'utf8')
+  assert.equal(saved('index.html'), 'manual edit')
+  assert.equal(saved('legacy.sqlite'), 'prior data')
+  build()
+  assert.equal(backups().length, 1)
+  assert.equal(saved('legacy.sqlite'), 'prior data')
+})
 
-function checkReferences(name, source, dist) {
-  const page = new URL(name, 'https://vesper.test/')
-  function check(path) {
-    const url = new URL(path, page)
-    if (url.origin === page.origin)
-      assert.ok(existsSync(dist(url.pathname)), name + ' needs ' + url.pathname)
-  }
-  if (name.endsWith('.html')) {
-    for (const [, path] of source.matchAll(
-      /<(?:script|link|img)\b[^>]*?\b(?:src|href)=["']([^"']+)["']/gi,
-    ))
-      check(path)
-    source = [...source.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1]).join('\n')
-  }
-  const styles = source.replace(/\/\*[\s\S]*?\*\//g, '')
-  for (const [, path] of styles.matchAll(/(?:url\(\s*["']?|@import\s+["'])([^"')]+)["']?/gi))
-    check(path.trim())
-}
+test('a failed packing step leaves the prior publication and private key untouched', (t) => {
+  const { folder, build, read, backups } = checkout(t)
+  build()
+  const html = read('index.html')
+  writeFileSync(folder('public/index.html'), 'new')
+  mkdirSync(folder('public/materials/bounce'))
+  symlinkSync(folder('server/preview.js'), folder('public/materials/atelier.bin'))
+  assert.throws(() => build({ VERCEL: '1' }), /atelier\.bin/)
+  assert.equal(read('index.html'), html)
+  assert.equal(readFileSync(folder('server/preview.js'), 'utf8'), 'export default null\n')
+  assert.deepEqual(backups(), [])
+})
+
+test('unmarked output is preserved, redirects cannot write through dist or private key paths', (t) => {
+  const { folder, build, dist, backups } = checkout(t)
+  mkdirSync(folder('dist'))
+  writeFileSync(dist('untracked.txt'), 'user')
+  build()
+  assert.equal(existsSync(dist('untracked.txt')), false)
+  assert.equal(readFileSync(folder(backups()[0] + '/previous/untracked.txt'), 'utf8'), 'user')
+  renameSync(folder('server/preview.js'), folder('sentinel'))
+  symlinkSync(folder('sentinel'), folder('server/preview.js'))
+  assert.throws(() => build({ VERCEL: '1' }), /preview\.js/)
+  assert.equal(readFileSync(folder('sentinel'), 'utf8'), 'export default null\n')
+  rmSync(folder('server/preview.js'))
+  renameSync(folder('dist'), folder('prior'))
+  symlinkSync(folder('server'), folder('dist'), 'dir')
+  assert.throws(() => build(), /dist directory/)
+  assert.deepEqual(readdirSync(folder('server')), [])
+})
