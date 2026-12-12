@@ -190,6 +190,7 @@ export function reviews({
   let key = null,
     offset = 0,
     current,
+    moves,
     index = 0,
     version = 0,
     drill = false,
@@ -432,26 +433,23 @@ export function reviews({
       control.oninput()
     }
   }
+  function focusStep(delta) {
+    document
+      .querySelector('[data-do=reviewStep][data-v="' + delta + '"]')
+      ?.focus({ preventScroll: true })
+  }
   function step(delta = 0) {
     if (!current) return
     if (delta) {
       drill = false
       attempt = null
     }
-    const r = current,
-      moves = r.events.filter((e) => e.type === 'move')
+    const r = current
+    const turn = moves && document.querySelector('.chronicle .record-turn')
+    if (!moves) moves = r.events.filter((e) => e.type === 'move')
     index = Math.min(moves.length - 1, Math.max(0, index + delta))
     const e = moves[index]
-    const tally = esc(scores(r, r.score))
-    let body =
-      '<div class="record-total"><b>' +
-      result(r) +
-      ' · ' +
-      tally +
-      '</b><span>' +
-      esc(endings[r.reason] || when(r.ended)) +
-      '</span></div>'
-    if (r.partial) body += '<p>Only part of this match is available.</p>'
+    let body = ''
     if (e) {
       const b = e.before
       const answer = e.after?.answer
@@ -553,6 +551,25 @@ export function reviews({
           ' &nbsp; → &nbsp; ' +
           esc(scores(r, e.after.score)) +
           '</div>'
+      // A replay scrub changes one decision. Retain the glass panel, slider,
+      // current focus and live region instead of replaying the opening.
+      if (turn) {
+        const rail = document.querySelector('.review-nav')
+        // Keep the focused button until it reaches an endpoint.
+        const edge = (el, visible, html) => {
+          if (el.matches('button') !== visible) el.outerHTML = visible ? html : '<span></span>'
+        }
+        edge(rail.firstElementChild, index > 0, previous)
+        edge(rail.lastElementChild, index + 1 < moves.length, next)
+        const track = document.querySelector('.move-track input')
+        if (track) {
+          track.value = String(index + 1)
+          track.oninput()
+        }
+        turn.innerHTML = detail
+        if (delta) focusStep(delta)
+        return
+      }
       body +=
         nav +
         moveTrack(moves, index) +
@@ -560,9 +577,20 @@ export function reviews({
         detail +
         '</div>'
     } else body += '<p>This match ended before your first move.</p>'
+    const tally = esc(scores(r, r.score))
+    let total =
+      '<div class="record-total"><b>' +
+      result(r) +
+      ' · ' +
+      tally +
+      '</b><span>' +
+      esc(endings[r.reason] || when(r.ended)) +
+      '</span></div>'
+    if (r.partial) total += '<p>Only part of this match is available.</p>'
     render(
       esc(name(r.game)),
-      body +
+      total +
+        body +
         actions(
           button('History', 'recordsPage', offset),
           button('Save JSON', 'downloadReview'),
@@ -575,16 +603,14 @@ export function reviews({
         ' · Review',
     )
     bindTrack(moves)
-    if (delta)
-      document
-        .querySelector('[data-do=reviewStep][data-v="' + delta + '"]')
-        ?.focus({ preventScroll: true })
+    if (delta) focusStep(delta)
   }
   function receive(payload) {
     if (mode() !== 'history' || key !== payload.key || payload.offset !== offset) return
     if (historyOwner !== getData().me.id) return
     awaiting = null
     if (!key) return showList(payload.rows)
+    moves = null
     current = payload.rows[0]
     if (current) step()
     else
@@ -599,7 +625,7 @@ export function reviews({
     key = id || null
     offset = key ? offset : page
     index = 0
-    current = null
+    moves = current = null
     drill = false
     attempt = null
     const request = ++version
@@ -659,7 +685,7 @@ export function reviews({
     setTimeout(() => URL.revokeObjectURL(link.href), 30000)
   }
   function rehearse(choice) {
-    const event = current?.events.filter((e) => e.type === 'move')[index]
+    const event = moves?.[index]
     if (event?.after?.answer === undefined) return
     drill = choice === undefined
     attempt = drill || choice === 'show' ? null : event.before.legal[Number(choice)]
@@ -669,7 +695,7 @@ export function reviews({
     if (!historyOwner) return
     if (historyOwner !== owner) {
       version++
-      awaiting = key = historyOwner = current = null
+      awaiting = key = historyOwner = moves = current = null
       unsaved.clear()
       if (mode() === 'history') open()
     } else if (resumed && awaiting && mode() === 'history') send('records', awaiting)

@@ -208,6 +208,7 @@ function submitPending(s) {
     !m.actions.some((a) => a.id === proposed.id)
   ) {
     proposed = null
+    showProposal()
     return
   }
   if (resuming) socket.emit('do', proposed)
@@ -223,6 +224,7 @@ const send = (verb, opts = {}) => {
     }
     command.seat = data.match.seat
     proposed = command
+    showProposal()
     if (!synchronized || !socket.connected) {
       toast('Reconnecting. Your move will be checked when the table returns.')
       return true
@@ -842,7 +844,9 @@ function panel(id, tag, title, html, cls = '') {
   modal.setAttribute('aria-label', title.replace(/<[^>]*>/g, '').replaceAll('&amp;', '&'))
   modal.lastPanel = markup
   modal.innerHTML = markup
-  modal.firstElementChild.scrollTop = offset || 0
+  // A new section already starts at zero. Writing scrollTop here would
+  // force synchronous layout before the journal or review is populated.
+  if (offset) modal.firstElementChild.scrollTop = offset
 }
 function approach(id) {
   if (data.match || data.lobby || data.season) return resume()
@@ -1864,7 +1868,7 @@ function matchView() {
                 next.offered ? 'offer' : '',
               )
   if (m.id === 'crown') {
-    present(
+    return present(
       m,
       crownTable(m, {
         where: address(m.id),
@@ -1882,7 +1886,6 @@ function matchView() {
         again,
       }),
     )
-    return dressTable(modal.firstElementChild, m, actionFace)
   }
   let card = memoryKey !== m.key + m.round && m.memorize && m.play
   const sealed =
@@ -2093,9 +2096,14 @@ function matchView() {
     bottom +
     '</div>'
   present(m, markup)
-  dressTable(modal.firstElementChild, m, actionFace)
 }
 function present(m, markup) {
+  const previous = modal.querySelector('.tabletop')
+  // A heartbeat or a move hidden from this seat can repeat the same view.
+  if (previous && modal.tableKey === m.key && modal.lastTable === markup) return
+  const scroll = previous?.scrollTop || 0
+  const focus = document.activeElement
+  const activeMove = focus?.matches('[data-do="act"]') ? focus.dataset.v : null
   leavePortrait()
   document.body.classList.remove('clean')
   mode = 'match'
@@ -2103,21 +2111,47 @@ function present(m, markup) {
   modal.hidden = false
   $('#hud').hidden = true
   modal.setAttribute('aria-label', games[m.id]?.name || 'Vesper')
-  const previous = modal.querySelector('.tabletop')
-  const focus = document.activeElement
-  const activeMove = focus?.matches('[data-do="act"]') ? focus.dataset.v : null
-  let scroll = previous?.scrollTop ?? 0
-  // The network may repeat the same private view during someone else's move.
-  if (previous && modal.lastTable === markup) return
   modal.innerHTML = markup
   modal.lastTable = markup
-  if (previous && modal.tableKey === m.key) modal.firstElementChild.classList.add('carried')
+  const root = modal.firstElementChild
+  if (previous && modal.tableKey === m.key) root.classList.add('carried')
   modal.tableKey = m.key
-  modal.firstElementChild.scrollTop = scroll
+  // Complete all board and piece mutations in one pass before focus or a
+  // nonzero scroll restoration needs the finished layout.
+  dressTable(root, m, actionFace)
+  if (proposed) showProposal()
+  if (scroll) root.scrollTop = scroll
   if (activeMove != null)
     modal
       .querySelector('[data-do="act"][data-v="' + CSS.escape(activeMove) + '"]')
       ?.focus({ preventScroll: true })
+}
+// A local outline acknowledges a legal press. Only a server projection can
+// seal a move, spend a card, change the turn, or reveal an outcome.
+let proposalTimer
+function showProposal() {
+  clearTimeout(proposalTimer)
+  const root = modal.querySelector('.tabletop')
+  if (!root) return
+  const prompt = root.querySelector('.royal-prompt, .matchTitle [role=status]')
+  if (!proposed) {
+    root.querySelector('[data-do=act][aria-busy]')?.removeAttribute('aria-busy')
+    if (prompt?.hasAttribute('data-before')) {
+      prompt.firstChild.data = prompt.dataset.before
+      delete prompt.dataset.before
+    }
+    return
+  }
+  const action = root.querySelector('[data-do=act][data-v="' + CSS.escape(proposed.id) + '"]')
+  if (!action) return
+  action.setAttribute('aria-busy', 'true')
+  // Avoid flashing a second prompt for ordinary round trips. Keep the
+  // authoritative countdown visible even while reconnecting.
+  proposalTimer = setTimeout(() => {
+    if (!action.isConnected || prompt?.firstChild?.nodeType !== Node.TEXT_NODE) return
+    prompt.dataset.before = prompt.firstChild.data
+    prompt.firstChild.data = 'Awaiting confirmation… '
+  }, 150)
 }
 function cameo(npc) {
   return '<span class="cameo"><img src="/materials/cast-' + npc.id + '.webp" alt=""></span>'

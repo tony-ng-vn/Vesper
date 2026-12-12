@@ -75,6 +75,9 @@ function emblems(n) {
     '</svg>'
   )
 }
+// Reopen a detached sheet only for the very same private server snapshot.
+// Once an authoritative state changes, its rows and listeners can be collected.
+const savedSheets = new WeakMap()
 export function openFolio(ctx, initial = 'tables') {
   const { games, me, esc, panel, select, actions, button, learn, seats, settings, storePreferences } =
     ctx
@@ -126,6 +129,12 @@ export function openFolio(ctx, initial = 'tables') {
     )
   }
   function directory(container) {
+    const saved = savedSheets.get(me)
+    if (saved) {
+      saved.reset()
+      container.replaceWith(saved.container)
+      return
+    }
     container.innerHTML =
       '<div class="directory-controls"><label class="lookup"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.7"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg><input type="search" aria-label="Search games" placeholder="Search tables, rooms or rules" id="filter"></label>' +
       select(
@@ -154,23 +163,23 @@ export function openFolio(ctx, initial = 'tables') {
     season.setAttribute('aria-label', 'Season')
     kind.setAttribute('aria-label', 'Table filter')
     const stamped = (id) => ledger[id]?.finished > 0
-    const eligible = (id, g) => {
-      if (!g) return false
-      const match = {
-        marked: marks.has(id),
-        new: !gamesPlayed(ledger[id]),
-        solo: g.solo,
-        duel: !g.solo && !g.coop,
-        coop: g.coop,
-        won: !!ledger[id]?.wins,
+    function accepts(filter, id) {
+      switch (filter) {
+        case 'marked':
+          return marks.has(id)
+        case 'new':
+          return !gamesPlayed(ledger[id])
+        case 'solo':
+          return games[id].solo
+        case 'duel':
+          return !games[id].solo && !games[id].coop
+        case 'coop':
+          return games[id].coop
+        case 'won':
+          return !!ledger[id]?.wins
+        default:
+          return true
       }
-      if (kind.value && !match[kind.value]) return false
-      const text = cleanText(
-        [g.name, g.setting.room, g.setting.chapter, g.genre, g.rules, seats(g)].join(' '),
-      )
-      return cleanText(search.value)
-        .split(' ')
-        .every((word) => text.includes(word))
     }
     const flag = (id) =>
       '<button class="flag" data-mark="' +
@@ -182,63 +191,127 @@ export function openFolio(ctx, initial = 'tables') {
       '" title="Save table">' +
       bookmark +
       '</button>'
-    function draw() {
-      let html = ''
-      for (const room of rooms) {
-        const s = setting(room.id).season
-        if (season.value && +season.value !== s) continue
-        const choices = room.games.filter((id) => eligible(id, games[id]))
-        if (!choices.length) continue
+    // Build the catalogue once per visit. Keep the actual buttons and native
+    // disclosures when a filter changes, including the displaced rows. The
+    // index belongs to this sheet, so another guest never sees stale records.
+    const groups = []
+    let html = ''
+    for (const room of rooms) {
+      const s = setting(room.id).season
+      const choices = room.games.filter((id) => games[id])
+      if (!choices.length) continue
+      groups.push({ season: s, choices })
+      html +=
+        '<section style="--rows:' +
+        choices.length +
+        '"><div class="room-tab"><img alt="" src="/materials/rooms/' +
+        room.id +
+        '.webp"><span><small>Season ' +
+        s +
+        '</small><strong>' +
+        esc(room.name) +
+        '</strong></span></div>'
+      for (const id of choices) {
+        const g = games[id],
+          row = ledger[id]
         html +=
-          '<section><div class="room-tab"><img alt="" src="/materials/rooms/' +
-          room.id +
-          '.webp"><span><small>Season ' +
-          s +
-          '</small><strong>' +
-          esc(room.name) +
-          '</strong></span></div>'
-        for (const id of choices) {
-          const g = games[id],
-            row = ledger[id]
-          html +=
-            '<div class="listing"><details name="rules"><summary><b>' +
-            esc(g.name) +
-            '</b>' +
-            (stamped(id) ? '<i title="Completed" aria-label="Completed">✓</i>' : '') +
-            '<span>' +
-            esc(seats(g)) +
-            '</span></summary>' +
-            '<div class="entry">' +
-            (gamesPlayed(row)
-              ? '<small>' +
-                row.wins +
-                ' wins · ' +
-                row.draws +
-                ' draws · ' +
-                row.losses +
-                ' losses</small>'
-              : '') +
-            '<p>' +
-            esc(g.rules) +
-            '</p>' +
-            controls(id) +
-            '</div></details>' +
-            flag(id) +
-            '</div>'
-        }
-        html += '</section>'
+          '<div class="listing"><details name="rules"><summary><b>' +
+          esc(g.name) +
+          '</b>' +
+          (stamped(id) ? '<i title="Completed" aria-label="Completed">✓</i>' : '') +
+          '<span>' +
+          esc(seats(g)) +
+          '</span></summary>' +
+          '<div class="entry">' +
+          (gamesPlayed(row)
+            ? '<small>' +
+              row.wins +
+              ' wins · ' +
+              row.draws +
+              ' draws · ' +
+              row.losses +
+              ' losses</small>'
+            : '') +
+          '<p>' +
+          esc(g.rules) +
+          '</p>' +
+          controls(id) +
+          '</div></details>' +
+          flag(id) +
+          '</div>'
       }
-      list.innerHTML =
-        html ||
-        '<p class="blank">' +
-          (kind.value === 'marked' && !marks.size
-            ? 'Use the bookmark beside any table to save it here.'
-            : 'No matching games. Try another room or filter.') +
-          '</p>'
-      list.scrollTop = 0
+      html += '</section>'
     }
-    for (const el of [kind, season]) el.onchange = draw
-    search.oninput = draw
+    list.innerHTML = html
+    for (const [i, group] of groups.entries()) {
+      group.section = list.children[i]
+      group.rows = group.choices.map((id, j) => {
+        const g = games[id]
+        return {
+          id,
+          el: group.section.children[j + 1],
+          text: cleanText(
+            [g.name, g.setting.room, g.setting.chapter, g.genre, g.rules, seats(g)].join(' '),
+          ),
+        }
+      })
+    }
+    const empty = document.createElement('p')
+    empty.className = 'blank'
+    function draw(reset = true) {
+      // A fresh list already starts at zero. Only reset an existing scroller
+      // before editing it, so scrollTop doesn't force layout of every row.
+      if (reset) list.scrollTop = 0
+      const words = cleanText(search.value).split(' ')
+      const chapter = Number(season.value)
+      const filter = kind.value
+      const expanded = list.querySelector('details[open]')
+      if (expanded) expanded.open = false
+      let nextRoom = null
+      for (let i = groups.length - 1; i >= 0; --i) {
+        const { section, season, rows } = groups[i]
+        let nextRow = null,
+          count = 0
+        if (!chapter || season === chapter) {
+          for (let j = rows.length - 1; j >= 0; --j) {
+            const { id, el, text } = rows[j]
+            if (accepts(filter, id) && words.every((word) => text.includes(word))) {
+              if (!el.parentNode) section.insertBefore(el, nextRow)
+              nextRow = el
+              count++
+            } else el.remove()
+          }
+        }
+        if (!count) section.remove()
+        else {
+          section.style.setProperty('--rows', count)
+          if (!section.parentNode) list.insertBefore(section, nextRoom)
+          nextRoom = section
+        }
+      }
+      if (nextRoom) empty.remove()
+      else {
+        empty.textContent =
+          filter === 'marked' && !marks.size
+            ? 'Use the bookmark beside any table to save it here.'
+            : 'No matching games. Try another room or filter.'
+        list.append(empty)
+      }
+    }
+    savedSheets.set(me, {
+      container,
+      reset() {
+        if (search.value || season.value || kind.value) {
+          search.value = season.value = kind.value = ''
+          draw(false)
+        }
+        const expanded = list.querySelector('details[open]')
+        if (expanded) expanded.open = false
+        list.scrollTop = 0
+      },
+    })
+    for (const el of [kind, season]) el.onchange = () => draw()
+    search.oninput = () => draw()
     list.onclick = (e) => {
       const b = e.target.closest('[data-mark]')
       if (!b) return
@@ -249,12 +322,9 @@ export function openFolio(ctx, initial = 'tables') {
       storePreferences()
       b.setAttribute('aria-pressed', String(marks.has(id)))
       if (kind.value === 'marked') {
-        const old = list.scrollTop
-        draw()
-        list.scrollTop = old
+        draw(false)
       }
     }
-    draw()
   }
   function tours(container) {
     container.innerHTML =

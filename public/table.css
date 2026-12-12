@@ -4785,3 +4785,24 @@
     gap: 4px;
   }
 }
+
+/* A thin open ring while the server checks a choice. A sealed choice has
+   its own confirmation mark and can only come from the server. */
+#modal .tabletop [data-do='act'][aria-busy='true'] {
+  outline: 2px dashed #ffe5a8;
+  outline-offset: -4px;
+  filter: brightness(1.14) drop-shadow(0 0 5px #e6b04caf);
+  cursor: progress;
+}
+#modal .tabletop .ivory[aria-busy='true'] {
+  outline-color: #8e4b0c;
+}
+/* Room view has a static backplate. Blur it once beneath the modal rather
+   than resampling the entire viewport every time a button or score changes. */
+body.still:has(#modal:not([hidden])) #backplate {
+  filter: brightness(0.6) blur(8px);
+}
+body.still #modal,
+body.still #modal > .panel {
+  backdrop-filter: none;
+}
