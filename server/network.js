@@ -355,7 +355,9 @@ export function house(db, sockets, vault, batch = false) {
     // A short duel or bot round can finish before a reconnecting spectator
     // comes back to their new seat. Keep that guest's grace until expiry.
     t.matches = next.pairs.map((ids) => match(next.game, ids, t.key))
-    for (let k of t.matches) settle(k)
+    // Publish a single consistent scoreboard after all completed tables
+    // settle. Intermediate snapshots can contain entire bot histories.
+    for (let k of t.matches) settle(k, false)
     all()
   }
   function checkReady(t) {
@@ -375,7 +377,7 @@ export function house(db, sockets, vault, batch = false) {
     launch(t)
     return true
   }
-  function settle(key) {
+  function settle(key, notify = true) {
     let m = matches[key]
     if (!m || !m.s.over || m.closed) return
     dirty = true
@@ -426,7 +428,7 @@ export function house(db, sockets, vault, batch = false) {
       t.matches = []
       for (let k of completed) cleanup(k)
     }
-    all()
+    if (notify) all()
   }
   function cleanup(key) {
     let m = matches[key]
