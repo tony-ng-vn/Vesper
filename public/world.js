@@ -4743,6 +4743,7 @@ export function init(canvas, hooks) {
         sampleRoomLight,
         probeDirection,
         hooks.residentCue,
+        houseTime,
       )
       // The cast can appear immediately, even on a cold network.
       fetch('/materials/cast-ao.bin')

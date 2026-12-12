@@ -781,8 +781,15 @@ function tailor(T, kit, cut, near, visitor, gallery) {
       bead(...pendant(0.05, 0.011), lining, prop, 1, 0.38)
       bead(...pendant(0.043, 0.026), ivory, prop, 1, 0.224)
       bead(0, 0.121, 0, 0.012, metal, prop, 1.35, 0.79)
-      for (const t of near ? [0.68, 2.35] : [0.68])
-        braid((s) => [0.032 * s * sin(t), 0.053 + 0.032 * s * cos(t), 0.036], 2, 0.003, ink, prop)
+      // Preserve the workshop bind pose and baked contact shades.
+      for (let i = 0; i < (near ? 2 : 1); i++) {
+        const t = i ? 2.35 : 0.68
+        braid((s) => [0.032 * s * sin(t), 0.053 + 0.032 * s * cos(t), 0.036], 2, 0.003, ink, [
+          prop,
+          7 + i,
+          0,
+        ])
+      }
       if (near) {
         for (let j = 0; j < 12; j++)
           bead(
@@ -1121,7 +1128,7 @@ void main(){
     }
   }
   if(seam.x==0. && source.z<-.056)source.y+=tailoring.y*(1.-smoothstep(.19,.91,source.y));
-  if(seam.x==15. && seam.y<7.){
+  if(seam.x==15. && seam.y<9.){
     if(seam.y==6.){
       float bend=motion.z+.14*sin(motion.z)*(source.y*6.-.6);
       float u=source.x/.124;
@@ -1132,8 +1139,13 @@ void main(){
       source.y+=.024*u*sin(bend);
       orientation.xz=mat2(cos(bend),-sin(bend),sin(bend),cos(bend))*orientation.xz;
     }else{
-      vec2 pivot=seam.y==5.?vec2(0.,.053):vec2(.013*(seam.y-2.),-.006);
+      vec2 pivot=(seam.y==5. || seam.y>=7.)?vec2(0.,.053):vec2(.013*(seam.y-2.),-.006);
       float a=seam.y==5.?motion.y:(seam.y-2.)*motion.x;
+      if(seam.y==7.)a=.68-motion.x;
+      if(seam.y==8.){
+        source.xy=pivot+.67*(source.xy-pivot);
+        a=2.35-motion.z;
+      }
       mat2 twist=mat2(cos(a),sin(a),-sin(a),cos(a));
       source.xy=pivot+twist*(source.xy-pivot);
       orientation.xy=twist*orientation.xy;
@@ -1512,6 +1524,91 @@ function attend(f, bearing, looking, kind, seconds, cue) {
   return turn ? { metres: 1, distance: 1, turn } : null
 }
 
+// The four jobs have different cues within each quarter-minute. Use wall
+// time to start a job, then the local pose clock so pausing a tab cannot
+// throw a hand across its arc. A signal or conversation takes precedence.
+const workshopTime = { hand: 0.68, hour: 2.35 }
+const shiftCues = [4, -2.65, 9, 6]
+function residentDuty(f, seconds, now, looking, dialogue, seat) {
+  if (dialogue || (f.answer?.begun && !f.answer.remembered)) {
+    if (f.answer) f.answer.remembered = true
+    f.recent = { at: now, left: false }
+  }
+  const busy = dialogue || f.pivot || f.answer || f.reply
+  if (!busy && f.recent?.left && looking && now - f.recent.at > 4000) {
+    if (f.duty) f.duty.stop ??= seconds
+    else {
+      f.recent = null
+      f.duty = { at: seconds, salute: true }
+    }
+  }
+  if (!f.duty && !busy && !f.hello && (!looking || f.inside || seconds - f.met > 1.5)) {
+    const tick = now / 1000 - shiftCues[f.cut] - (f.seed > 4 ? 0.34 * f.seed : 0)
+    const slot = Math.floor(tick / 15)
+    if (seat !== null) {
+      f.duty = { at: seconds, seat }
+    } else if (tick - 15 * slot < 1.1 && slot !== f.shift) {
+      f.shift = slot
+      f.duty = { at: seconds, page: f.page || 0 }
+    }
+  }
+  const d = f.duty
+  if (!d) return
+  const t = seconds - d.at
+  if (busy) d.stop ??= seconds
+  const fade = d.stop === undefined ? 1 : ease(1 - (seconds - d.stop) / 0.32)
+  const span = d.seat !== undefined ? 2.1 : d.salute ? 2.58 : 6.1
+  if (t >= span || !fade) {
+    if (f.page) f.page = f.page < PI / 2 ? 0 : PI
+    f.duty = null
+    return
+  }
+  if (d.salute || d.seat !== undefined) {
+    const weight = fade * ease(t / 0.61) * ease((span - t) / 0.69)
+    if (!d.salute) d.focus = weight
+    else d.reach = weight
+    d.dip = 0.22 * weight * ease((t - 0.33) / 0.5) * ease((1.85 - t) / 0.61)
+    return
+  }
+  // Grip points are relative to the prop's moving hinge, in metres.
+  d.work = fade * ease(t / 0.85) * ease((span - t) / 1.15)
+  d.reach = fade * ease((t - 0.65) / 0.84) * ease((4.28 - t) / 0.71)
+  const progress = ease((t - 1.7) / 1.9)
+  if (f.cut === 0) {
+    // Count from the outside in, square the fan, spread the cards again.
+    d.fan = sin(PI * progress)
+    d.x = -0.134 + 0.047 * d.fan
+    d.y = 0.038 + 0.034 * d.fan
+    d.z = 0.023
+  } else if (f.cut === 1) {
+    d.x = 0.051
+    d.y = 0.118
+    d.z = 0.02
+    d.wind = 0.35 * sin(14 * t)
+    if (f.room.id === 'arena') {
+      // Compare the watch with the dial above the north gallery.
+      d.focus = d.work * ease((t - 3.58) / 0.66)
+      const p = f.g.position
+      d.turn = wave(atan2(-p.x, -9.64 - p.z) - f.g.rotation.y)
+    }
+  } else if (f.cut === 2) {
+    d.x = -0.146 + 0.048 * sin(PI * progress)
+    d.y = 0.05
+    d.z = 0.039
+  } else {
+    // Turn the page at its outside corner and leave it on that side.
+    const bend = mix(d.page, PI - d.page, progress)
+    d.x = 0.146 * cos(bend)
+    d.y = 0.139 + 0.024 * sin(bend)
+    d.z = 0.049 * abs(cos(bend)) - 0.09 * sin(bend)
+    if (d.stop === undefined) f.page = bend
+    else {
+      d.from ??= f.page || 0
+      f.page = mix(d.from < PI / 2 ? 0 : PI, d.from, fade)
+    }
+  }
+}
+
 function approachChair(travel, seat, walking, entering) {
   const standing = entering ? travel : walking
   const yaw = seat.yaw + PI
@@ -1706,7 +1803,7 @@ function sleeves(T, m) {
   return (u, i, waveSide = 0) => {
     const s = sides[i]
     const held = i === 1 ? u.hold : 0
-    const weight = max(u.sit, held, i === waveSide ? u.wave : 0, u.clap)
+    const weight = u.reach || max(u.sit, held, i === waveSide ? u.wave : 0, u.clap)
     if (!weight) {
       if (i === 1 && u.item)
         m[15].identity().setPosition(grip.set(0.214, 0.706, 0.099).applyMatrix4(m[14]))
@@ -1721,7 +1818,16 @@ function sleeves(T, m) {
     grip.set(s * 0.214, 0.706, 0.099).applyMatrix4(local)
     // Slip the hands away from the chair back and rest them on the lap.
     reach(s * 0.116, 1.012, 0.236 + s * 0.023, -1.514, -s * 0.24, s * 1.374, u.sit)
-    if (i === waveSide) {
+    if (u.reach) {
+      // The spare hand follows the implement, even while the carrying
+      // arm moves. A recognition gesture lands on the lapel instead.
+      if (u.salute) reach(s * 0.064, 1.296, 0.187, -2.68, -s * 0.79, s * 1.25, u.reach)
+      else {
+        const goal = pointing.set(u.x, u.y, u.z).applyMatrix4(m[15]).applyMatrix4(inverse)
+        reach(goal.x, goal.y, goal.z, -1.94, -s * 0.8, s * 1.12 + (u.wind || 0), u.reach)
+      }
+      grip.z += 0.105 * sin(PI * u.reach) ** 2
+    } else if (i === waveSide) {
       const t = u.waveClock,
         arc = sin(((t - 0.41) * TAU) / 0.699)
       reach(
@@ -1830,7 +1936,15 @@ function skeleton(T) {
     const gentle = sin(t * (1.47 + 0.035 * (seed % 7)) + seed * 0.76)
     const sweep = sin(t * 0.57 + seed * 2.16)
     const peruse = 0.5 + 0.5 * cos(0.706 * t + seed * 1.55)
-    const glanceDown = (visitor || cut === 2 ? 0 : 1) * (1 - attention) * peruse
+    const d = f.duty
+    const busy = d?.work || 0
+    const focus = d?.focus || 0
+    if (focus) {
+      glance = mix(glance, clamp(d.seat ?? d.turn, -1.14, 1.14), focus)
+      attention = mix(attention, 1, focus)
+    }
+    const glanceDown = visitor ? 0 : mix(cut === 2 ? 0 : (1 - attention) * peruse, 1, busy)
+    attention *= 1 - busy * (1 - focus)
     const greet = mix(f.hello, 0.93, f.reply) * (1 - (f.answer?.bow || 0))
     const feet = journey
       ? laneFeet(journey, seed, f.g.scale.z)
@@ -1903,7 +2017,9 @@ function skeleton(T) {
     if (sit) dip = mix(dip, u.height + 0.091 - hipHeight, sit)
     const twist = 0.071 * strength * cos(waveStep - 0.13)
     const settle = 0.023 * (1 - strength) * sin(0.63 * t + 2 * seed)
-    const shoulder = 0.12 * glance * attention
+    // Share a long glance between the spine and neck.
+    const lean = 0.26 * focus * glance
+    const shoulder = 0.12 * glance * attention + lean
     const bow = 0.028 * glanceDown + 0.094 * greet + 0.055 * f.reply + 0.034 * curious
     pivot(0, -1, 0, hipHeight, 0, 0, 0, 0, slide, dip, hipZ)
     pivot(
@@ -1927,7 +2043,10 @@ function skeleton(T) {
       -0.01,
       0.036 +
         nod +
-        0.19 * glanceDown -
+        (d?.dip || 0) +
+        0.19 * glanceDown +
+        0.226 * busy -
+        (d?.seat !== undefined ? -0.09 : 0.94) * focus -
         0.097 * attention -
         0.028 * gentle +
         0.13 * greet +
@@ -1942,7 +2061,8 @@ function skeleton(T) {
       mix(0.151 * sweep + 0.043 * gentle + 0.062 * sin(seed), glance, attention) *
         (u ? 1 - 0.71 * sit - 0.29 * (u.sip + u.eat) : 1) -
         0.54 * twist +
-        0.81 * looking,
+        0.81 * looking -
+        lean,
       0.039 * sin(0.78 * t + seed) + 0.037 * attention * sin(seed),
     )
     const hold = cut === 0 || cut === 2 ? 1 : 0
@@ -2001,7 +2121,7 @@ function skeleton(T) {
       const relaxed = 0.5 + 0.5 * sin(t * 0.41 + seed * 0.814)
       const examine = curious * (i === hold ? 1 : 0.12)
       const elbow = carrying
-        ? [-1.23, -1.34, -0.97, -1.29][cut] - 0.23 * glanceDown - 0.094 * greet
+        ? [-1.23, -1.34, -0.97, -1.29][cut] - 0.23 * glanceDown - 0.094 * greet - 0.084 * busy
         : -0.106 -
           0.104 * relaxed -
           0.078 * gesture -
@@ -2010,7 +2130,7 @@ function skeleton(T) {
           0.48 * f.reply -
           0.57 * examine
       const forearmTurn = carrying
-        ? -0.455 - 0.28 * glanceDown + 0.18 * greet
+        ? -0.455 - 0.28 * glanceDown + 0.18 * greet + 0.207 * busy
         : -0.134 * relaxed - 0.35 * f.reply - 0.47 * examine
       const back = visitor && moving ? 0.027 : 0
       pivot(
@@ -2020,7 +2140,7 @@ function skeleton(T) {
         1.385,
         0,
         (carrying
-          ? -0.147 - 0.265 * greet - 0.065 * glanceDown
+          ? -0.147 - 0.265 * greet - 0.065 * glanceDown - 0.284 * busy
           : back + 0.022 * sweep - 0.081 * gesture) +
           s * swing,
         s * (carrying ? -0.14 : -0.042),
@@ -2052,8 +2172,12 @@ function skeleton(T) {
             .multiply(m[15].makeRotationFromEuler(ang.set(forward, -s * 0.2, s * 0.13, 'YXZ')))
         }
         m[15].copy(a).multiply(f.grasp).setPosition(vec)
+        // Counter-rotate as the elbow folds. Without this, the far
+        // corner of the page swings back through the reader's coat.
+        if (busy) m[15].multiply(q.makeRotationX(0.737 * busy))
       }
     }
+    if (d?.reach && !f.answer?.wave) (adjustSleeves ??= sleeves(T, m))(d, 1 - hold)
     for (let i = 0; i < m.length; i++) m[i].toArray(packed, 16 * i)
     const uniforms = f.body.material.uniforms
     uniforms.stride.value = sin(waveStep) * strength
@@ -2065,11 +2189,14 @@ function skeleton(T) {
       f.headHeight = vec.set(0, 1.762, 0).applyMatrix4(m[2]).y * f.g.scale.y
     }
     if (!visitor) {
-      const second = Math.floor(t)
+      const dial = cut === 1 ? f.dial || workshopTime : null
+      const clock = f.wall ?? t
+      const second = Math.floor(clock)
+      const spread = 0.052 + 0.039 * gentle - 0.126 * attention - 0.022 * greet
       uniforms.motion.value.set(
-        0.052 + 0.039 * gentle - 0.126 * attention - 0.022 * greet,
-        (-TAU * ((second % 60) + ease((t - second) / 0.101))) / 60,
-        PI * ease((sin(0.509 * t + seed) + 0.186) / 0.372),
+        dial ? dial.hand : mix(spread, -0.09 + 0.27 * (d?.fan || 0), busy),
+        (-TAU * ((second % 60) + ease((clock - second) / 0.101))) / 60,
+        dial ? dial.hour : f.page || 0,
         sides[1 - hold] * (f.answer?.wave || 0),
       )
     } else uniforms.motion.value.w = -(u?.wave || 0)
@@ -2347,7 +2474,9 @@ export function createCompany(
   probe,
   probeDirection,
   residentCue,
+  houseTime,
 ) {
+  const hosts = new Set()
   const crockery = new Map()
   const sampleRGB = probe ? new Float32Array(3) : null
   function refresh(f) {
@@ -2521,6 +2650,7 @@ export function createCompany(
       g.position.set(person.x, level(person.x, person.z), person.z)
       g.rotation.y = person.yaw + PI
     }
+    if (!visitor) hosts.add(f)
     cast.add(g)
     figures.set(id, f)
     return g
@@ -2530,9 +2660,36 @@ export function createCompany(
     cast.remove(f.g)
     f.body.material.dispose()
     f.shadow.material.dispose()
+    hosts.delete(f)
     figures.delete(id)
   }
-  let farewell
+  // Only newly occupied chairs are of interest. An arriving roster of
+  // already seated people never makes the hosts turn together.
+  let farewell,
+    arrival,
+    lastRest,
+    lastSeat = -Infinity
+  function noticeChair(seat, seconds) {
+    let nearest,
+      angle,
+      best = 4.6
+    for (const f of hosts) {
+      if (f.room?.id !== seat.room || f.duty || f.answer || f.pivot || f.hello) continue
+      const x = seat.x - f.g.position.x,
+        z = seat.z - f.g.position.z
+      const a = wave(atan2(x, z) - f.g.rotation.y),
+        d = hypot(x, z)
+      if (abs(a) < 1.45 && d < best) {
+        nearest = f
+        angle = a
+        best = d
+      }
+    }
+    if (nearest) {
+      arrival = { host: nearest, angle }
+      lastSeat = seconds
+    }
+  }
   function greet(id) {
     const resident = figures.get(id)
     if (resident && !resident.visitor) farewell = resident
@@ -2552,6 +2709,12 @@ export function createCompany(
     heading,
   ) {
     let host
+    // The player's chair uses the same seat registry as remote guests.
+    if (free && !reduced && me.table && lastRest === null && seconds - lastSeat > 3.5)
+      noticeChair(me, seconds)
+    lastRest = me.table ? me.id : null
+    const seated = arrival
+    arrival = null
     if (motion && motion.at !== lastSignal) {
       lastSignal = motion.at
       if (
@@ -2589,7 +2752,17 @@ export function createCompany(
           body.material.uniforms.palette.value = pigments(T, outfits[p.color], true)
           body.material.uniforms.tailoring.value.fromArray(tailoring[p.color])
         }
+        const previous = f.peer.seat
         const anchored = peerPosture(f, placeById, now, dt, reduced)
+        if (
+          f.peer.travel &&
+          !previous &&
+          free &&
+          f.guest &&
+          f.peer.seat?.room === current.id &&
+          seconds - lastSeat > 3.5
+        )
+          noticeChair(f.peer.seat, seconds)
         if (!anchored) {
           const dx = p.x - g.position.x,
             dz = p.z - g.position.z
@@ -2651,6 +2824,16 @@ export function createCompany(
           g.visible = abs(side) < 3.1
         } else if (!open) g.visible = false
       }
+      if (!f.visitor) {
+        if (f.duty && (reduced || current !== room || !g.visible)) {
+          f.duty = null
+          if (f.page) f.page = f.page < PI / 2 ? 0 : PI
+        }
+        if (f.recent) {
+          if (reduced || now - f.recent.at > 120000 || now < f.recent.at) f.recent = null
+          else if (d > 4.4 || current !== room) f.recent.left = true
+        }
+      }
       if (!g.visible) continue
       if (p) refresh(f)
       if (f.guest) visible.push(f)
@@ -2660,6 +2843,15 @@ export function createCompany(
         const looking = Number.isFinite(heading) && d < 3.69 && abs(wave(bearing - heading)) < 0.81
         const kind = host === f ? (motion.id === 'toast' ? 'nod' : motion.id) : null
         journey = attend(f, bearing, looking, kind, seconds, residentCue)
+        if (f.duty || (d < 6 && Number.isFinite(heading)))
+          residentDuty(
+            f,
+            seconds,
+            now,
+            looking,
+            respond === f && d <= 4.35,
+            seated?.host === f ? seated.angle : null,
+          )
       } else if (!f.visitor && (reduced || current !== room)) {
         f.pivot = f.answer = f.met = null
         if (f.home !== undefined) g.rotation.y = f.home
@@ -2708,6 +2900,10 @@ export function createCompany(
         }
       }
       if (reduced && !p && f.frozen) continue
+      if (!f.visitor && f.cut === 1 && houseTime) {
+        f.wall = now / 1000
+        f.dial = houseTime(now)
+      }
       // Slow only the tiny resting breath at the back of a crowded room.
       // Walking, seat changes, gestures and moving light remain immediate.
       if (far && !power && !f.peer.gesture && !f.peer.travel && !f.peer.release && !f.peer.handoff) {
