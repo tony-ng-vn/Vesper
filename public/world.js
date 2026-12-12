@@ -4684,7 +4684,8 @@ export function init(canvas, hooks, device = {}) {
   function surroundings(r) {
     if (!r) return
     const open = hooks.open()
-    const quick = quality === 'speed' || quality === 'print' || (software && quality === 'auto')
+    // Only Performance replaces nearby rooms with distant meshes during travel.
+    const quick = quality === 'speed'
     const key = r.id + Number(open) + Number(quick)
     if (outlook === key) return
     outlook = key

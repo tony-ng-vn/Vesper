@@ -39,10 +39,20 @@ await p.route('**/world.js', async (route) => {
   })
 })
 try {
+  const requested = []
+  p.on('request', (request) => {
+    const path = new URL(request.url()).pathname
+    if (path.startsWith('/materials/views/')) requested.push(path.split('/').pop())
+  })
   await p.goto('http://localhost:' + (process.env.PORT || 3000))
   await p.waitForSelector('#loading[hidden]', { state: 'attached' })
   await p.keyboard.press('h')
   await p.waitForFunction(() => window.vistaProbe?.().count > 0)
+  // At the Grand Arena on Auto the four adjacent rooms already have
+  // full geometry. Fetching their proxy again wastes a third of the set.
+  for (const id of ['library', 'home', 'prison', 'cards'])
+    assert.ok(!requested.includes(id + '.vst'), 'redundant near-room request for ' + id)
+  assert.ok(requested.includes('tunnel.vst'))
   for (const [id, x, z, yaw, expected] of [
     ['north', 24, 31.3, 0, 'death'],
     ['angles', 25.81, 30.6, 0.06, 'death'],
