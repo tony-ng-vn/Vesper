@@ -1,6 +1,6 @@
 // All arithmetic and memory tests start from the displayed problem, not the
 // engine's answer, solution bits, private number or randomized code.
-import { lineTotals, seenTiles, oracleTests } from '../public/patterns.js'
+import { lineTotals, seenTiles, oracleTests, codeOptions, codeGroups } from '../public/patterns.js'
 import { best, choose, ids, numbers, range, sum, tiles } from './bots-common.js'
 const countries = new Intl.DisplayNames('en', { type: 'region' })
 function flagName(glyph) {
@@ -165,57 +165,18 @@ function formula(v, { expert }) {
   return first
 }
 
-function* sequences(length, range, repeat, chosen = []) {
-  if (chosen.length === length) {
-    yield chosen
-    return
-  }
-  for (const digit of range)
-    if (repeat || !chosen.includes(digit)) yield* sequences(length, range, repeat, [...chosen, digit])
-}
-const codeBooks = new Map()
-function feedback(a, b, strict) {
-  let exact = 0,
-    count = 0
-  for (let k = 0; k < a.length; k++) {
-    if (a[k] === b[k]) exact++
-    if (strict) continue
-    let x = 0,
-      y = 0
-    for (let j = 0; j < a.length; j++) {
-      if (j <= k && a[j] === a[k]) x++
-      if (b[j] === a[k]) y++
-    }
-    if (x <= y) count++
-  }
-  return 10 * exact + (strict ? 0 : count - exact)
-}
 function code(v) {
   const order = v.id === 'order',
     current = v.strip.map((c) => +c.text).filter(Boolean)
-  if (!codeBooks.has(v.id))
-    codeBooks.set(v.id, [
-      ...sequences(v.strip.length, order ? [1, 2, 3, 4, 5] : [1, 2, 3, 4, 5, 6], v.id === 'lock'),
-    ])
-  const history = v.log.map((line) => {
-    const nums = numbers(line)
-    const result = order
-      ? 10 * nums.pop()
-      : 10 * (line.match(/●/g)?.length || 0) + (line.match(/○/g)?.length || 0)
-    return [nums, result]
-  })
-  let possible = codeBooks
-    .get(v.id)
-    .filter((c) => history.every(([a, n]) => feedback(a, c, order) === n))
+  const possible = codeOptions(v.id, v.log)
   const allowed = possible.filter((c) => current.every((x, i) => c[i] === x))
   if (!allowed.length) return ids(v)[0]
-  if (!history.length) {
+  if (!v.log.length) {
     const start = v.id === 'lock' ? [1, 2, 3] : allowed[0]
     return start[current.length]
   }
   const move = best(allowed, (c) => {
-    const freq = new Uint16Array(55)
-    for (const other of possible) freq[feedback(c, other, order)]++
+    const freq = codeGroups(c, possible, order)
     return -freq.reduce((t, n) => t + n * n, 0)
   })
   return move[current.length]
