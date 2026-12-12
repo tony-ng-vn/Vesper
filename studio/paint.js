@@ -2,6 +2,8 @@
 // captions and all animation come from the game's own lesson, never generated text.
 import { createCanvas, loadImage, GlobalFonts } from '@napi-rs/canvas'
 import { readFileSync } from 'node:fs'
+import { curve } from './timeline.js'
+export { curve, cue } from './timeline.js'
 export const W = 1516,
   H = 930
 const art = 'studio/film-art/'
@@ -55,10 +57,6 @@ for (const [p, col] of [
 m.fillStyle = rule
 m.fillRect(70, 742, W - 140, 3)
 let g
-export function curve(t) {
-  t = Math.min(1, Math.max(0, t))
-  return t * t * (3 - 2 * t)
-}
 function rect(x, y, w, h, r, color, stroke = 0) {
   g.beginPath()
   g.roundRect(x, y, w, h, r)
@@ -238,23 +236,6 @@ function token(s, x, y, w, h, stones) {
     'bold SIZEpx "DejaVu Sans"',
     w * 0.85,
   )
-}
-// The same cue selects the frame and controls the still-frame cache.
-export function cue(shot, stage, t) {
-  if (shot.type !== 'board') {
-    const end = shot.prize || shot.type === 'flag' ? 0.27 : 0.85
-    return Math.min(t, end)
-  }
-  const a = shot.board,
-    { stars, moves, fence } = a,
-    b = moves.length
-  const progress = stage === 0 ? 0 : stage === 2 ? 1 : curve((t - 0.16) / 0.65),
-    span = stars ? 8 : b
-  let count = stage === 2 && stars ? 8 + Math.ceil(curve(t * 2) * 8) : Math.round(progress * span)
-  if (a.after && ['T★', 'G6'].includes(a.after[moves.at(-1)]) && stage === 1)
-    count = Math.min(count, b - 1)
-  if (a.off || fence || a.jump) count = count >= b / 2 ? b : 0
-  return count
 }
 function diagram(a, stage, count) {
   const { n, layout, moves, mill, fence, stars, stones } = a

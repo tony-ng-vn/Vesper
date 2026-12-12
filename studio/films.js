@@ -5,7 +5,8 @@ import { once } from 'node:events'
 import fs from 'node:fs'
 import { track, FPS as F } from './track.js'
 import { sequence } from './sequence.js'
-import { W, H, stage, cue } from './paint.js'
+import { W, H, stage } from './paint.js'
+import { timeline } from './timeline.js'
 import { catalog } from '../server/games.js'
 const output = 'public/lessons/'
 const c = createCanvas(W, H),
@@ -18,6 +19,20 @@ for (const game of list) {
     dest = output + current + '.mp4'
   if (fs.existsSync(dest) && !process.env.FORCE) continue
   const meta = track(current)
+  const shots = sequence(current)
+  const { frames, ticks, holds } = timeline(shots, meta.times)
+  // Select on original 12 Hz timestamps, including the terminal tick.
+  // Disable B-frame reordering for sparse boards to keep the last duration.
+  const sparse = holds
+    ? [
+        '-vf',
+        "select='" + ticks.map((i) => 'eq(n,' + i + ')').join('+') + "'",
+        '-fps_mode',
+        'vfr',
+        '-bf',
+        '0',
+      ]
+    : []
   const child = spawn(
     'ffmpeg',
     [
@@ -50,8 +65,11 @@ for (const game of list) {
       '1',
       '-preset',
       'veryfast',
+      ...sparse,
+      '-tune',
+      'animation',
       '-crf',
-      '18',
+      holds ? '21' : '19.5',
       '-pix_fmt',
       'yuv420p',
       '-c:a',
@@ -63,17 +81,12 @@ for (const game of list) {
     { stdio: ['pipe', 'ignore', 'inherit'] },
   )
   const done = once(child, 'exit')
-  const shots = sequence(current)
   let previous, bytes, render, chapter
-  for (let i = 0; i < Math.ceil(F * meta.times[3]); i++) {
-    const j = meta.times.findIndex((t) => t > i / F) - 1,
-      t = (i / F - meta.times[j]) / (meta.times[j + 1] - meta.times[j])
-    const shot = shots[j]
+  for (const { chapter: j, step } of frames) {
     if (chapter !== j) {
-      render = stage(game, shot, meta.parts[j], j)
+      render = stage(game, shots[j], meta.parts[j], j)
       chapter = j
     }
-    const step = cue(shot, j, t)
     const key = j + '-' + step
     if (key !== previous) {
       render(g, step)
