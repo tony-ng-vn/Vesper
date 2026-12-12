@@ -2862,6 +2862,33 @@ footer {
 #modal .sound-mix label {display:grid;align-items:center;grid-template-columns:minmax(min-content, 9em) minmax(52px,1fr) 3.2em;gap:8px;color:#f4e9d4;font:400 14px VesperUI,sans-serif;min-height:40px}
 #modal .sound-mix output {color:#efd49f;text-align:right;font-variant-numeric:tabular-nums}
 #modal .sound-mix input {padding:0;width:100%;min-width:0;cursor:pointer;accent-color:#dca95f;touch-action:pan-y;outline-offset:3px}
+/* Keep the four Settings actions thumb-sized even in a short viewport. */
+#modal .sound-mix + .row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#modal .sound-mix + .row .btn {
+  min-height: 44px;
+  padding: 5px 7px;
+  font-size: 14px;
+  text-wrap: balance;
+  scroll-margin-block: 10px;
+}
+#modal .sound-mix input {
+  min-height: 44px;
+  margin: 0;
+  scroll-margin-block: 10px;
+}
+#modal .sound-mix input:focus-visible {
+  outline: 2px solid #ffdc8c;
+  outline-offset: 0;
+}
+@media (max-width: 360px) {
+  #modal .sound-mix + .row .btn {
+    font-size: 13px;
+    padding-inline: 4px;
+  }
+}
 @media(max-width:420px){
   #modal .bot-level {gap:4px 14px;grid-template-columns: auto 1fr;}
   #modal .bot-level span {grid-column:1/-1}

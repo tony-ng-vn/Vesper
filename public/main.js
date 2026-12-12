@@ -1344,6 +1344,7 @@ function hideInterface() {
   document.body.classList.toggle('clean')
   if (document.body.classList.contains('clean')) toast('Press H or tap the scene to restore controls.')
 }
+const soundLabel = () => (settings.muted ? 'Unmute sound' : 'Mute sound')
 function settingsPanel() {
   panel(
     'settings',
@@ -1393,7 +1394,7 @@ function settingsPanel() {
       '</div>' +
       mixer() +
       actions(
-        button(settings.muted ? 'Sound off' : 'Sound on', 'sound'),
+        button(soundLabel(), 'sound'),
         button('Hide interface · H', 'clean'),
         button('Return to arena', 'spawn'),
         button('Edit profile', 'profile'),
@@ -2384,7 +2385,11 @@ function dispatch(verb, val) {
       soundscape?.setMix?.(settings)
       sounds()
       tone()
-      if (mode === 'settings') settingsPanel()
+      // Keep the keyboard focus and scroll position when muting.
+      if (mode === 'settings') {
+        const toggle = modal.querySelector('[data-do="sound"]')
+        if (toggle) toggle.textContent = soundLabel()
+      }
       break
     case 'settings':
       settingsPanel()
