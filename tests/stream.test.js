@@ -139,3 +139,51 @@ test('two seats, mutable hands, reconnect, rotating receipts and no-change ackno
   legacy.send('state', players[0])
   assert.deepEqual(legacy.messages, ['state', 'state'])
 })
+test('membership edits preserve simultaneous motion on both sides of a gap and never reuse stale receipts', () => {
+  const send = createDelivery(),
+    p = client(send),
+    old = client(send, 2)
+  let list = Array.from({ length: 100 }, (_, i) => guest(i))
+  const check = () => {
+    for (const c of [p, old]) {
+      c.send('people', list)
+      assert.deepEqual(c.people, list)
+    }
+  }
+  check()
+  const first = p.people
+  p.bytes = old.bytes = 0
+  for (let turn = 0; turn < 300; turn++) {
+    const before = p.people
+    const snapshot = copy(before)
+    list = list.slice()
+    const index = (turn * 29) % list.length
+    const count = turn % 3
+    list.splice(index, count, ...Array.from({ length: 2 - count }, (_, i) => guest(100 + 2 * turn + i)))
+    const a = turn % list.length,
+      b = list.length - 1
+    list[a] = { ...list[a], x: Math.cos(turn), yaw: turn * 0.12345 }
+    list[b] = { ...list[b], busy: !list[b].busy }
+    check()
+    assert.deepEqual(before, snapshot)
+  }
+  assert.ok(p.bytes * 20 < old.bytes)
+  assert.deepEqual(
+    first,
+    Array.from({ length: 100 }, (_, i) => guest(i)),
+  )
+  const state = { me: { id: 'a' }, now: 1, receipt: 'x'.repeat(32000) }
+  p.send('state', state)
+  const bytes = p.bytes
+  p.send('state', { ...state, now: 2 })
+  assert.equal(p.state.receipt, state.receipt)
+  assert.ok(p.bytes - bytes < 100)
+  const changed = { ...state, receipt: 'y'.repeat(32000) }
+  p.send('state', changed)
+  assert.deepEqual(p.state, changed)
+  p.send('state', { ...state, receipt: undefined })
+  assert.equal('receipt' in p.state, false)
+  p.send('welcome', { token: 'again' })
+  p.send('state', changed)
+  assert.deepEqual(p.state, changed)
+})
