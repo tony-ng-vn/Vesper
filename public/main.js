@@ -4,6 +4,7 @@ import { onStream, wire, bookFormat, installCatalog } from './stream.js'
 import { renewalDelay, seatRecovery } from './renewal.js'
 import { houseTime } from './horology.js'
 import { guestStyles } from './wardrobe.js'
+import { guestStore } from './guest-store.js'
 import { createHouseLife, mark } from './rituals.js'
 import { placeById } from './life.js'
 import { openFolio } from './folio.js'
@@ -113,28 +114,10 @@ const select = (id, opts, v) =>
     )
     .join('') +
   '</select>'
-// Browsers with restricted storage can still play for this tab's lifetime.
-let storageUnavailable = false
-function storage(kind) {
-  try {
-    const store = window[kind]
-    store.setItem('vesper.storageProbe', '1')
-    store.removeItem('vesper.storageProbe')
-    return store
-  } catch {
-    storageUnavailable = true
-    return {
-      removeItem(key) {
-        delete this[key]
-      },
-    }
-  }
-}
-const local = storage('localStorage'),
-  session = storage('sessionStorage')
+const guest = guestStore(window)
 function readSettings() {
   try {
-    const stored = JSON.parse(local.vesperPrefs || '{}')
+    const stored = JSON.parse(window.localStorage.vesperPrefs || '{}')
     return stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {}
   } catch {
     return {}
@@ -142,9 +125,9 @@ function readSettings() {
 }
 function storePreferences() {
   try {
-    local.vesperPrefs = JSON.stringify(settings)
+    window.localStorage.vesperPrefs = JSON.stringify(settings)
   } catch {
-    storageUnavailable = true
+    // The current tab still has its preferences in memory.
   }
 }
 let data = {},
@@ -176,8 +159,7 @@ const socket = io({
   auth: {
     wire,
     book: bookFormat,
-    token: session.vesper || local.vesper,
-    receipt: session.vesper ? session.vesperReceipt : local.vesperReceipt,
+    ...guest.initial,
   },
   ...(hosted
     ? { path: '/api/house', addTrailingSlash: false, transports: ['websocket'], reconnectionDelay: 180 }
@@ -1292,7 +1274,7 @@ function profile() {
       esc(data.me.name) +
       '"><button class="btn primary">Rename</button></form><p>Earn a piece for each win outside a tournament. Trade with anyone online through the players panel.</p>' +
       '<div class="saveinfo"><small>Progress</small><p>' +
-      (storageUnavailable
+      (!guest.saved
         ? 'Site storage unavailable. Keep this tab open to continue as this guest.'
         : data.receipt
           ? 'Preview saves your profile and practice games in this browser. Live multiplayer needs the same server.'
@@ -2590,17 +2572,8 @@ socket.on('welcome', (welcome) => {
   clearTimeout(reconnectNotice)
   resuming = loaded && socket.auth.token === token
   if (loaded) lastSent = ''
-  if (socket.auth.token !== token) {
-    delete socket.auth.receipt
-    session.removeItem('vesperReceipt')
-    local.removeItem('vesperReceipt')
-  }
-  try {
-    session.vesper = token
-    local.vesper = token
-  } catch {
-    storageUnavailable = true
-  }
+  if (socket.auth.token !== token) delete socket.auth.receipt
+  guest.welcome(token)
   socket.auth.token = token
   installCatalog(games, socket.auth, welcome)
   if (resuming) {
@@ -2648,14 +2621,11 @@ function receiveState(s) {
   if (Number.isFinite(s.now)) serverOffset = s.now - Date.now()
   submitPending(s)
   resuming = false
-  if (s.receipt) {
-    socket.auth.receipt = s.receipt
-    try {
-      session.vesperReceipt = s.receipt
-      if (local.vesper === socket.auth.token) local.vesperReceipt = s.receipt
-    } catch {
+  if (s.receipt !== socket.auth.receipt || (restored && !guest.saved && s.receipt)) {
+    if (s.receipt) socket.auth.receipt = s.receipt
+    else delete socket.auth.receipt
+    if (!guest.checkpoint(socket.auth.token, s.receipt) && loaded)
       toast('Browser storage full. Keep this tab open.')
-    }
   }
   let old = data
   data = s
@@ -2665,7 +2635,7 @@ function receiveState(s) {
   if (film.open && s.match?.key !== old.match?.key) film.close()
   if (!loaded) {
     loaded = true
-    if (storageUnavailable) toast('Site storage unavailable. Keep this tab open to keep playing.')
+    if (!guest.saved) toast('Site storage unavailable. Keep this tab open to keep playing.')
     inspectLink()
     placeMe(s.me.x, s.me.z, s.me.yaw)
     if (s.me.z === 7.32) me.pitch = 0.039
