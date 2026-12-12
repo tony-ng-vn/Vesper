@@ -567,7 +567,7 @@ function indexCard(el, label) {
   el.classList.add('indexed')
   if (!el.querySelector('.rank')) el.replaceChildren()
   if (match[1] === 'T')
-    for (const corner of el.querySelectorAll('.rank')) corner.textContent = rank + suit
+    for (const value of el.querySelectorAll('.rank, .single')) value.textContent = rank + suit
   el.append(index)
 }
 
@@ -770,6 +770,17 @@ function hand(felt, m, actionFace) {
     felt.classList.add('quiz')
   const buttons = Array.from(felt.querySelectorAll('.hand [data-do="act"]'))
   if (!m.play && !m.over) waiting(felt, m, actionFace)
+  if (id === 'memory') {
+    // Keep the position on the face until the player turns the cards over.
+    for (const [k, c] of felt.querySelectorAll('.memorize .card').entries()) {
+      const number = c.querySelector('small')
+      indexCard(c, m.memorize[k])
+      if (!c.classList.contains('indexed')) continue
+      c.prepend(number)
+      c.setAttribute('role', 'img')
+      c.setAttribute('aria-label', 'Position ' + (k + 1) + ', ' + c.getAttribute('aria-label'))
+    }
+  }
   if (id === 'recall') {
     for (const [k, c] of felt.querySelectorAll('.memorize .card').entries()) {
       stamp(c, m.memorize[k], k + 1 + '. ')
