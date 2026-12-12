@@ -5,13 +5,14 @@ import {
   writeFileSync,
   readFileSync,
   readdirSync,
+  rmSync,
   existsSync,
   mkdirSync,
   copyFileSync,
   symlinkSync,
   renameSync,
 } from 'node:fs'
-import { testDirectory } from "./test-directory.js"
+import { testDirectory } from './test-directory.js'
 import { join, resolve } from 'node:path'
 import { execFileSync } from 'node:child_process'
 function checkout(t) {
