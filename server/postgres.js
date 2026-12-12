@@ -1,9 +1,11 @@
+import { createDelivery } from './stream.js'
 // Small private houses share a single serializable game history. Each function
 // processes one batch at a time. A row lock orders bots, joins and player moves.
 // Private events are addressed to server-generated socket ids, never a client id.
 import pg from 'pg'
 import { randomUUID } from 'node:crypto'
 export function attachDatabase(io, house, emptyHouse) {
+  const deliver = createDelivery()
   const pool = new pg.Pool({
     connectionString: process.env.DATABASE_URL,
     max: 1,
@@ -180,7 +182,7 @@ export function attachDatabase(io, house, emptyHouse) {
         const target = local.get(socket)
         if (!target) continue
         if (name === 'replaced') target.disconnect(true)
-        else target.emit(name, value)
+        else deliver(target, name, value)
       }
     } catch (e) {
       await client?.query('ROLLBACK').catch(() => {})
