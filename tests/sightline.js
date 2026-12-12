@@ -19,21 +19,32 @@ async function save(key, value) {
 const width = Number(process.env.WIDTH || 896)
 const height = Math.round((width * 9) / 16)
 const paths = process.argv.slice(2)
-const source = await readFile(resolve(root, 'public/world.js'), 'utf8')
+const source = await readFile(resolve(root, process.env.LAB_RENDERER || 'public/world.js'), 'utf8')
 const browser = await chromium.launch({
   executablePath: chrome,
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-precise-memory-info'],
 })
 const instrument = `
 const lab = window.steadiness = { captured: null, count:0, ready:()=>!pendingMaps, invalidate:()=>{renderVersion++} }
-function sampleRoom() {
+function sampleRoom(started, adaptive, settle) {
   lab.count++
   if(!lab.snap) return
   const r=renderer.info.render, g=renderer.getContext()
   const w=g.drawingBufferWidth, h=g.drawingBufferHeight
+  // Isolate rendering from PNG encoding. The synchronous single-pixel
+  // fence includes commands draining on the rasterizer. It is not GPU time.
+  const cpu = performance.now() - started
+  g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array(4))
+  const drained = performance.now() - started
   const img = renderer.domElement.toDataURL()
   lab.captured={
-    img, w, h, face:[me.x,me.z,me.yaw,me.pitch], room:oldRoom.id, moving:inMotion,
+    img, w, h, cpu,drained,software,adaptive,settle:!!settle,
+    eye:cam.position.toArray(),angle:cam.quaternion.toArray(),
+    guard:plate?.texture.type===T.HalfFloatType?'16F':'8',ratio:renderer.getPixelRatio(),
+    light:!!built[oldRoom.id]?.userData.indirect,
+    eyeProjection:cam.projectionMatrix.toArray(),
+    buffers:renderer.info.memory.geometries,
+    face:[me.x,me.z,me.yaw,me.pitch], room:oldRoom.id, moving:inMotion,
     calls:r.calls, triangles:r.triangles, materials:renderer.info.memory.textures,
     mirror:clarity.value, pendingMaps, sample:lab.snap
   }
@@ -49,11 +60,18 @@ async function rig(conn, variant) {
     source
       .replace(
         'function frame(now) {',
-        'function frame(now) { if (lab.t != null) { if (!lab.advance) { requestAnimationFrame(frame); return } lab.advance--; now = lab.t += lab.dt }',
+        'function frame(now) { if (lab.t != null) { if (!lab.advance) { requestAnimationFrame(frame); return } lab.advance--; now = lab.t += lab.dt } const sightStart=performance.now();',
       )
-      .replace('previousCast = guests', 'sampleRoom();previousCast = guests')
-  if (pressure) body = body.replace('if (probe) {', 'software=false; if(probe) {')
-  assert.ok(body.includes('sampleRoom();'))
+      .replace('previousCast = guests', 'sampleRoom(sightStart,adaptive,settle);previousCast = guests')
+      .replace('nowInHouse = hooks.clock || Date.now', 'nowInHouse = () => 1797106500000')
+  // Never accept a stale injection point. In particular software capture
+  // used to silently stand in for the hardware pressure fixture.
+  const device = 'software = !!device.software'
+  assert.ok(body.includes(device))
+  if (pressure) body = body.replace(device, 'software = false')
+  assert.ok(body.includes('sampleRoom(sightStart,adaptive,settle);'))
+  assert.ok(body.includes('const sightStart='))
+  assert.ok(body.includes('nowInHouse = () => 1797106500000'))
   const view = await browser.newPage({
     viewport: { width, height },
     reducedMotion: 'reduce',
@@ -77,6 +95,7 @@ async function rig(conn, variant) {
   try {
     await view.goto(conn.url)
     await view.waitForSelector('#loading[hidden]', { state: 'attached' })
+    await view.waitForFunction(() => window.steadiness?.count > 0)
     const locations = process.env.LOCATIONS?.split(',') || ['salon']
     for (const location of locations) {
       const eye = {
@@ -85,6 +104,11 @@ async function rig(conn, variant) {
         glass: [0, 57.2, 0, 0.215],
         garden: [0, 80.8, 0, 0.19],
         home: [23, 5.6, 1.571, 0],
+        pier: [10.2, 2.5, -1.79, -0.16],
+        floor: [-0.1, 5.4, -2.72, -1.09],
+        felt: [2.62, 1.796, 1.09, -0.49],
+        skylight: [0, 5.6, 0, 1.15],
+        aisle: [-4.82, -9.85, 0, 0.18],
       }[location]
       assert.ok(eye)
       const samples = []
@@ -99,7 +123,7 @@ async function rig(conn, variant) {
       })
       await view.waitForFunction(() => window.steadiness.ready())
       if (!process.env.NO_HUD) await view.screenshot({ path: dir + '/' + location + '-hud.png' })
-      for (const [label, delta, dt, rest] of [
+      const journey = [
         ['start', 0.00001, 16, false],
         ['rest', 0, 250, true],
         ['one', 0.014, 64, false],
@@ -109,7 +133,19 @@ async function rig(conn, variant) {
         ['again', 0.002, 64, false],
         ['end', 0, 64, false],
         ['stop', 0, 280, true],
-      ]) {
+      ]
+      // Each reference is a fresh render at exactly the same pose as the
+      // corresponding sweep frame. Never judge edges on different rays.
+      if (process.env.SWEEP) {
+        for (const [i, delta] of [
+          0.003, 0.014, 0.038, 0.068, 0.08, 0.07, 0.04, 0.02, 0, -0.002, -0.03, -0.09, -0.22, -0.27,
+          -0.28,
+        ].entries()) {
+          journey.push(['pan' + i, delta, 64, false])
+        }
+        for (const [id, delta] of journey.slice(9)) journey.push([id + 'ref', delta, 280, true])
+      }
+      for (const [label, delta, dt, rest] of journey) {
         const sample = await view.evaluate(
           async ({ eye, label, delta, dt, rest }) => {
             const lab = window.steadiness,
@@ -139,6 +175,11 @@ async function rig(conn, variant) {
           dir + '/' + location + '-' + label + '.png',
           Buffer.from(img.split(',')[1], 'base64'),
         )
+        assert.equal(row.software, !pressure, 'wrong driver branch')
+        assert.ok(row.w > 0 && row.h > 0 && row.triangles > 0)
+        assert.equal(row.pendingMaps, 0, 'view still streaming')
+        if (pressure && quality === 'auto' && label === 'turn')
+          assert.ok(row.adaptive, 'pressure was never applied')
         samples.push(row)
         console.log(
           variant,
@@ -152,7 +193,20 @@ async function rig(conn, variant) {
           row.mirror,
         )
       }
-      await save(variant + '/' + location, { pressure, quality, width, height, samples, errors })
+      for (const frame of samples.filter((row) => /^pan\d+$/.test(row.sample))) {
+        const ref = samples.find((row) => row.sample === frame.sample + 'ref')
+        for (const k of ['eye', 'angle', 'eyeProjection', 'room'])
+          assert.deepEqual(frame[k], ref[k], frame.sample + ' ' + k)
+      }
+      await save(variant + '/' + location, {
+        pressure,
+        quality,
+        width,
+        height,
+        dpr: Number(process.env.DPR || 1),
+        samples,
+        errors,
+      })
       assert.deepEqual(errors, [])
     }
   } finally {
