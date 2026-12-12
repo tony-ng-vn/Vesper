@@ -357,11 +357,8 @@ register(
       }
     },
     move(s, i, id) {
-      if (id === 'undo') {
-        s.trace.pop()
-        return
-      }
-      s.trace.push(+id)
+      if (id === 'undo') s.trace.pop()
+      else s.trace.push(+id)
       s.score[0] = s.trace.length - 1
       if (+id === 35 || s.trace.length === 13) finish(s, +id === 35 ? 0 : 1, s.score[0] + ' steps')
     },
