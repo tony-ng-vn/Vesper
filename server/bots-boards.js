@@ -1,3 +1,4 @@
+import { pathPairing } from '../public/deduction.js'
 import { herd } from './bots-herd.js'
 import { best, ids, range, sum, tiles, position } from './bots-common.js'
 const plans = new Map()
@@ -442,31 +443,12 @@ function cube(v) {
   }
   return best(ids(v), (k) => advance(pos, v.faces, k))
 }
-// Undirected vertex geography on a bipartite board. A losing start exists
-// when some maximum matching leaves the token unmatched. Then whichever
-// neighbour the next player takes, answer with its matched partner.
 function path(v) {
-  const open = v.cells.map((c) => !c.text),
-    { adj } = structure(5)
-  function cardinality(skip) {
-    const mate = Array(25).fill(-1)
-    let total = 0
-    function augment(k, visited) {
-      for (const j of adj[k])
-        if (j !== skip && open[j] && !visited[j]) {
-          visited[j] = true
-          if (mate[j] < 0 || augment(mate[j], visited)) {
-            mate[j] = k
-            return true
-          }
-        }
-      return false
-    }
-    for (let k = 0; k < 25; k += 2) if (k !== skip && open[k] && augment(k, [])) total++
-    return total
-  }
-  const all = cardinality(-1)
-  return best(ids(v), (k) => (cardinality(k) === all ? 10 : 0) - adj[k].filter((j) => open[j]).length)
+  const evaluate = pathPairing(v.cells.map((c) => !c.text))
+  return best(ids(v), (k) => {
+    const { winning, exits } = evaluate(k)
+    return (winning ? 10 : 0) - exits.length
+  })
 }
 
 function morris(v, { expert, prior }) {
