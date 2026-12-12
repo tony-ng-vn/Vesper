@@ -1,3 +1,4 @@
+import { twinRisk } from '../public/twins.js'
 import { lanternPlan } from '../public/lantern.js'
 import { formulaPlan, lightPlan } from '../public/deduction.js'
 // All arithmetic and memory tests start from the displayed problem, not the
@@ -86,7 +87,12 @@ function pairs(v, { expert, relaxed, prior }) {
         ? seen.get(k) === shown.text
         : allowed.some((j) => j !== k && seen.get(k) === seen.get(j))),
   )
-  return mate ?? choose(allowed.filter((k) => !seen.has(k))) ?? choose(allowed)
+  if (mate != null) return mate
+  if (expert && shown) {
+    const risk = twinRisk(allowed, seen, v.cells.indexOf(shown), shown.text, v.score, v.seat, v.round)
+    if (risk) return choose(risk.known)
+  }
+  return choose(allowed.filter((k) => !seen.has(k))) ?? choose(allowed)
 }
 
 const taxi = (a, b, n) => Math.abs((a % n) - (b % n)) + Math.abs(Math.floor(a / n) - Math.floor(b / n))

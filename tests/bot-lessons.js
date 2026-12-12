@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { openSync, closeSync, writeFileSync } from 'node:fs'
 import { start, games, active, view, bot } from '../server/games.js'
 import { beginRecord, recordMove, completeRecord, decisions, playerRecord } from '../server/records.js'
+import { twinRisk } from '../public/twins.js'
 import { coach } from '../public/coach.js'
 import { lesson } from '../public/patterns.js'
 const opt = options()
@@ -36,7 +37,14 @@ function audit(v, choice, row, seen, visited) {
       row.known++
       if (!same(k)) row.missed++
     }
-    if (tile && !same(k) && seen.has(k) && legal.some((j) => !seen.has(j))) row.stale++
+    if (tile && !same(k) && seen.has(k) && legal.some((j) => !seen.has(j))) {
+      if (
+        row.skill === 'expert' &&
+        twinRisk(legal, seen, v.cells.indexOf(tile), tile.text, v.score, v.seat, v.round)
+      )
+        row.withheld++
+      else row.stale++
+    }
   }
   if (v.id === 'hunt') {
     const distance = (a, b) =>
@@ -79,6 +87,7 @@ function inspect(id, skill) {
     missed: 0,
     impossible: 0,
     stale: 0,
+    withheld: 0,
     retract: 0,
     revisits: 0,
     privateLocks: 0,
@@ -189,6 +198,7 @@ const totals = Object.fromEntries(
     'missed',
     'impossible',
     'stale',
+    'withheld',
     'retract',
     'revisits',
     'privateLocks',
