@@ -1043,6 +1043,7 @@ function seat(id, practiceSeat) {
     ) +
     '</p>' +
     learn(id) +
+    (id === 'doubt' ? button(icon('eye') + ' Masterclass · The masked rival', 'study') : '') +
     (g.solo || g.coop ? '' : skillSelector(id, practiceSeat)) +
     '<div class="stack">' +
     button(
@@ -1074,7 +1075,8 @@ function seat(id, practiceSeat) {
   if (table(id).room === 'library')
     content += button(icon('book') + ' Study all game rules', 'book', '', 'wide')
   content +=
-    '<p class="recording">Moves saved for review' +
+    '<p class="recording">' +
+    (id === 'doubt' ? 'Regular matches save moves for review' : 'Moves saved for review') +
     (data.receipt ? ' in this browser' : ' in your profile') +
     '.</p>'
   panel(
@@ -1980,6 +1982,27 @@ function seatMask(index) {
     '.webp)"></i>'
   )
 }
+// Load the archive and teaching cards only on request, including a
+// resumed practice. A late response cannot cover a different screen.
+let diceStudy, fetchingStudy
+function studyFor(show) {
+  if (diceStudy) return show(diceStudy)
+  const page = modal.firstElementChild
+  const here = () => page?.isConnected && page === modal.firstElementChild
+  fetchingStudy ??= import('./dice-study.js').then(({ studio }) =>
+    studio({ panel, button, actions, actionFace, tone }),
+  )
+  fetchingStudy.then(
+    (ui) => {
+      diceStudy = ui
+      if (here()) show(ui)
+    },
+    () => {
+      fetchingStudy = null
+      if (here()) toast('The masterclass could not load. Try again.')
+    },
+  )
+}
 function matchView() {
   let m = data.match,
     g = games[m.id],
@@ -1988,7 +2011,7 @@ function matchView() {
   const where = data.season?.sheet
     ? seasonTitle(data.season.config) + ' · ' +
       (data.season.phase === 'final' ? 'Final ' + data.season.sheet.leg : 'Day ' + data.season.day)
-    : address(m.id)
+    : m.study ? 'Masterclass' : address(m.id)
   let group = m.names.length > 2
   let win = m.winner === (g.coop ? 0 : i),
     solo = g.solo
@@ -2211,8 +2234,8 @@ function matchView() {
           '',
           next?.offered && next.online ? '' : 'primary',
         ),
-        button('Review moves', 'review', m.key),
-        again,
+        m.study ? button('Replay masterclass', 'repeatStudy') : button('Review moves', 'review', m.key),
+        m.study ? '' : again,
       )
   }
   let logs = '<div class="logs">' + m.log.map((x) => '<div>' + esc(x) + '</div>').join('') + '</div>'
@@ -2281,6 +2304,7 @@ function present(m, markup) {
   // Complete all board and piece mutations in one pass before focus or a
   // nonzero scroll restoration needs the finished layout.
   dressTable(root, m, actionFace)
+  if (m.study && !guideOpen) studyFor((ui) => ui.mount(root, m))
   if (proposed) showProposal()
   if (scroll) root.scrollTop = scroll
   if (activeMove != null)
@@ -2577,6 +2601,13 @@ function dispatch(verb, val) {
     case 'gift':
       send(verb, { to: val })
       break
+    case 'study':
+      return studyFor((ui) => ui.invite())
+    case 'repeatStudy':
+    case 'startStudy':
+      if (verb === 'repeatStudy' && !(data.match?.over && data.match.study && send('dismiss'))) return
+      sync()
+      return send('create', { mode: 'practice', game: 'doubt', study: true })
     case 'create':
       sync()
       send(verb, {

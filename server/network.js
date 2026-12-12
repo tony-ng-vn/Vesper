@@ -1,3 +1,4 @@
+import { openStudy, studyMove, studyView } from './dice-study.js'
 import { practiceRoles } from '../public/practice.js'
 import { attachLocal } from './store.js'
 import { guestStyles } from '../public/wardrobe.js'
@@ -236,7 +237,7 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
       s = seasons[p.season]
     if (vault) {
       walking.delete(p.id)
-      const part = checkpoint(m, p.id)
+      const part = !m?.study && checkpoint(m, p.id)
       if (part) sendReview(p.id, part)
     }
     const scout =
@@ -263,6 +264,7 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
       match: m
         ? {
             ...view(m.s, m.ids.indexOf(p.id)),
+            ...(m.study ? { study: studyView(m) } : {}),
             ...(scout?.game === m.s.id ? { scout } : {}),
             // Seat order survives both perspectives and repeat names. Existing
             // public wardrobe colours only. Never expose the other seat IDs.
@@ -363,7 +365,8 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
     for (let [i, id] of m.ids.entries())
       if (active(m.s, i) && (!users[id] || m.auto?.includes(id))) {
         let rev = m.s.rev
-        recordBotMove(m, i, users[id] ? 'auto' : 'bot')
+        if (m.study && i === 1) recordMove(m, i, studyMove(view(m.s, i), m.study.book), 'bot')
+        else recordBotMove(m, i, users[id] ? 'auto' : 'bot')
         if (rev !== m.s.rev) {
           m.deadline = clock(90)
           if (m.s.turn === -1) break
@@ -451,6 +454,14 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
     if (!m || !m.s.over || m.closed) return
     dirty = true
     m.closed = true
+    if (m.study) {
+      // A preset hand earns no pieces or career results. Keep the public
+      // bids for this lesson only, even if the player reloads its ending.
+      m.study.calls = studyView(m).calls
+      delete m.record
+      if (notify) refresh(m.ids)
+      return
+    }
     const row = completeRecord(key, m, users)
     if (vault) {
       for (const id of row.owners)
@@ -807,7 +818,10 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
       if (d.config && d.game !== 'crown') return
       const from = clearInvitations(p)
       life.changeTable(id, g.id)
-      if (!d.config && (d.mode === 'practice' || g.solo)) {
+      if (d.mode === 'practice' && g.id === 'doubt' && d.study === true) {
+        const key = match(g.id, [id, 'study'])
+        openStudy(matches[key])
+      } else if (!d.config && (d.mode === 'practice' || g.solo)) {
         const partner = p.partner || 'bot' + Math.floor(Math.random() * roster.length)
         const second = d.mode === 'practice' && d.practiceSeat === 1 && practiceRoles(g.id)
         match(g.id, second ? [partner, id] : [id, partner], undefined, d.skill)
