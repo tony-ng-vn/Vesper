@@ -37,3 +37,15 @@ The first 100-guest reference at a63314a used four movements each to bound the t
 ## Interpretation
 
 Compare medians of independent runs under the same conditions. Alternate the order on an idle machine for timing. The comparison tool checks core scenario settings, sizes and browser versions, and rejects recorded failures. Keep timing, profiling and screenshot campaigns separate. Report each workload with its own denominator, including any regressions. Do not extrapolate a reduction in multiplayer traffic to a single cold visit.
+
+## Alternate the samples
+
+For example, from this checkout run the following command against two local installations with dependencies.
+
+```sh
+RESULTS=captures/paired REPEAT=3 node bench/pairs.mjs ../original ../revised desktop phone fallback rooms gardens
+```
+
+The result directory must be empty. Each paired measurement uses the same browser build, route and network settings. The first build alternates on successive runs of a profile. Browser, guest, local port and database are new for each run. A warm reload stays within that browser. Preserve pairs.json along with both subdirectories. A dirty revision or an unversioned source directory needs a separate record of the exact input. The tool times a new server startup only incidentally, before the measured network connection.
+
+For each timed input, the guest page records elapsed time to the next animation callback, the first callback where the expected DOM state exists and the following callback. For example, a journal search must reduce the number of listings while retaining the Crown result. A card must leave the hand and a video must advance its media clock. These checks use DOM presence, without forcing synchronous layout. The independent controller still waits for visibility or disappearance and two more frames. Neither callback measures physical display refresh. On startup, firstRoomTarget and firstWorldTarget describe the first post-reveal animation callbacks with room controls or the visible 3D surface and its location name respectively. They can differ on a slow machine. The external interactive time also checks the actual expected table or location.

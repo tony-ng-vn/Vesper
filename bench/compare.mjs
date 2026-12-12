@@ -65,10 +65,22 @@ for (const [name, current] of candidate) {
     report('observed moves', (s) => s.seenByNext?.count)
   } else {
     for (const nav of ['cold', 'warm']) {
-      for (const k of ['response', 'fcp', 'dcl', 'ready', 'interactive'])
+      for (const k of [
+        'response',
+        'fcp',
+        'dcl',
+        'ready',
+        'firstRoomTarget',
+        'firstWorldTarget',
+        'interactive',
+      ])
         report(nav + ' ' + k + ' ms', (s) => s[nav][k])
     }
     report('long tasks', (s) => s.first.longTasks.length)
-    for (const op in old[0].metrics) report(op + ' ms', (s) => s.metrics[op])
+    for (const op in old[0].metrics) {
+      report(op + ' ms', (s) => s.metrics[op])
+      for (const k of ['nextFrame', 'presentInDOM', 'followingFrame'])
+        report(op + ' ' + k + ' ms', (s) => (s.first.outcomes?.[op] || s.second.outcomes?.[op])?.[k])
+    }
   }
 }

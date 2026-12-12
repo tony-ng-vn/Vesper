@@ -16,6 +16,7 @@ const profiles = {
   gardens: { width: 1088, height: 680, garden: true },
 }
 const requested = process.argv.slice(2)
+assert.ok(/^\d+$/.test(process.env.INDEX || '0'), 'INDEX must be a nonnegative integer')
 const names = requested.length ? requested : Object.keys(profiles)
 const latency = Number(process.env.RTT || 0)
 const mbps = Number(process.env.MBPS || 0)
@@ -29,6 +30,7 @@ function observe({ rooms }) {
     longTasks: [],
     paints: {},
     inputs: [],
+    outcomes: {},
     handlers: [],
   })
   const ms = () => Math.round(performance.now() * 10) / 10
@@ -36,6 +38,23 @@ function observe({ rooms }) {
   const raf = (stamp) => {
     if (previous && stamp - previous > 20)
       trace.frames.push([Math.round(stamp), Math.round(stamp - previous)])
+    // The loading mask may clear into an interim room view while 3D
+    // shaders and assets prepare. Record both paths without layout reads.
+    if (trace.paints.reveal && !trace.paints.firstWorldTarget) {
+      const canvas = document.getElementById('view')
+      const access = document.getElementById('roomAccess')
+      if (access && !access.hidden && access.querySelector('button'))
+        trace.paints.firstRoomTarget ??= ms()
+      if (
+        canvas &&
+        !canvas.hidden &&
+        canvas.width > 320 &&
+        document.querySelector('#location #room')?.textContent?.trim()
+      ) {
+        trace.paints.firstWorldTarget = ms()
+        trace.paints.worldSize = [canvas.width, canvas.height]
+      }
+    }
     previous = stamp
     requestAnimationFrame(raf)
   }
@@ -47,7 +66,43 @@ function observe({ rooms }) {
     }).observe({ entryTypes: ['longtask'] })
   }
   for (const type of ['keydown', 'click', 'input']) {
-    window.addEventListener(type, () => trace.inputs.push(ms()), true)
+    window.addEventListener(
+      type,
+      (event) => {
+        const start = ms()
+        trace.inputs.push(start)
+        if (!trace.watch) return
+        const { label, selector, removed } = trace.watch
+        trace.watch = undefined
+        // Record in the page. An external waitFor visibly overestimates
+        // a quick deal while the controller is between polls. No forced layout.
+        const delay = () => Math.round((ms() - start) * 10) / 10
+        const result = (trace.outcomes[label] = {
+          type,
+          queue: Math.max(0, Math.round((start - event.timeStamp) * 10) / 10),
+        })
+        function inspect() {
+          result.nextFrame ??= delay()
+          const seen =
+            label === 'filmStart'
+              ? document.querySelector('video')?.currentTime > 0
+              : label === 'arrive'
+                ? document.querySelector('#room')?.textContent === 'The Orangery'
+                : label === 'search'
+                  ? document.querySelectorAll('.journal details').length < trace.unfiltered &&
+                    !!document.querySelector(selector)
+                  : !!document.querySelector(selector) !== !!removed
+          if (!seen) {
+            if (delay() < 120000) requestAnimationFrame(inspect)
+            return
+          }
+          result.presentInDOM = delay()
+          requestAnimationFrame(() => (result.followingFrame = delay()))
+        }
+        requestAnimationFrame(inspect)
+      },
+      true,
+    )
   }
   if (PerformanceObserver.supportedEntryTypes.includes('event')) {
     new PerformanceObserver((list) => {
@@ -201,13 +256,29 @@ async function session(browser, conn, name, id) {
           requestAnimationFrame(() => requestAnimationFrame(() => end(performance.now()))),
         ),
     )
-  async function measure(label, act, condition) {
-    const i = await page.evaluate(() => traceVisit.inputs.length)
+  async function measure(label, act, condition, removed) {
+    const i = await page.evaluate(
+      (watch) => {
+        if (watch.label === 'search')
+          traceVisit.unfiltered = document.querySelectorAll('.journal details').length
+        traceVisit.watch = watch
+        return traceVisit.inputs.length
+      },
+      {
+        label,
+        selector: removed || (typeof condition === 'string' ? condition : null),
+        removed: !!removed,
+      },
+    )
     await act()
     await (typeof condition === 'string' ? wait(condition) : condition())
     const end = await settle()
     const start = await page.evaluate((i) => traceVisit.inputs[i], i)
     assert.ok(start, 'expected user event ' + label)
+    assert.ok(
+      await page.evaluate((label) => Number.isFinite(traceVisit.outcomes[label]?.presentInDOM), label),
+      'missing frame for ' + label,
+    )
     metrics[label] = Math.round((end - start) * 10) / 10
   }
   async function nav(cold) {
@@ -245,6 +316,7 @@ async function session(browser, conn, name, id) {
       frames: traceVisit.frames,
       longTasks: traceVisit.longTasks,
       handlers: traceVisit.handlers,
+      outcomes: traceVisit.outcomes,
     }))
   try {
     const cold = await nav(true)
@@ -326,6 +398,7 @@ async function session(browser, conn, name, id) {
             'round' + (i + 1),
             () => tap(sel),
             () => page.locator(sel).waitFor({ state: 'detached' }),
+            sel,
           )
         }
         await wait('.royal-result')
@@ -409,7 +482,8 @@ for (const name of names) {
           ],
         })
   try {
-    for (let id = 0; id < repeat; id++) {
+    for (let step = 0; step < repeat; step++) {
+      const id = step + Number(process.env.INDEX || 0)
       const sample = await withHouse((conn) => session(browser, conn, name, id), { preview })
       await save(name + '-' + id, sample)
       console.log(
