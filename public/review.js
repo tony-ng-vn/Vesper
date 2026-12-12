@@ -1,6 +1,7 @@
 import { coach } from './coach.js'
 import { signal, lesson } from './patterns.js'
 import { crownWinner, leader } from './scoring.js'
+import { crownPair } from './crown-pair.js'
 // The no-database preview keeps only the current guest's filtered reviews.
 // A normal house always reads its authoritative archive via the server.
 const pageSize = 15
@@ -151,9 +152,63 @@ function knownPrize(event) {
     ashRound(event) != null
   )
 }
+
+// No peek at the final reveal. Compare the two seals against all the
+// orders a guest could have deduced from their own first five rounds.
+function finalPairLesson(record, event) {
+  const { seat, before, after } = event
+  if (
+    before.round !== 6 ||
+    record?.game !== 'crown' ||
+    record.partial ||
+    record.seat !== seat ||
+    !Array.isArray(record.events) ||
+    after.reveal.ranks[seat] !== Number(event.id) ||
+    before.strip?.[5]?.text !== (ashRound(event) ? '♨ ' : '♛ ') + after.reveal.points
+  )
+    return
+  const earlier = record.events.filter(
+    (e) => e?.type === 'move' && e.seat === seat && e.seq < event.seq,
+  )
+  if (earlier.some((e, i) => e.round !== i + 1)) return
+  const pair = crownPair(
+    before.score,
+    seat,
+    before.legal,
+    before.strip,
+    earlier.map((e) => e.after?.reveal?.ranks),
+  )
+  if (!pair || pair.preferred < 0) return
+  const { options, ways, preferred } = pair
+  const a = options[preferred],
+    b = options[1 - preferred]
+  const lead = `Seal ${a.rank} first`
+  if (a.wins === ways)
+    return `${lead} to lock in first place outright. Starting with ${b.rank} lets a rival catch you.`
+  if (a.top === ways && b.top < ways && record.mode === 'season' && before.score.length > 2)
+    return `${lead} to secure the two-piece bonus, even on a shared lead. Starting with ${b.rank} puts it at risk.`
+  if (!a.low && b.low)
+    return `${lead} to avoid last place against every rival order. Starting with ${b.rank} leaves a way to finish last.`
+  const [field, label] =
+    a.wins > b.wins
+      ? ['wins', 'win outright']
+      : a.top > b.top
+        ? ['top', 'take or share the lead']
+        : ['low', 'finish last']
+  return `With ${a.rank} first you ${label} in ${a[field]} of ${ways} possible rival orders. With ${b.rank} first, ${b[field]} of ${ways}.`
+}
 // Hindsight only. Compute the least extreme winning rank from the actual
 // legal hand, holding every other revealed card fixed, including group ties.
-function crownLesson(event) {
+export function crownLesson(event, record) {
+  if (
+    !knownPrize(event) ||
+    !hasChoices(event) ||
+    !Number.isInteger(event.seat) ||
+    event.seat !== record?.seat ||
+    !event.before.legal.includes(event.id) ||
+    Number(event.after.reveal.ranks[event.seat]) !== Number(event.id)
+  )
+    return { outcome: '', tip: '' }
   const { seat, before, after } = event
   const { winner, ranks, points } = after.reveal
   const ash = ashRound(event)
@@ -170,7 +225,13 @@ function crownLesson(event) {
         : others.length === 1
           ? 'Rival won +' + points
           : 'Seat ' + (winner + 1) + ' won +' + points
+  const pair = finalPairLesson(record, event)
+  if (pair) return { outcome, tip: pair }
   let tip = 'No card in your hand could beat ' + best + '.'
+  if (!wins.length && others.filter((r) => r === best).length > 1)
+    tip = 'Your rivals tied at ' + best + '. Every available card would have burned this prize.'
+  else if (!wins.length && before.legal.includes(String(best)))
+    tip = `Matching ${best} ${selected === best ? 'burned' : 'would have burned'} the prize and kept your rival from scoring.`
   if (wins.length)
     tip =
       enough === selected
@@ -603,7 +664,7 @@ export function reviews({
             button('Try again', 'rehearse')
         }
       } else if (reveal) {
-        const { outcome, tip } = crownLesson(e)
+        const { outcome, tip } = crownLesson(e, r)
         const others = reveal.ranks.filter((_, i) => i !== r.seat)
         detail +=
           '<p>' +
