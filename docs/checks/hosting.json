@@ -1,0 +1,1463 @@
+{
+  "scope": "Local loopback api/house.js, numeric aggregates, no TLS or browser",
+  "node": "v24.22.3",
+  "clients": 100,
+  "games": 50,
+  "workers": {
+    "preview": 1,
+    "postgres": 2
+  },
+  "perTrial": {
+    "unexpectedDisconnects": 0,
+    "renewed": 100,
+    "coldIdentities": 100,
+    "wrongOriginRejected": true
+  },
+  "schema": {
+    "rx": "Socket bytesRead across guests per phase, no HTTP assets",
+    "welcomes": "Engine.IO welcome message bytes for admission, renewal and cold restart; null when older harness did not record them",
+    "receiptBytes": "unchanged encrypted envelope bytes for seating, motion with expiry and one sealed card",
+    "books": "welcome response count across three admissions; earlier harnesses did not classify",
+    "inputs": "SHA-256 over selected deployment code, filename + NUL + source + NUL each if present"
+  },
+  "files": [
+    "api/house.js",
+    "server/network.js",
+    "server/catalog.js",
+    "server/postgres.js",
+    "server/store.js",
+    "server/vault.js",
+    "server/stream.js",
+    "public/stream.js",
+    "public/renewal.js"
+  ],
+  "inputs": {
+    "wire2": "af5b2fa6330327a18c0d641abc00d54a76643f9cc91f5e294cd053d9cffe6a11",
+    "wire3FreshIV": "1c0c17e4d2ce25270f7c90fa92efd2a2343e3f7d6f99be4f304c2cbd2fd1ebb8",
+    "wire3CachedReceipt": "97391fea43021a8ad1613506006222dc7a8c53b35d592797888861f001ad58f6",
+    "wire4": "8b312fc99193bf6d7f0d87b55c8312d78dbd2f928c615c0e72e2dfbabdf149d1",
+    "wire4CompactCatalog": "1031780c3b66334c47004bccb780915830af03c0c8412fad587675def735d3d2"
+  },
+  "observations": [
+    {
+      "edition": "wire2",
+      "mode": "postgres",
+      "schedule": "burst",
+      "catalog": "original",
+      "seatRestore": "manual",
+      "ms": {
+        "admission": 1059,
+        "arrival": 316,
+        "private": 385,
+        "seating": 317,
+        "motion": 2749,
+        "turn": 157,
+        "renewal": 1688,
+        "reseat": 374,
+        "cold": 1210
+      },
+      "rx": {
+        "admission": 15161290,
+        "arrival": 200200,
+        "private": 2805009,
+        "seating": 1905907,
+        "motion": 5230573,
+        "turn": 2292,
+        "renewal": 23053615,
+        "reseat": 1844175,
+        "cold": 4202510
+      },
+      "renewalIncludingSeatingRx": 24897790,
+      "welcomes": [
+        null,
+        null,
+        null
+      ],
+      "receiptBytes": [
+        0,
+        0,
+        0
+      ],
+      "chairs": 100,
+      "coldHumanMatches": 50
+    },
+    {
+      "edition": "wire2",
+      "mode": "preview",
+      "schedule": "burst",
+      "catalog": "original",
+      "seatRestore": "manual",
+      "ms": {
+        "admission": 735,
+        "arrival": 197,
+        "private": 370,
+        "seating": 255,
+        "motion": 2692,
+        "turn": 144,
+        "renewal": 1574,
+        "reseat": 269,
+        "cold": 937
+      },
+      "rx": {
+        "admission": 10276673,
+        "arrival": 200200,
+        "private": 2846221,
+        "seating": 1865595,
+        "motion": 4013990,
+        "turn": 1319,
+        "renewal": 13361339,
+        "reseat": 1867395,
+        "cold": 12175511
+      },
+      "renewalIncludingSeatingRx": 15228734,
+      "welcomes": [
+        null,
+        null,
+        null
+      ],
+      "receiptBytes": [
+        25520,
+        51040,
+        499
+      ],
+      "chairs": 100,
+      "coldHumanMatches": 0
+    },
+    {
+      "edition": "wire3FreshIV",
+      "mode": "preview",
+      "schedule": "burst",
+      "catalog": "original",
+      "seatRestore": "manual",
+      "ms": {
+        "admission": 1108,
+        "arrival": 246,
+        "private": 493,
+        "seating": 375,
+        "motion": 2717,
+        "turn": 145,
+        "renewal": 971,
+        "reseat": 297,
+        "cold": 863
+      },
+      "rx": {
+        "admission": 4057722,
+        "arrival": 200200,
+        "private": 2844294,
+        "seating": 1867387,
+        "motion": 4015774,
+        "turn": 1319,
+        "renewal": 4200349,
+        "reseat": 1865587,
+        "cold": 4117597
+      },
+      "renewalIncludingSeatingRx": 6065936,
+      "welcomes": [
+        null,
+        null,
+        null
+      ],
+      "receiptBytes": [
+        25512,
+        51024,
+        499
+      ],
+      "chairs": 100,
+      "coldHumanMatches": 0
+    },
+    {
+      "edition": "wire3CachedReceipt",
+      "mode": "postgres",
+      "schedule": "burst",
+      "catalog": "original",
+      "seatRestore": "manual",
+      "ms": {
+        "admission": 1020,
+        "arrival": 311,
+        "private": 367,
+        "seating": 345,
+        "motion": 2737,
+        "turn": 146,
+        "renewal": 1191,
+        "reseat": 361,
+        "cold": 1534
+      },
+      "rx": {
+        "admission": 4044929,
+        "arrival": 200200,
+        "private": 2804515,
+        "seating": 1905890,
+        "motion": 5316665,
+        "turn": 2292,
+        "renewal": 4185561,
+        "reseat": 1844175,
+        "cold": 4202516
+      },
+      "renewalIncludingSeatingRx": 6029736,
+      "welcomes": [
+        null,
+        null,
+        null
+      ],
+      "receiptBytes": [
+        0,
+        0,
+        0
+      ],
+      "chairs": 100,
+      "coldHumanMatches": 50
+    },
+    {
+      "edition": "wire3CachedReceipt",
+      "mode": "preview",
+      "schedule": "burst",
+      "catalog": "original",
+      "seatRestore": "manual",
+      "ms": {
+        "admission": 687,
+        "arrival": 222,
+        "private": 375,
+        "seating": 258,
+        "motion": 2670,
+        "turn": 142,
+        "renewal": 1077,
+        "reseat": 203,
+        "cold": 866
+      },
+      "rx": {
+        "admission": 4059087,
+        "arrival": 200200,
+        "private": 2847770,
+        "seating": 1840575,
+        "motion": 3962150,
+        "turn": 792,
+        "renewal": 4196343,
+        "reseat": 1838775,
+        "cold": 4113904
+      },
+      "renewalIncludingSeatingRx": 6035118,
+      "welcomes": [
+        null,
+        null,
+        null
+      ],
+      "receiptBytes": [
+        0,
+        0,
+        0
+      ],
+      "chairs": 100,
+      "coldHumanMatches": 0
+    },
+    {
+      "edition": "wire4CompactCatalog",
+      "mode": "postgres",
+      "schedule": "burst",
+      "catalog": "compact",
+      "seatRestore": true,
+      "ms": {
+        "admission": 1159,
+        "arrival": 277,
+        "private": 384,
+        "seating": 380,
+        "motion": 2780,
+        "turn": 148,
+        "renewal": 1319,
+        "reseat": 402,
+        "cold": 1522
+      },
+      "rx": {
+        "admission": 3313088,
+        "arrival": 200200,
+        "private": 537958,
+        "seating": 337771,
+        "motion": 1626208,
+        "turn": 1053,
+        "renewal": 1912067,
+        "reseat": 276275,
+        "cold": 3471159
+      },
+      "renewalIncludingSeatingRx": 2188342,
+      "welcomes": [
+        1546800,
+        8400,
+        1546800
+      ],
+      "receiptBytes": [
+        0,
+        0,
+        0
+      ],
+      "toStateMs": {
+        "n": 100,
+        "median": 763,
+        "p95": 988,
+        "max": 999
+      },
+      "toSeatMs": {
+        "n": 100,
+        "median": 1340,
+        "p95": 1408,
+        "max": 1416
+      },
+      "chairs": 100,
+      "coldHumanMatches": 50,
+      "books": {
+        "compact": 200,
+        "legacy": 0,
+        "reused": 100
+      }
+    },
+    {
+      "edition": "wire4CompactCatalog",
+      "mode": "preview",
+      "schedule": "burst",
+      "catalog": "compact",
+      "seatRestore": true,
+      "ms": {
+        "admission": 1130,
+        "arrival": 278,
+        "private": 336,
+        "seating": 388,
+        "motion": 2784,
+        "turn": 144,
+        "renewal": 958,
+        "reseat": 193,
+        "cold": 1127
+      },
+      "rx": {
+        "admission": 3325301,
+        "arrival": 200200,
+        "private": 581434,
+        "seating": 272875,
+        "motion": 768950,
+        "turn": 792,
+        "renewal": 1923472,
+        "reseat": 272875,
+        "cold": 3388324
+      },
+      "renewalIncludingSeatingRx": 2196347,
+      "welcomes": [
+        1546800,
+        8400,
+        1546800
+      ],
+      "receiptBytes": [
+        0,
+        0,
+        0
+      ],
+      "toStateMs": {
+        "n": 100,
+        "median": 551,
+        "p95": 780,
+        "max": 788
+      },
+      "toSeatMs": {
+        "n": 100,
+        "median": 969,
+        "p95": 989,
+        "max": 989
+      },
+      "chairs": 100,
+      "coldHumanMatches": 0,
+      "books": {
+        "compact": 200,
+        "legacy": 0,
+        "reused": 100
+      }
+    },
+    {
+      "edition": "wire4CompactCatalog",
+      "mode": "postgres",
+      "schedule": "full",
+      "catalog": "compact",
+      "seatRestore": true,
+      "ms": {
+        "admission": 3141,
+        "arrival": 391,
+        "private": 838,
+        "seating": 859,
+        "motion": 3456,
+        "turn": 301,
+        "renewal": 41167,
+        "reseat": 186,
+        "cold": 9115
+      },
+      "rx": {
+        "admission": 3307116,
+        "arrival": 200200,
+        "private": 536096,
+        "seating": 338187,
+        "motion": 1360025,
+        "turn": 1053,
+        "renewal": 4169851,
+        "reseat": 0,
+        "cold": 3471197
+      },
+      "renewalIncludingSeatingRx": 4169851,
+      "welcomes": [
+        1546800,
+        8400,
+        1546800
+      ],
+      "receiptBytes": [
+        0,
+        0,
+        0
+      ],
+      "toStateMs": {
+        "n": 100,
+        "median": 365,
+        "p95": 735,
+        "max": 939
+      },
+      "toSeatMs": {
+        "n": 100,
+        "median": 558,
+        "p95": 1028,
+        "max": 1184
+      },
+      "chairs": 100,
+      "coldHumanMatches": 50,
+      "books": {
+        "compact": 200,
+        "legacy": 0,
+        "reused": 100
+      }
+    },
+    {
+      "edition": "wire4CompactCatalog",
+      "mode": "preview",
+      "schedule": "full",
+      "catalog": "compact",
+      "seatRestore": true,
+      "ms": {
+        "admission": 918,
+        "arrival": 227,
+        "private": 396,
+        "seating": 271,
+        "motion": 2656,
+        "turn": 143,
+        "renewal": 43252,
+        "reseat": 172,
+        "cold": 6189
+      },
+      "rx": {
+        "admission": 3329105,
+        "arrival": 200200,
+        "private": 581471,
+        "seating": 272875,
+        "motion": 767150,
+        "turn": 792,
+        "renewal": 4066102,
+        "reseat": 0,
+        "cold": 3398920
+      },
+      "renewalIncludingSeatingRx": 4066102,
+      "welcomes": [
+        1546800,
+        8400,
+        1546800
+      ],
+      "receiptBytes": [
+        0,
+        0,
+        0
+      ],
+      "toStateMs": {
+        "n": 100,
+        "median": 274,
+        "p95": 966,
+        "max": 1292
+      },
+      "toSeatMs": {
+        "n": 100,
+        "median": 311,
+        "p95": 1320,
+        "max": 1545
+      },
+      "chairs": 100,
+      "coldHumanMatches": 0,
+      "books": {
+        "compact": 200,
+        "legacy": 0,
+        "reused": 100
+      }
+    },
+    {
+      "edition": "wire4CompactCatalog",
+      "mode": "postgres",
+      "schedule": "replay",
+      "catalog": "compact",
+      "seatRestore": true,
+      "ms": {
+        "admission": 1160,
+        "arrival": 263,
+        "private": 559,
+        "seating": 299,
+        "motion": 2721,
+        "turn": 144,
+        "renewal": 9311,
+        "reseat": 139,
+        "cold": 2186
+      },
+      "rx": {
+        "admission": 3317194,
+        "arrival": 200200,
+        "private": 537418,
+        "seating": 337821,
+        "motion": 1550182,
+        "turn": 1053,
+        "renewal": 4292177,
+        "reseat": 0,
+        "cold": 3471219
+      },
+      "renewalIncludingSeatingRx": 4292177,
+      "welcomes": [
+        1546800,
+        8400,
+        1546800
+      ],
+      "receiptBytes": [
+        0,
+        0,
+        0
+      ],
+      "toStateMs": {
+        "n": 100,
+        "median": 247,
+        "p95": 431,
+        "max": 518
+      },
+      "toSeatMs": {
+        "n": 100,
+        "median": 300,
+        "p95": 711,
+        "max": 747
+      },
+      "chairs": 100,
+      "coldHumanMatches": 50,
+      "books": {
+        "compact": 200,
+        "legacy": 0,
+        "reused": 100
+      }
+    },
+    {
+      "edition": "wire4CompactCatalog",
+      "mode": "preview",
+      "schedule": "replay",
+      "catalog": "compact",
+      "seatRestore": true,
+      "ms": {
+        "admission": 1175,
+        "arrival": 258,
+        "private": 357,
+        "seating": 284,
+        "motion": 2718,
+        "turn": 144,
+        "renewal": 9300,
+        "reseat": 136,
+        "cold": 1158
+      },
+      "rx": {
+        "admission": 3322164,
+        "arrival": 200200,
+        "private": 579548,
+        "seating": 272875,
+        "motion": 768950,
+        "turn": 792,
+        "renewal": 4229005,
+        "reseat": 0,
+        "cold": 3393111
+      },
+      "renewalIncludingSeatingRx": 4229005,
+      "welcomes": [
+        1546800,
+        8400,
+        1546800
+      ],
+      "receiptBytes": [
+        0,
+        0,
+        0
+      ],
+      "toStateMs": {
+        "n": 100,
+        "median": 188,
+        "p95": 218,
+        "max": 457
+      },
+      "toSeatMs": {
+        "n": 100,
+        "median": 199,
+        "p95": 257,
+        "max": 465
+      },
+      "chairs": 100,
+      "coldHumanMatches": 0,
+      "books": {
+        "compact": 200,
+        "legacy": 0,
+        "reused": 100
+      }
+    },
+    {
+      "edition": "wire4",
+      "mode": "postgres",
+      "schedule": "burst",
+      "catalog": "original",
+      "seatRestore": false,
+      "ms": {
+        "admission": 1075,
+        "arrival": 611,
+        "private": 566,
+        "seating": 962,
+        "motion": 2856,
+        "turn": 156,
+        "renewal": 1150,
+        "reseat": 131,
+        "cold": 1601
+      },
+      "rx": {
+        "admission": 4041098,
+        "arrival": 203400,
+        "private": 539872,
+        "seating": 338057,
+        "motion": 1798426,
+        "turn": 792,
+        "renewal": 4176926,
+        "reseat": 0,
+        "cold": 4152277
+      },
+      "renewalIncludingSeatingRx": 4176926,
+      "welcomes": [
+        2278100,
+        2278100,
+        2278100
+      ],
+      "receiptBytes": [
+        0,
+        0,
+        0
+      ],
+      "toStateMs": {
+        "n": 100,
+        "median": 715,
+        "p95": 954,
+        "max": 973
+      },
+      "toSeatMs": {
+        "n": 0
+      },
+      "chairs": 0,
+      "coldHumanMatches": 50
+    },
+    {
+      "edition": "wire4",
+      "mode": "preview",
+      "schedule": "burst",
+      "catalog": "original",
+      "seatRestore": false,
+      "ms": {
+        "admission": 1037,
+        "arrival": 198,
+        "private": 268,
+        "seating": 208,
+        "motion": 2685,
+        "turn": 145,
+        "renewal": 969,
+        "reseat": 131,
+        "cold": 966
+      },
+      "rx": {
+        "admission": 4061266,
+        "arrival": 200200,
+        "private": 577933,
+        "seating": 271075,
+        "motion": 768550,
+        "turn": 792,
+        "renewal": 4194733,
+        "reseat": 0,
+        "cold": 4122441
+      },
+      "renewalIncludingSeatingRx": 4194733,
+      "welcomes": [
+        2278100,
+        2278100,
+        2278100
+      ],
+      "receiptBytes": [
+        0,
+        0,
+        0
+      ],
+      "toStateMs": {
+        "n": 100,
+        "median": 563,
+        "p95": 776,
+        "max": 785
+      },
+      "toSeatMs": {
+        "n": 0
+      },
+      "chairs": 0,
+      "coldHumanMatches": 0
+    },
+    {
+      "edition": "wire4",
+      "mode": "postgres",
+      "schedule": "burst",
+      "catalog": "original",
+      "seatRestore": true,
+      "ms": {
+        "admission": 1114,
+        "arrival": 299,
+        "private": 354,
+        "seating": 287,
+        "motion": 2748,
+        "turn": 171,
+        "renewal": 1457,
+        "reseat": 373,
+        "cold": 1835
+      },
+      "rx": {
+        "admission": 4035663,
+        "arrival": 200200,
+        "private": 538070,
+        "seating": 337665,
+        "motion": 1081112,
+        "turn": 756,
+        "renewal": 4169896,
+        "reseat": 276275,
+        "cold": 4202373
+      },
+      "renewalIncludingSeatingRx": 4446171,
+      "welcomes": [
+        2278100,
+        2278100,
+        2278100
+      ],
+      "receiptBytes": [
+        0,
+        0,
+        0
+      ],
+      "toStateMs": {
+        "n": 100,
+        "median": 797,
+        "p95": 1166,
+        "max": 1191
+      },
+      "toSeatMs": {
+        "n": 100,
+        "median": 1553,
+        "p95": 1600,
+        "max": 1600
+      },
+      "chairs": 100,
+      "coldHumanMatches": 50
+    },
+    {
+      "edition": "wire4",
+      "mode": "preview",
+      "schedule": "burst",
+      "catalog": "original",
+      "seatRestore": true,
+      "ms": {
+        "admission": 1072,
+        "arrival": 196,
+        "private": 349,
+        "seating": 236,
+        "motion": 2716,
+        "turn": 144,
+        "renewal": 1103,
+        "reseat": 196,
+        "cold": 916
+      },
+      "rx": {
+        "admission": 4060164,
+        "arrival": 200200,
+        "private": 579721,
+        "seating": 271075,
+        "motion": 768750,
+        "turn": 792,
+        "renewal": 4197594,
+        "reseat": 271075,
+        "cold": 4118702
+      },
+      "renewalIncludingSeatingRx": 4468669,
+      "welcomes": [
+        2278100,
+        2278100,
+        2278100
+      ],
+      "receiptBytes": [
+        0,
+        0,
+        0
+      ],
+      "toStateMs": {
+        "n": 100,
+        "median": 696,
+        "p95": 920,
+        "max": 925
+      },
+      "toSeatMs": {
+        "n": 100,
+        "median": 1113,
+        "p95": 1119,
+        "max": 1121
+      },
+      "chairs": 100,
+      "coldHumanMatches": 0
+    },
+    {
+      "edition": "wire4",
+      "mode": "postgres",
+      "schedule": "full",
+      "catalog": "original",
+      "seatRestore": true,
+      "ms": {
+        "admission": 956,
+        "arrival": 280,
+        "private": 498,
+        "seating": 450,
+        "motion": 2728,
+        "turn": 235,
+        "renewal": 42609,
+        "reseat": 146,
+        "cold": 1371
+      },
+      "rx": {
+        "admission": 4033152,
+        "arrival": 200200,
+        "private": 537847,
+        "seating": 337836,
+        "motion": 1158792,
+        "turn": 792,
+        "renewal": 6678296,
+        "reseat": 0,
+        "cold": 4202350
+      },
+      "renewalIncludingSeatingRx": 6678296,
+      "welcomes": [
+        2278100,
+        2278100,
+        2278100
+      ],
+      "receiptBytes": [
+        0,
+        0,
+        0
+      ],
+      "toStateMs": {
+        "n": 100,
+        "median": 208,
+        "p95": 298,
+        "max": 470
+      },
+      "toSeatMs": {
+        "n": 100,
+        "median": 239,
+        "p95": 476,
+        "max": 512
+      },
+      "chairs": 100,
+      "coldHumanMatches": 50
+    },
+    {
+      "edition": "wire4",
+      "mode": "preview",
+      "schedule": "full",
+      "catalog": "original",
+      "seatRestore": true,
+      "ms": {
+        "admission": 841,
+        "arrival": 233,
+        "private": 346,
+        "seating": 238,
+        "motion": 2820,
+        "turn": 144,
+        "renewal": 43075,
+        "reseat": 143,
+        "cold": 1038
+      },
+      "rx": {
+        "admission": 4066124,
+        "arrival": 200200,
+        "private": 579543,
+        "seating": 272875,
+        "motion": 770550,
+        "turn": 792,
+        "renewal": 6499097,
+        "reseat": 0,
+        "cold": 4118622
+      },
+      "renewalIncludingSeatingRx": 6499097,
+      "welcomes": [
+        2278100,
+        2278100,
+        2278100
+      ],
+      "receiptBytes": [
+        0,
+        0,
+        0
+      ],
+      "toStateMs": {
+        "n": 100,
+        "median": 187,
+        "p95": 246,
+        "max": 564
+      },
+      "toSeatMs": {
+        "n": 100,
+        "median": 199,
+        "p95": 286,
+        "max": 570
+      },
+      "chairs": 100,
+      "coldHumanMatches": 0
+    },
+    {
+      "edition": "wire4",
+      "mode": "postgres",
+      "schedule": "replay",
+      "catalog": "original",
+      "seatRestore": false,
+      "ms": {
+        "admission": 1356,
+        "arrival": 1224,
+        "private": 329,
+        "seating": 371,
+        "motion": 2741,
+        "turn": 143,
+        "renewal": 9309,
+        "reseat": 130,
+        "cold": 1519
+      },
+      "rx": {
+        "admission": 4047686,
+        "arrival": 203800,
+        "private": 537338,
+        "seating": 337735,
+        "motion": 1136096,
+        "turn": 2292,
+        "renewal": 6255693,
+        "reseat": 0,
+        "cold": 4152141
+      },
+      "renewalIncludingSeatingRx": 6255693,
+      "welcomes": [
+        2278100,
+        2278100,
+        2278100
+      ],
+      "receiptBytes": [
+        0,
+        0,
+        0
+      ],
+      "toStateMs": {
+        "n": 100,
+        "median": 205,
+        "p95": 383,
+        "max": 485
+      },
+      "toSeatMs": {
+        "n": 0
+      },
+      "chairs": 0,
+      "coldHumanMatches": 50
+    },
+    {
+      "edition": "wire4",
+      "mode": "preview",
+      "schedule": "replay",
+      "catalog": "original",
+      "seatRestore": false,
+      "ms": {
+        "admission": 1215,
+        "arrival": 291,
+        "private": 278,
+        "seating": 203,
+        "motion": 2594,
+        "turn": 150,
+        "renewal": 9298,
+        "reseat": 131,
+        "cold": 1369
+      },
+      "rx": {
+        "admission": 4073384,
+        "arrival": 200200,
+        "private": 581437,
+        "seating": 272875,
+        "motion": 767150,
+        "turn": 792,
+        "renewal": 6244400,
+        "reseat": 0,
+        "cold": 4130410
+      },
+      "renewalIncludingSeatingRx": 6244400,
+      "welcomes": [
+        2278100,
+        2278100,
+        2278100
+      ],
+      "receiptBytes": [
+        0,
+        0,
+        0
+      ],
+      "toStateMs": {
+        "n": 100,
+        "median": 184,
+        "p95": 264,
+        "max": 430
+      },
+      "toSeatMs": {
+        "n": 0
+      },
+      "chairs": 0,
+      "coldHumanMatches": 0
+    },
+    {
+      "edition": "wire4",
+      "mode": "postgres",
+      "schedule": "replay",
+      "catalog": "original",
+      "seatRestore": true,
+      "ms": {
+        "admission": 1401,
+        "arrival": 350,
+        "private": 547,
+        "seating": 533,
+        "motion": 2888,
+        "turn": 156,
+        "renewal": 9450,
+        "reseat": 206,
+        "cold": 6212
+      },
+      "rx": {
+        "admission": 4036203,
+        "arrival": 200200,
+        "private": 537810,
+        "seating": 338205,
+        "motion": 1807896,
+        "turn": 2292,
+        "renewal": 6692678,
+        "reseat": 2000,
+        "cold": 4202511
+      },
+      "renewalIncludingSeatingRx": 6694678,
+      "welcomes": [
+        2278100,
+        2278100,
+        2278100
+      ],
+      "receiptBytes": [
+        0,
+        0,
+        0
+      ],
+      "toStateMs": {
+        "n": 100,
+        "median": 216,
+        "p95": 314,
+        "max": 357
+      },
+      "toSeatMs": {
+        "n": 100,
+        "median": 250,
+        "p95": 395,
+        "max": 422
+      },
+      "chairs": 100,
+      "coldHumanMatches": 50
+    },
+    {
+      "edition": "wire4",
+      "mode": "preview",
+      "schedule": "replay",
+      "catalog": "original",
+      "seatRestore": true,
+      "ms": {
+        "admission": 964,
+        "arrival": 190,
+        "private": 314,
+        "seating": 197,
+        "motion": 2612,
+        "turn": 143,
+        "renewal": 10306,
+        "reseat": 138,
+        "cold": 1677
+      },
+      "rx": {
+        "admission": 4057049,
+        "arrival": 198400,
+        "private": 577809,
+        "seating": 271075,
+        "motion": 765350,
+        "turn": 792,
+        "renewal": 6456555,
+        "reseat": 0,
+        "cold": 4132406
+      },
+      "renewalIncludingSeatingRx": 6456555,
+      "welcomes": [
+        2278100,
+        2278100,
+        2278100
+      ],
+      "receiptBytes": [
+        0,
+        0,
+        0
+      ],
+      "toStateMs": {
+        "n": 100,
+        "median": 189,
+        "p95": 1155,
+        "max": 1435
+      },
+      "toSeatMs": {
+        "n": 100,
+        "median": 200,
+        "p95": 1174,
+        "max": 1586
+      },
+      "chairs": 100,
+      "coldHumanMatches": 0
+    },
+    {
+      "edition": "wire3CachedReceipt",
+      "mode": "postgres",
+      "schedule": "replay",
+      "catalog": "original",
+      "seatRestore": false,
+      "ms": {
+        "admission": 1228,
+        "arrival": 310,
+        "private": 501,
+        "seating": 346,
+        "motion": 2849,
+        "turn": 157,
+        "renewal": 9408,
+        "reseat": 132,
+        "cold": 3150
+      },
+      "rx": {
+        "admission": 4043148,
+        "arrival": 200200,
+        "private": 2804155,
+        "seating": 1905940,
+        "motion": 5379226,
+        "turn": 792,
+        "renewal": 20699297,
+        "reseat": 0,
+        "cold": 4152260
+      },
+      "renewalIncludingSeatingRx": 20699297,
+      "welcomes": [
+        2278100,
+        2278100,
+        2278100
+      ],
+      "receiptBytes": [
+        0,
+        0,
+        0
+      ],
+      "toStateMs": {
+        "n": 100,
+        "median": 246,
+        "p95": 374,
+        "max": 456
+      },
+      "toSeatMs": {
+        "n": 0
+      },
+      "chairs": 0,
+      "coldHumanMatches": 50
+    },
+    {
+      "edition": "wire3CachedReceipt",
+      "mode": "preview",
+      "schedule": "replay",
+      "catalog": "original",
+      "seatRestore": false,
+      "ms": {
+        "admission": 1355,
+        "arrival": 826,
+        "private": 492,
+        "seating": 330,
+        "motion": 2809,
+        "turn": 217,
+        "renewal": 9386,
+        "reseat": 135,
+        "cold": 2137
+      },
+      "rx": {
+        "admission": 4085016,
+        "arrival": 200200,
+        "private": 2844391,
+        "seating": 1840575,
+        "motion": 3963950,
+        "turn": 792,
+        "renewal": 34752732,
+        "reseat": 0,
+        "cold": 4130096
+      },
+      "renewalIncludingSeatingRx": 34752732,
+      "welcomes": [
+        2278100,
+        2278100,
+        2278100
+      ],
+      "receiptBytes": [
+        0,
+        0,
+        0
+      ],
+      "toStateMs": {
+        "n": 100,
+        "median": 201,
+        "p95": 305,
+        "max": 535
+      },
+      "toSeatMs": {
+        "n": 0
+      },
+      "chairs": 0,
+      "coldHumanMatches": 0
+    },
+    {
+      "edition": "wire3CachedReceipt",
+      "mode": "postgres",
+      "schedule": "replay",
+      "catalog": "original",
+      "seatRestore": true,
+      "ms": {
+        "admission": 1557,
+        "arrival": 449,
+        "private": 649,
+        "seating": 494,
+        "motion": 3374,
+        "turn": 172,
+        "renewal": 9485,
+        "reseat": 146,
+        "cold": 2120
+      },
+      "rx": {
+        "admission": 4031754,
+        "arrival": 200200,
+        "private": 2804258,
+        "seating": 1905858,
+        "motion": 8016194,
+        "turn": 1017,
+        "renewal": 25863416,
+        "reseat": 0,
+        "cold": 4202461
+      },
+      "renewalIncludingSeatingRx": 25863416,
+      "welcomes": [
+        2278100,
+        2278100,
+        2278100
+      ],
+      "receiptBytes": [
+        0,
+        0,
+        0
+      ],
+      "toStateMs": {
+        "n": 100,
+        "median": 373,
+        "p95": 732,
+        "max": 888
+      },
+      "toSeatMs": {
+        "n": 100,
+        "median": 507,
+        "p95": 947,
+        "max": 1122
+      },
+      "chairs": 100,
+      "coldHumanMatches": 50
+    },
+    {
+      "edition": "wire3CachedReceipt",
+      "mode": "preview",
+      "schedule": "replay",
+      "catalog": "original",
+      "seatRestore": true,
+      "ms": {
+        "admission": 1175,
+        "arrival": 330,
+        "private": 667,
+        "seating": 294,
+        "motion": 2727,
+        "turn": 155,
+        "renewal": 9299,
+        "reseat": 140,
+        "cold": 1370
+      },
+      "rx": {
+        "admission": 4076378,
+        "arrival": 200200,
+        "private": 2160250,
+        "seating": 2526390,
+        "motion": 3963950,
+        "turn": 792,
+        "renewal": 38562271,
+        "reseat": 0,
+        "cold": 4129316
+      },
+      "renewalIncludingSeatingRx": 38562271,
+      "welcomes": [
+        2278100,
+        2278100,
+        2278100
+      ],
+      "receiptBytes": [
+        0,
+        0,
+        0
+      ],
+      "toStateMs": {
+        "n": 100,
+        "median": 193,
+        "p95": 265,
+        "max": 363
+      },
+      "toSeatMs": {
+        "n": 100,
+        "median": 210,
+        "p95": 324,
+        "max": 399
+      },
+      "chairs": 100,
+      "coldHumanMatches": 0
+    },
+    {
+      "edition": "wire4CompactCatalog",
+      "mode": "postgres",
+      "schedule": "burst",
+      "catalog": "original",
+      "seatRestore": true,
+      "ms": {
+        "admission": 1747,
+        "arrival": 539,
+        "private": 654,
+        "seating": 448,
+        "motion": 2709,
+        "turn": 143,
+        "renewal": 1439,
+        "reseat": 514,
+        "cold": 1842
+      },
+      "rx": {
+        "admission": 4039667,
+        "arrival": 202000,
+        "private": 537225,
+        "seating": 338212,
+        "motion": 1052022,
+        "turn": 792,
+        "renewal": 4169529,
+        "reseat": 276475,
+        "cold": 4202526
+      },
+      "renewalIncludingSeatingRx": 4446004,
+      "welcomes": [
+        2278100,
+        2278100,
+        2278100
+      ],
+      "receiptBytes": [
+        0,
+        0,
+        0
+      ],
+      "toStateMs": {
+        "n": 100,
+        "median": 931,
+        "p95": 1214,
+        "max": 1258
+      },
+      "toSeatMs": {
+        "n": 100,
+        "median": 1685,
+        "p95": 1782,
+        "max": 1782
+      },
+      "chairs": 100,
+      "coldHumanMatches": 50,
+      "books": {
+        "compact": 0,
+        "legacy": 300,
+        "reused": 0
+      }
+    },
+    {
+      "edition": "wire4CompactCatalog",
+      "mode": "preview",
+      "schedule": "burst",
+      "catalog": "original",
+      "seatRestore": true,
+      "ms": {
+        "admission": 1224,
+        "arrival": 277,
+        "private": 513,
+        "seating": 231,
+        "motion": 2739,
+        "turn": 143,
+        "renewal": 1078,
+        "reseat": 183,
+        "cold": 1005
+      },
+      "rx": {
+        "admission": 4061800,
+        "arrival": 200200,
+        "private": 579708,
+        "seating": 272875,
+        "motion": 767150,
+        "turn": 792,
+        "renewal": 4196384,
+        "reseat": 271075,
+        "cold": 4122201
+      },
+      "renewalIncludingSeatingRx": 4467459,
+      "welcomes": [
+        2278100,
+        2278100,
+        2278100
+      ],
+      "receiptBytes": [
+        0,
+        0,
+        0
+      ],
+      "toStateMs": {
+        "n": 100,
+        "median": 697,
+        "p95": 890,
+        "max": 892
+      },
+      "toSeatMs": {
+        "n": 100,
+        "median": 1084,
+        "p95": 1088,
+        "max": 1088
+      },
+      "chairs": 100,
+      "coldHumanMatches": 0,
+      "books": {
+        "compact": 0,
+        "legacy": 300,
+        "reused": 0
+      }
+    }
+  ]
+}

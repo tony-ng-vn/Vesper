@@ -1,5 +1,7 @@
 # Hosting Vesper and testing reconnects
 
+These results describe earlier protocol trials through wire version 4. The [aggregate data](checks/hosting.json) records the source fingerprints and trial configurations. Rerun the checks on the current build before budgeting a deployment.
+
 ## What survives
 
 Use PostgreSQL for a room where people meet. A preview without a database gives one function instance a temporary house. Its encrypted checkpoint can carry an individual profile, independent practice game, solo season and bounded unconfirmed review data. It cannot reunite two guests routed to different instances or recover an interrupted private match after that instance disappears.
