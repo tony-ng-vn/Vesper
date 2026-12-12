@@ -52,20 +52,17 @@ const entries=/*INDEX*/[]
 const $=s=>document.querySelector(s)
 const player=new VesperFilm()
 if(location.protocol==='file:'||!location.pathname.includes('/lessons/'))$('header a').hidden=true
-function openFilm(game){
+function openFilm(game,uncover){
  const item=$('#shelf [data-id="'+game.id+'"]')
  $('#shelf .active')?.classList.remove('active')
  item?.classList.add('active')
  player.show(game,{onclose(){
    if(location.hash==='#'+game.id)history.replaceState(null,'',location.pathname+location.search)
+   uncover?.()
    item?.focus({preventScroll:true})
  }})
 }
-function fromHash(){
- const game=entries.find(g=>g.id===location.hash.slice(1))
- if(game)openFilm(game)
-}
-function draw(){
+function draw(deferred){
  const query=$('input').value.trim().toLowerCase()
  const matched=entries.filter(g=>[g.name,g.genre,g.room,g.seats,g.setting.world,'season '+g.setting.season,g.setting.chapter].join(' ').toLowerCase().includes(query))
  $('#count').textContent=matched.length?matched.length+' of '+entries.length+' films':'No films found'
@@ -76,15 +73,26 @@ function draw(){
   info.textContent=g.name
   detail.textContent=g.setting.world+' · S'+g.setting.season+' · '+g.seats;button.title=g.room+' · '+g.setting.chapter
   length.textContent='0:'+String(Math.round(g.duration)).padStart(2,'0')
-  cover.src='posters/'+g.id+'.webp';cover.loading='lazy';cover.alt=''
+  // Set the lazy hint first. A detached image with a source can start
+  // fetching immediately on reload or when clearing a search.
+  cover.loading='lazy';cover.alt=''
+  const poster='posters/'+g.id+'.webp'
+  if(deferred)deferred.push(()=>{cover.src=poster})
+  else cover.src=poster
   info.append(detail)
   button.append(cover,length,info)
   button.onclick=()=>{history.replaceState(null,'','#'+g.id);openFilm(g)}
   return button
  }))
 }
-$('input').oninput=draw
-draw()
-fromHash()
+$('input').oninput=()=>draw()
+// A shared link opens directly on the film. Keep its shelf and focus target
+// in place, but don't compete with narration for the first download.
+const linked=entries.find(g=>g.id===location.hash.slice(1))
+if(linked){
+ const covers=[]
+ draw(covers)
+ openFilm(linked,()=>covers.forEach(load=>load()))
+}else draw()
 </script>
 </html>
