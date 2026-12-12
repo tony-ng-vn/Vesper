@@ -156,27 +156,37 @@ def critical(item):
     return issues
 
 
-def run(directory, room, anchor=None, stride=1):
+def capture_pairs(directory, room, anchor=None):
     def series(folder):
         return validate(json.loads((folder / (room + '.json')).read_text()))
     frames, refs = series(directory)
     if anchor:
-        _, others = series(anchor)
-        require(len(refs) == len(others) and all(
-            a[k] == b[k] for a, b in zip(refs, others)
-            for k in ('eye', 'angle', 'eyeProjection', 'room', 'w', 'h', 'guard')),
-            'different reference pose')
+        targets, others = series(anchor)
+        keys = ('eye', 'angle', 'eyeProjection', 'room', 'w', 'h', 'guard', 'software')
+        require(len(frames) == len(targets) and
+                all(a[k] == b[k] for a, b in zip(frames, targets) for k in keys),
+                'different reference pose or quality')
+        require(others[0]['w'] >= refs[0]['w'], 'lower density target')
         refs = others
-    require(0 < stride < len(frames), 'invalid temporal stride')
+    return list(zip(frames, refs))
+
+
+def pixels(directory, room, row, ref, anchor=None):
+    image = np.asarray(read(directory, room, row), dtype='f')
+    target = np.asarray(read(anchor or directory, room, ref), dtype='f')
+    h, w = image.shape[:2]
+    scale = target.shape[0] // h
+    # Uniform box over supersampled pixel centres, with no resize kernel.
+    return image, target.reshape(h, scale, w, scale, 3).mean(axis=(1, 3))
+
+
+def run(directory, room, anchor=None, stride=1):
+    pairs = capture_pairs(directory, room, anchor)
+    require(0 < stride < len(pairs), 'invalid temporal stride')
     previous = [None] * stride
     report = []
-    for i, (row, ref) in enumerate(zip(frames, refs)):
-        a = np.asarray(read(directory, room, row), dtype='f')
-        b = np.asarray(read(anchor or directory, room, ref), dtype='f')
-        h, w, _ = a.shape
-        scale = b.shape[0] // h
-        # Uniform box over supersampled pixel centres, with no resize kernel.
-        oracle = b.reshape(h, scale, w, scale, 3).mean(axis=(1, 3))
+    for i, (row, ref) in enumerate(pairs):
+        a, oracle = pixels(directory, room, row, ref, anchor)
         j = i % stride
         item, previous[j] = measure(a, oracle, row, previous[j])
         item['issues'] = critical(item)
@@ -206,7 +216,8 @@ if __name__ == '__main__':
     for name in args.rooms:
         rows = run(args.directory, name, args.anchor, args.stride)
         failures.extend((name, i, r['issues']) for i, r in enumerate(rows) if r['issues'])
-        output = args.directory / f'{name}-yaw-{args.stride}.json'
+        suffix = '-anchor' if args.anchor else ''
+        output = args.directory / f'{name}-yaw-{args.stride}{suffix}.json'
         output.write_text(json.dumps(rows, indent=2, allow_nan=False)+'\n')
     if args.critical and failures:
         raise SystemExit(str(failures))
