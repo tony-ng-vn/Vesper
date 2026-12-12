@@ -674,6 +674,16 @@ body:not(.still):has(#modal .regalia:not(.from-chair)) #view {
   border-radius: 22px;
   padding-inline: 18px;
 }
+@media (max-width: 450px) {
+  #modal > .royal-entry .row .btn.wide {
+    white-space: normal;
+    padding-inline: 4px;
+    min-height: 44px;
+  }
+  #modal > .royal-entry .row [data-do="twelveSetup"] {
+    flex: 1.5;
+  }
+}
 .royal-entry .displayCase.diadem {
   background: #15362e url(/materials/royal.webp) center/cover;
   border-radius: 13px 0 0 13px;

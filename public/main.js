@@ -234,10 +234,11 @@ const send = (verb, opts = {}) => {
   }
   if (['resign', 'dismiss', 'autoplay'].includes(verb)) command.key = data.match?.key
   if (['leaveLobby', 'launch', 'invite', 'withdraw'].includes(verb)) command.key = data.lobby?.key
-  if (['end', 'ready'].includes(verb) && data.season) {
+  if (['end', 'ready', 'accord'].includes(verb) && data.season) {
     command.key = data.season.key
     command.day = data.season.day
     command.phase = data.season.phase
+    if (data.season.sheet) command.seq = data.season.seq
   }
   socket.emit('do', command)
   return true
@@ -768,7 +769,7 @@ function frame(now, r, pose, heading = me.yaw, castMoved = false) {
         : data.lobby
           ? 'Waiting table'
           : data.season
-            ? 'Survival · Day ' + data.season.day
+            ? seasonTitle(data.season.config) + ' · Day ' + data.season.day
             : near?.id === 'seal'
               ? data.me.open
                 ? 'Enter vault'
@@ -1044,7 +1045,11 @@ function seat(id) {
   content += '</div>' + (g.solo ? '' : joinRow())
   if (id === 'crown')
     content +=
-      '<div class="rule"></div>' + button(icon('trophy') + ' Survival tournament', 'setup', '', 'wide')
+      '<div class="rule"></div>' +
+      actions(
+        button(icon('trophy') + ' The Twelve · 12 seats', 'twelveSetup', '', 'wide'),
+        button('Survival · 3–8', 'setup', '', 'wide'),
+      )
   if (table(id).room === 'library')
     content += button(icon('book') + ' Study all game rules', 'book', '', 'wide')
   content +=
@@ -1127,7 +1132,7 @@ function mapView() {
       actions(
         button('Find a game', 'book'),
         button('South Gardens', 'visit', 'promenade'),
-        button('Survival table', 'sit', 'crown'),
+        button('Tournaments', 'sit', 'crown'),
       ),
     'widepanel directory',
   )
@@ -1169,7 +1174,7 @@ function social() {
       data.available
         .map((l) =>
           button(
-            (l.config ? 'Survival' : name(l.game)) +
+            (l.config ? seasonTitle(l.config) : name(l.game)) +
               ' · ' +
               esc(l.name) +
               ' · ' +
@@ -1327,6 +1332,7 @@ function profile() {
       '</p></div>' +
       actions(
         button('Match history', 'recordsPage', 0),
+        (data.me.hasBook || data.season?.sheet) ? button('Season chronicle', 'twelveBook') : '',
         button('My record', 'book', 'record'),
         button('Players & tables', 'social'),
       ) +
@@ -1436,7 +1442,7 @@ function refreshInvites() {
     esc(i.season ? 'Season invitation' : address(i.game)) +
     (pending.length > 1 ? ' · ' + pending.length : '') +
     '</small><h3>' +
-    esc(i.season ? 'Survival' : name(i.game)) +
+    esc(i.season ? seasonTitle(i) : name(i.game)) +
     '</h3><p>' +
     esc(i.from || i.host) +
     ' invited you' +
@@ -1518,7 +1524,7 @@ async function shareLink(native) {
         title: 'Vesper',
         text:
           'Join my ' +
-          (l.config ? 'Survival' : name(l.game)) +
+          (l.config ? seasonTitle(l.config) : name(l.game)) +
           ' table · ' +
           seating(l.ids.length, l.config?.count || 2),
         url,
@@ -1538,8 +1544,8 @@ function lobby() {
     'lobby',
     (l.private ? 'Private invitation' : 'Public table') +
       ' · ' +
-      (l.config ? 'Survival' : address(l.game)),
-    l.config ? 'Survival lobby' : name(l.game),
+      (l.config ? seasonTitle(l.config) : address(l.game)),
+    l.config ? seasonTitle(l.config) + ' lobby' : name(l.game),
     '<div class="players"><b>' +
       total +
       ' players</b> · ' +
@@ -1567,6 +1573,51 @@ function lobby() {
   )
   inviteList()
 }
+function seasonTitle(config) {
+  return config?.edition ? 'The Twelve · ' + ['I', 'II', 'III'][config.edition - 1] : 'Survival'
+}
+
+// The larger programme and its styles only travel to guests using it.
+// A slow import must not reopen a dismissed sheet or cover a newer deal.
+let twelveUI, preparing
+function programmeFor(show) {
+  if (twelveUI) return show(twelveUI)
+  const owner = data.me.id, scope = currentScope(), screen = mode
+  const current = () => data.me?.id === owner && currentScope() === scope && mode === screen
+  if (!preparing) {
+    const link = document.createElement('link')
+    link.rel = 'stylesheet'
+    link.href = '/twelve.css'
+    const styled = new Promise((resolve, reject) => {
+      link.onload = resolve
+      link.onerror = reject
+      document.head.append(link)
+    })
+    preparing = Promise.all([import('./twelve.js'), styled]).then(([{ programme }]) => {
+      twelveUI = programme({
+        panel, button, esc, name, icon, send, watchTables, toast,
+        getState: () => data,
+        openRecord: (id) => historyView.open(id),
+        create(edition, mode) {
+          sync()
+          send('create', { game: 'crown', mode, config: { format: 'twelve', edition } })
+        },
+      })
+    }).catch(() => {
+      link.remove()
+      preparing = null
+    })
+  }
+  preparing.then(() => {
+    if (!current()) return
+    if (twelveUI) show(twelveUI)
+    else toast('The programme could not load. Try opening it again.')
+  })
+}
+socket.on('seasonBook', (book) => {
+  if (book?.owner === data.me?.id && (mode === 'season' || mode === 'profile'))
+    programmeFor((ui) => ui.archive(book))
+})
 function setup() {
   let ids = Object.values(games)
     .filter((g) => !g.solo && !g.coop)
@@ -1673,6 +1724,12 @@ function watchTables(t) {
   )
 }
 function season() {
+  if (data.season.sheet) {
+    if (!twelveUI && mode !== 'season')
+      panel('season', seasonTitle(data.season.config), 'Opening the programme',
+        actions(button('Retry', 'interact')))
+    return programmeFor((ui) => ui.season())
+  }
   let t = data.season,
     done = t.phase === 'complete',
     ready = t.ready.includes(data.me.id),
@@ -1907,6 +1964,10 @@ function matchView() {
     g = games[m.id],
     i = m.seat,
     opp = 1 - i
+  const where = data.season?.sheet
+    ? seasonTitle(data.season.config) + ' · ' +
+      (data.season.phase === 'final' ? 'Final ' + data.season.sheet.leg : 'Day ' + data.season.day)
+    : address(m.id)
   let group = m.names.length > 2
   let win = m.winner === (g.coop ? 0 : i),
     solo = g.solo
@@ -1948,7 +2009,7 @@ function matchView() {
       m,
       crownTable(m, {
         seatMask,
-        where: address(m.id),
+        where,
         seatAvailable: chairAvailable(m),
         atChair: settings.fromChair && chairAvailable(m),
         esc,
@@ -1981,18 +2042,18 @@ function matchView() {
     '<div class="seatTop">' +
     button(icon('back') + ' House', 'close') +
     '<small>' +
-    address(m.id) +
+    where +
     '   /   ' +
     (m.over ? g.name : 'Round ' + m.round + (m.of ? ' of ' + m.of : '')) +
     '</small>' +
     actions(
       '<button class="btn" data-do="chat" aria-label="Chat">' + icon('chat') + '</button>',
-      button(icon('book') + ' Rules', 'rules'),
+      button(icon('book') + (m.scout ? ' Rules & report' : ' Rules'), 'rules'),
     ) +
     '</div>'
   let status =
     '<div class="matchTitle"><small class="mobile-edition">' +
-    address(m.id) +
+    where +
     (m.over ? ' · ' + esc(g.name) : ' · Round ' + m.round) +
     '</small><h2>' +
     title +
@@ -2019,6 +2080,7 @@ function matchView() {
       '</h3><p>' +
       g.rules +
       '</p>' +
+      (twelveUI?.scout(m) || '') +
       actions(learn(m.id), button('Back to game', 'rules')) +
       '</div>'
   else if (card)
@@ -2327,6 +2389,8 @@ function dispatch(verb, val) {
     if (data.match) awaken()?.playAction?.(data.match, val)
   } else if (verb !== 'sound') tone('click')
   if (life.dispatch(verb, val)) return
+  if (verb === 'twelveSetup') return programmeFor((ui) => ui.setup())
+  if (verb.startsWith('twelve')) return programmeFor((ui) => ui.dispatch(verb, val))
   switch (verb) {
     case 'perspective':
       if (chairAvailable(data.match)) {
@@ -2528,6 +2592,10 @@ function dispatch(verb, val) {
     case 'rules':
       guideOpen = !guideOpen
       matchView()
+      if (guideOpen && data.match?.scout && !twelveUI)
+        programmeFor(() => {
+          if (guideOpen) matchView()
+        })
       break
     case 'hideCards':
       memoryKey = data.match.key + data.match.round
@@ -2548,7 +2616,7 @@ function dispatch(verb, val) {
     case 'confirmEnd':
       panel(
         'confirm',
-        'Survival',
+        seasonTitle(data.season?.config),
         'Leave the season?',
         '<p>A bot will take your place. This cannot be undone.</p>' +
           actions(button('Keep playing', 'interact'), button('Leave', 'end')),

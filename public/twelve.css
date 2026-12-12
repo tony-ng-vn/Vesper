@@ -1,0 +1,1079 @@
+/* An invitation and a working programme share one fixed action rail.
+   Long tables, reports and rules scroll on the paper between the two. */
+#modal > .panel.twelve {
+  --x-edge: clamp(18px, 3.2vw, 40px);
+  --x-rule: #e4c98e3b;
+  --x-muted: #c5bbac;
+  --x-light: #f4deb0;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  gap: 0;
+  width: min(866px, 95vw);
+  height: min(866px, 94dvh);
+  max-height: none;
+  padding: clamp(18px, 3.5dvh, 32px) var(--x-edge) 0;
+  overflow: hidden;
+  border-color: #e0be7c80;
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse at 45% -30%, #c7994926, transparent 62%),
+    linear-gradient(115deg, #201c18ef, #161514f2 51%, #1b1816ee);
+  box-shadow:
+    0 25px 95px #040201a6,
+    inset 0 1px 0 #fff1c828,
+    inset 0 0 48px #120e0926;
+  font:
+    400 14px/1.5 VesperUI,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+#modal > .twelve > h2 {
+  margin: 5px 36px 4px;
+  text-align: center;
+  font-size: clamp(28px, 4.3dvh, 40px);
+  text-wrap: balance;
+}
+#modal > .twelve.xii-setup > h2 {
+  font-size: clamp(38px, 6.2dvh, 58px);
+}
+.twelve .close {
+  width: 40px;
+  height: 40px;
+}
+.twelve > small {
+  text-align: center;
+  margin: 0 42px;
+  letter-spacing: 0.16em;
+}
+.twelve > small::before,
+.twelve > small::after {
+  display: inline-block;
+  width: 44px;
+  height: 1px;
+  vertical-align: middle;
+  margin: 0 12px 2px;
+  content: '';
+  background: linear-gradient(90deg, transparent, #ebc78994);
+}
+.twelve > small::after {
+  transform: scaleX(-1);
+}
+.twelve .xii-tabs {
+  display: flex;
+  justify-content: center;
+  column-gap: clamp(15px, 3vw, 38px);
+  border-bottom: 1px solid var(--x-rule);
+}
+.twelve .xii-tabs button {
+  color: var(--x-muted);
+  transition: color 0.2s;
+  line-height: 1.3;
+  min-height: 48px;
+  position: relative;
+}
+.twelve .xii-tabs [aria-pressed='true'],
+.twelve .xii-tabs button:not(:disabled):hover {
+  color: var(--x-light);
+}
+.twelve .xii-tabs [aria-pressed='true']::after {
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  content: '';
+  background: linear-gradient(90deg, #c39b5f, #ffdfa1 45%, #c39b5f);
+}
+.xii-setup .xii-tabs {
+  justify-content: space-evenly;
+}
+.xii-setup .xii-tabs button {
+  font:
+    400 18px/1.2 VesperSerif,
+    Georgia,
+    serif;
+}
+.xii-setup .xii-tabs button span {
+  color: var(--gold);
+  font:
+    500 13px Cinzel,
+    serif;
+  margin-right: 10px;
+}
+.twelve .xii-page {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 10px;
+  scrollbar-width: thin;
+  scrollbar-color: #a48553 transparent;
+  padding-block: clamp(16px, 2.65dvh, 26px);
+  padding-inline: 6px 14px;
+  margin-inline: -6px -14px;
+  overflow-wrap: anywhere;
+  outline: 0;
+}
+.twelve .xii-foot {
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  border-top: 1px solid var(--x-rule);
+  padding-block: clamp(12px, 2dvh, 20px);
+}
+.twelve .btn {
+  font:
+    400 14px/1.35 VesperUI,
+    sans-serif;
+  min-height: 42px;
+  padding: 9px 16px;
+  border-radius: 24px;
+}
+.twelve .btn svg {
+  width: 18px;
+  height: 18px;
+}
+.twelve .xii-foot .btn {
+  flex: 0 1 auto;
+  min-height: 46px;
+  padding-inline: clamp(16px, 2vw, 30px);
+}
+.twelve .xii-foot .primary {
+  min-width: 34%;
+  font-weight: 600;
+  background: linear-gradient(111deg, #e6bf7f, #fce4b2 55%, #dbb376);
+  box-shadow:
+    inset 0 0 0 2px #eccb8b,
+    inset 0 0 0 3px #8e693a87,
+    0 4px 15px #0c080359;
+}
+.twelve .xii-foot .primary:hover {
+  background: #ffe4ad;
+  box-shadow:
+    0 0 18px #e9bd6f29,
+    inset 0 0 0 3px #99713455;
+}
+.twelve button:not(:disabled):active {
+  transform: translateY(1px);
+}
+.twelve :is(button, summary):focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.twelve .xii-foot > :is(p, .xii-wait) {
+  margin-right: auto;
+  min-width: 0;
+  max-width: 44%;
+}
+.xii-wait {
+  overflow: auto;
+  max-height: 52px;
+}
+.xii-spread {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: calc(var(--x-edge) * 1.4);
+  position: relative;
+}
+.xii-spread::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  content: '';
+  width: 1px;
+  background: linear-gradient(180deg, transparent, var(--x-rule) 10%, var(--x-rule) 90%, transparent);
+}
+.twelve .xii-spread > div,
+.twelve .xii-group,
+.twelve .xii-cover,
+.twelve .xii-letter {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.twelve .xii-spread > div {
+  gap: clamp(18px, 2.6dvh, 24px);
+}
+.twelve .xii-group {
+  gap: 0;
+}
+.twelve .xii-group > small {
+  margin: 0 0 9px;
+  font:
+    600 11px/1.4 VesperUI,
+    sans-serif;
+  letter-spacing: 0.13em;
+}
+.twelve h3 {
+  font:
+    400 clamp(21px, 2.8dvh, 26px)/1.23 VesperSerif,
+    Georgia,
+    serif;
+  letter-spacing: -0.022em;
+  text-wrap: balance;
+}
+.twelve p {
+  margin: 0;
+  color: #e4dac8;
+  line-height: 1.55;
+}
+.twelve p + p {
+  margin-top: 5px;
+}
+.twelve .xii-note,
+.twelve .xii-notes {
+  font-size: 13px;
+  color: var(--x-muted);
+}
+.twelve .xii-invite {
+  row-gap: 16px;
+  grid-template-rows: auto 1fr;
+}
+.twelve .xii-route {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+.twelve .xii-invite > .xii-cover,
+.twelve .xii-cover {
+  gap: 9px;
+  align-items: center;
+  text-align: center;
+}
+.xii-cover p {
+  max-width: 42ch;
+  text-wrap: pretty;
+}
+.xii-cover small {
+  margin-top: 8px;
+}
+.xii-season .xii-cover h3 {
+  font-size: 34px;
+  color: var(--x-light);
+}
+.xii-crown {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: clamp(125px, 18dvh, 168px);
+  aspect-ratio: 1.26;
+  margin: -3px auto 5px;
+}
+.xii-crown::before,
+.xii-crown::after {
+  position: absolute;
+  z-index: -1;
+  width: 86%;
+  aspect-ratio: 1;
+  content: '';
+  border-radius: 50%;
+}
+.xii-crown::before {
+  border: 1px solid #f1c57759;
+  box-shadow:
+    inset 0 0 0 4px #221910,
+    inset 0 0 0 5px #eac48140;
+  background: radial-gradient(circle, #c4873340, #75512e29 62%, transparent 70%);
+}
+.xii-crown::after {
+  background: repeating-conic-gradient(from -1deg, #f2ce87 0deg 2deg, transparent 2deg 30deg);
+  mask: radial-gradient(circle, transparent 54%, #000 55% 63%, transparent 64%);
+}
+.xii-crown img {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  object-fit: contain;
+  transform: translateY(4%);
+  filter: drop-shadow(0 8px 5px #0d0706bc);
+}
+.twelve .xii-game {
+  display: grid;
+  grid-template-columns: minmax(80px, 29%) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  min-height: clamp(35px, 4.7dvh, 43px);
+  padding: 4px 0;
+}
+.twelve .xii-game span {
+  color: var(--x-muted);
+  font-size: 13px;
+}
+.twelve .xii-game b {
+  font:
+    400 17px/1.25 VesperSerif,
+    Georgia,
+    serif;
+}
+.xii-game svg {
+  color: var(--gold);
+  width: 17px;
+  height: 17px;
+  opacity: 0.78;
+  transition: transform 0.18s;
+}
+.xii-game:hover svg {
+  transform: scale(1.1);
+  opacity: 1;
+}
+.twelve .xii-game[aria-current] {
+  background: linear-gradient(90deg, #dba96226, transparent 95%);
+  box-shadow: -2px 0 var(--gold);
+}
+.twelve .xii-game[aria-current] span {
+  padding-left: 7px;
+  color: var(--gold);
+}
+.twelve summary {
+  font:
+    400 14px/1.4 VesperUI,
+    sans-serif;
+  min-height: clamp(34px, 4.7dvh, 44px);
+  padding: 8px 0;
+}
+.twelve summary::marker {
+  color: var(--gold);
+  font-size: 0.8em;
+}
+.twelve details[open] summary,
+.twelve summary:hover {
+  color: var(--gold);
+}
+.twelve details p {
+  color: #d8cebd;
+  margin-bottom: 14px;
+}
+.twelve
+  :is(details, .xii-game, .xii-line, .xii-choice, .xii-result, .xii-person)
+  + :is(details, .xii-game, .xii-line, .xii-choice, .xii-result, .xii-person) {
+  border-top: 1px solid #ffe7b71a;
+}
+.twelve .xii-film {
+  color: var(--gold);
+  border: 0;
+  padding: 8px 2px;
+  margin-top: 4px;
+  align-self: flex-start;
+  background: transparent;
+}
+.twelve .xii-film:hover {
+  color: var(--cream);
+  background: transparent;
+}
+.twelve .xii-call,
+.twelve .xii-agree {
+  color: var(--x-light);
+  background: #7b5a302e;
+  border-color: #eec37e85;
+}
+.twelve .xii-context {
+  position: absolute;
+  height: 1px;
+  width: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+.twelve .xii-envelope,
+.twelve .xii-envelope:not(:disabled):hover {
+  --paper: #4a3320;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  position: relative;
+  gap: 13px;
+  padding: 15px;
+  border-radius: 6px;
+  border: 1px solid #d3a66ca1;
+  text-align: left;
+  background:
+    linear-gradient(
+        150deg,
+        transparent calc(50% - 1px),
+        #ebb97563 50%,
+        #150d0852 calc(50% + 1px),
+        transparent calc(50% + 6px)
+      )
+      right top / 50px 30px no-repeat,
+    linear-gradient(
+        30deg,
+        transparent calc(50% - 1px),
+        #ebb97563 50%,
+        #150d0852 calc(50% + 1px),
+        transparent calc(50% + 6px)
+      )
+      right bottom / 50px 30px no-repeat,
+    radial-gradient(ellipse at left top, var(--paper), transparent 90%),
+    #2e251c;
+  box-shadow:
+    0 6px 12px #0c080533,
+    inset 0 0 0 3px #25170f44,
+    inset 0 0 0 4px #e8c2822b;
+}
+.twelve .xii-envelope:not(:disabled):hover {
+  --paper: #583f26;
+  border-color: var(--gold);
+}
+.twelve .xii-envelope span > span {
+  display: block;
+  font:
+    400 13px/1.4 VesperUI,
+    sans-serif;
+  color: #edd4a6;
+  margin-bottom: 3px;
+}
+.xii-envelope b {
+  display: block;
+  font:
+    400 18px/1.2 VesperSerif,
+    Georgia,
+    serif;
+}
+.twelve .xii-envelope svg {
+  transform: rotate(180deg);
+  color: var(--gold);
+  margin-left: 3px;
+}
+.xii-seal {
+  display: block;
+  width: 42px;
+  aspect-ratio: 1;
+  border-radius: 47% 53% 51% 49% / 51% 47% 53% 49%;
+  transform: rotate(-8deg);
+  transition: transform 0.2s;
+  background:
+    url(/crest.svg) center / 23px auto no-repeat,
+    radial-gradient(circle at 43% 40%, #963e2d, #72271d 56%, #420e0a);
+  box-shadow:
+    inset 1px 1px 2px #ee9c715e,
+    inset 0 0 0 3px #8a3124,
+    inset 0 0 0 4px #54160d,
+    inset 0 0 0 5px #c866443b,
+    0 3px 5px #0c050494;
+}
+.xii-envelope:hover .xii-seal,
+.xii-envelope:focus-visible .xii-seal {
+  transform: rotate(-3deg) translateY(-1px);
+}
+.twelve .xii-preview {
+  margin-top: 6px;
+}
+.twelve .xii-preview summary {
+  color: var(--x-light);
+}
+.twelve .xii-preview table {
+  width: 100%;
+}
+.twelve .xii-preview :is(th, td) {
+  padding: 6px;
+  border-color: var(--x-rule);
+}
+.twelve .xii-preview th {
+  font:
+    600 12px VesperUI,
+    sans-serif;
+}
+.twelve .xii-preview :is(th, td):not(:first-child) {
+  text-align: right;
+}
+.twelve .xii-preview .xii-note {
+  margin: 6px 0;
+}
+.twelve .xii-team table {
+  table-layout: fixed;
+}
+.twelve .xii-team :is(th, td):not(:first-child) {
+  text-align: center;
+}
+.twelve .xii-team thead th {
+  color: var(--x-light);
+}
+.twelve .xii-team tbody th {
+  color: var(--x-muted);
+}
+.twelve .xii-team tbody td {
+  background: #f4d19d06;
+}
+.twelve .xii-team .xii-note {
+  margin-top: 12px;
+}
+.twelve .xii-person {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-block: 8px;
+}
+.xii-person b {
+  display: block;
+  font:
+    400 18px/1.25 VesperSerif,
+    Georgia,
+    serif;
+}
+.xii-person > span:last-child {
+  min-width: 0;
+}
+.xii-person > span:last-child span {
+  color: var(--x-muted);
+  font-size: 13px;
+}
+.twelve .cameo {
+  width: 46px;
+}
+.twelve .xii-monogram {
+  place-items: center;
+  font:
+    400 16px VesperSerif,
+    Georgia,
+    serif;
+  color: var(--x-light);
+  box-shadow:
+    inset 0 0 0 3px #211910,
+    inset 0 0 0 4px #eac48144;
+}
+.twelve em {
+  font:
+    600 10px VesperUI,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-left: 4px;
+  color: var(--gold);
+}
+.twelve .xii-me,
+.twelve .xii-line strong {
+  color: var(--x-light);
+}
+.twelve .xii-me .cameo {
+  border-color: var(--gold);
+  box-shadow:
+    0 0 0 2px #201c18,
+    0 0 0 3px #dcb06d80;
+}
+.xii-line,
+.xii-result > div {
+  padding: 9px 0;
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+}
+.xii-line > span {
+  color: var(--gold);
+  opacity: 0.86;
+  font-size: 12px;
+  min-width: 20px;
+}
+.xii-line b,
+.xii-result b {
+  margin-left: auto;
+  color: var(--x-light);
+  font-size: 16px;
+}
+.xii-result {
+  padding-block: 5px;
+}
+.xii-result > div {
+  padding-block: 2px;
+  color: var(--x-muted);
+}
+.xii-result .xii-won {
+  color: var(--cream);
+}
+.xii-notes {
+  margin: 0;
+  padding-left: 17px;
+}
+.xii-notes li + li {
+  margin-top: 8px;
+}
+/* The same signed report stays available under Rules while playing. */
+.inlaid .rules .xii-scout {
+  margin: 0 auto 14px;
+  max-width: 440px;
+  padding: 0 12px;
+  border: 1px solid #e5bd776e;
+  border-radius: 8px;
+  background: #17100cad;
+  text-align: left;
+  overflow-wrap: anywhere;
+  font:
+    400 14px/1.45 VesperUI,
+    sans-serif;
+}
+.inlaid .xii-scout summary {
+  font: inherit;
+  color: var(--gold);
+  padding: 10px 0;
+  min-height: 42px;
+}
+.inlaid .xii-scout summary:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.inlaid .xii-scout .xii-notes {
+  color: var(--cream);
+  font-variant-numeric: tabular-nums;
+  margin-block: 5px 12px;
+}
+.xii-notes li {
+  white-space: pre-wrap;
+}
+.xii-result em {
+  flex: none;
+}
+.twelve .xii-letter {
+  padding: 15px;
+  gap: 8px;
+  background: linear-gradient(125deg, #855b273d, #79552a12);
+  border: 1px solid #c8a16159;
+  border-radius: 11px;
+}
+.twelve .xii-letter .xii-person {
+  padding-block: 0;
+}
+.xii-reply {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding-block: 8px 0;
+}
+.xii-reply + .xii-reply {
+  border-top: 1px solid #ffe7b71f;
+}
+.twelve .xii-reply .cameo {
+  width: 36px;
+}
+.twelve .xii-reply .xii-person {
+  gap: 8px;
+}
+.twelve .xii-reply .xii-person > span:last-child span {
+  display: block;
+  font-size: 12px;
+}
+.twelve .xii-reply .xii-person b {
+  font-size: 17px;
+}
+.xii-choice,
+.xii-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 5px;
+}
+.xii-actions {
+  padding: 0;
+  gap: 5px;
+}
+.twelve .xii-actions button {
+  padding: 7px 10px;
+  font-size: 13px;
+  min-height: 40px;
+}
+.twelve .xii-choice .btn {
+  flex: none;
+  padding: 8px 13px;
+  font-size: 13px;
+}
+.twelve .xii-choice .cameo {
+  width: 37px;
+}
+.xii-ranks {
+  width: 100%;
+  margin-bottom: 14px;
+}
+.xii-ranks th {
+  font:
+    600 12px VesperUI,
+    sans-serif;
+  color: var(--gold);
+}
+.xii-ranks :is(th, td) {
+  padding: clamp(5px, 0.83dvh, 9px) 6px;
+  border-bottom: 1px solid #ffe7b71a;
+}
+.xii-ranks :is(th, td):nth-child(n + 3) {
+  text-align: right;
+  white-space: nowrap;
+}
+.xii-ranks td :is(span, em) {
+  color: var(--gold);
+}
+.xii-ranks td span {
+  margin-right: 7px;
+  font-size: 12px;
+}
+.xii-ranks td:first-child {
+  color: var(--x-muted);
+  width: 8%;
+}
+.xii-ranks td:nth-child(2) {
+  width: 54%;
+}
+.xii-ranks .xii-me {
+  background: linear-gradient(90deg, #e3bc721f, #ecb8630c);
+}
+.xii-ranks .xii-out {
+  color: #b9b0a1;
+}
+.xii-ranks .xii-out em {
+  color: var(--x-muted);
+}
+.twelve em.xii-ready {
+  color: #a8dbbd;
+}
+.twelve.xii-archive .xii-tabs {
+  align-items: center;
+  color: var(--x-light);
+}
+.twelve.xii-archive .xii-tabs button {
+  background: none;
+  padding: 0;
+  min-width: 75px;
+  border: 0;
+}
+.twelve .xii-jump {
+  min-height: 38px;
+  max-width: 210px;
+  padding: 6px 12px;
+  margin-block: 5px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+  background-color: #241f19;
+}
+.twelve .xii-jump:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+}
+.xii-archive .xii-ranks :is(th, td) {
+  padding-inline: 3px;
+}
+.xii-archive .xii-ranks td:nth-child(2) {
+  width: 43%;
+}
+.xii-archive .xii-ranks td:first-child {
+  width: 7%;
+}
+.twelve .xii-live .score-rail {
+  display: grid;
+  gap: 8px;
+}
+.twelve .xii-live .pair-head {
+  flex-wrap: wrap;
+}
+.twelve .xii-live .pair-line {
+  gap: 4px 16px;
+}
+.twelve .xii-live .pair-line > div:nth-child(even)::before {
+  left: -8px;
+}
+.twelve .xii-live .pair-line span {
+  min-width: 0;
+}
+
+@media (max-width: 760px) {
+  #modal > .panel.twelve {
+    --x-edge: 22px;
+  }
+  .twelve .xii-game {
+    grid-template-columns: 77px minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  .twelve .xii-game b {
+    font-size: 16px;
+  }
+  .twelve .xii-choice .cameo,
+  .twelve .xii-reply .cameo {
+    display: none;
+  }
+  .twelve .xii-person {
+    gap: 9px;
+  }
+  .twelve .xii-game span,
+  .xii-person > span:last-child span {
+    font-size: 12px;
+  }
+  .xii-archive .xii-ranks {
+    font-size: 13px;
+  }
+}
+@media (max-width: 665px) {
+  #modal > .panel.twelve {
+    --x-edge: clamp(14px, 4.7vw, 22px);
+    border-radius: 14px;
+    height: 95dvh;
+    width: 96vw;
+    padding-top: 17px;
+  }
+  .twelve .close {
+    right: 5px;
+    top: 6px;
+  }
+  .twelve > small {
+    font-size: 10px;
+    letter-spacing: 0.09em;
+    margin-inline: 24px;
+  }
+  .twelve > small::before,
+  .twelve > small::after {
+    display: none;
+  }
+  #modal > .twelve > h2 {
+    margin: 6px 17px 3px;
+    font-size: clamp(21px, 5.7vw, 29px);
+  }
+  #modal > .twelve.xii-setup > h2 {
+    font-size: clamp(30px, 8.8vw, 40px);
+  }
+  .twelve .xii-tabs {
+    justify-content: space-evenly;
+    font-size: clamp(12px, 3.6vw, 14px);
+    column-gap: 6px;
+    margin-inline: -4px;
+  }
+  .twelve .xii-tabs button {
+    min-height: 44px;
+  }
+  .xii-setup .xii-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .xii-setup .xii-tabs button {
+    padding-block: 7px;
+    font-size: clamp(13px, 3.6vw, 17px);
+    letter-spacing: -0.02em;
+  }
+  .xii-setup .xii-tabs button span {
+    display: block;
+    margin: 0 0 1px;
+    font-size: 11px;
+  }
+  .twelve .xii-page {
+    padding: 15px 10px 20px 5px;
+    margin-inline: -5px -10px;
+  }
+  .xii-spread {
+    display: flex;
+    flex-direction: column;
+    row-gap: 18px;
+  }
+  .twelve .xii-spread > div {
+    gap: 16px;
+  }
+  .xii-spread::before {
+    display: none;
+  }
+  .twelve .xii-cover {
+    gap: 5px;
+  }
+  .twelve.xii-setup .xii-cover {
+    display: grid;
+    grid-template-columns: 78px minmax(0, 1fr);
+    gap: 9px;
+    text-align: left;
+  }
+  .xii-setup .xii-cover p {
+    grid-column: 1/-1;
+    max-width: none;
+    text-align: center;
+    font-size: 13px;
+  }
+  .xii-setup .xii-cover h3 {
+    font-size: clamp(16px, 4.5vw, 20px);
+  }
+  .xii-setup .xii-crown {
+    width: 74px;
+    margin: 2px auto;
+  }
+  .twelve .xii-game {
+    grid-template-columns: minmax(79px, 30%) minmax(0, 1fr) auto;
+    min-height: 42px;
+  }
+  .twelve summary {
+    min-height: 42px;
+    padding: 11px 0;
+  }
+  .twelve .xii-seats:has(.xii-person:nth-child(4)) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px 9px;
+  }
+  .xii-seats:has(.xii-person:nth-child(4)) .xii-person {
+    border: none;
+    align-items: flex-start;
+  }
+  .xii-seats:has(.xii-person:nth-child(4)) .cameo {
+    width: clamp(30px, 9vw, 42px);
+  }
+  .xii-seats:has(.xii-person:nth-child(4)) b {
+    font-size: 16px;
+  }
+  .twelve .xii-choice .cameo,
+  .twelve .xii-reply .cameo {
+    display: inline-grid;
+  }
+  .twelve .xii-envelope,
+  .twelve .xii-envelope:not(:disabled):hover {
+    padding: 12px;
+    gap: 9px;
+  }
+  .xii-envelope b {
+    font-size: 17px;
+  }
+  .xii-seal {
+    width: 37px;
+  }
+  .twelve .xii-foot {
+    padding-block: 11px;
+    gap: 9px;
+    flex-wrap: wrap;
+  }
+  .twelve .xii-foot .btn {
+    min-height: 44px;
+    padding-inline: 12px;
+    flex: 1 1 0;
+    font-size: 13px;
+  }
+  .twelve .xii-foot .primary {
+    flex: 1.6 1 0;
+  }
+  .twelve.xii-setup .xii-foot .primary {
+    flex: 1 1 100%;
+    font-size: 14px;
+  }
+  .twelve .xii-foot > :is(p, .xii-wait) {
+    flex: 1 1 100%;
+    font-size: 12px;
+    max-width: none;
+    text-align: center;
+  }
+  .xii-ranks :is(th, td) {
+    padding-inline: 3px;
+  }
+  .xii-ranks td:nth-child(2) {
+    width: 45%;
+  }
+  .xii-archive .xii-tabs button {
+    font-size: 13px;
+  }
+  .twelve.xii-archive .xii-tabs button {
+    min-width: auto;
+    padding-inline: 4px;
+  }
+  .twelve .xii-jump {
+    padding-inline: 7px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 360px) {
+  .twelve .xii-choice .cameo,
+  .twelve .xii-reply .cameo {
+    display: none;
+  }
+  .twelve .xii-letter {
+    padding-inline: 9px;
+  }
+  .twelve .xii-actions button {
+    padding-inline: 7px;
+  }
+  .twelve .xii-tabs {
+    font-size: 11.5px;
+    column-gap: 4px;
+  }
+  .xii-ranks {
+    font-size: 13px;
+  }
+  .xii-ranks th {
+    font-size: 11px;
+  }
+  .twelve .xii-foot .btn {
+    padding-inline: 6px;
+  }
+  .twelve .xii-foot .btn svg {
+    display: none;
+  }
+}
+@media (max-height: 500px) {
+  #modal > .panel.twelve {
+    height: 97dvh;
+    padding-top: 10px;
+  }
+  #modal > .twelve > h2,
+  #modal > .twelve.xii-setup > h2 {
+    margin: 1px 33px;
+    font-size: 22px;
+  }
+  .twelve > small {
+    font-size: 10px;
+  }
+  .twelve .close {
+    width: 36px;
+    height: 36px;
+    right: 8px;
+    top: 5px;
+  }
+  .twelve .xii-tabs button {
+    min-height: 36px;
+  }
+  .twelve .xii-foot {
+    padding-block: 6px;
+  }
+  .twelve .xii-foot .btn {
+    min-height: 40px;
+    font-size: 13px;
+  }
+  .twelve .xii-foot > p {
+    font-size: 12px;
+  }
+  .twelve .xii-page {
+    padding-block: 12px;
+  }
+  .xii-crown {
+    width: 82px;
+  }
+}
+@media (max-height: 500px) and (min-width: 465px) {
+  .twelve .xii-foot {
+    flex-wrap: nowrap;
+  }
+  .twelve.xii-setup .xii-foot .primary {
+    flex: 1.4 1 0;
+  }
+  .twelve .xii-foot > :is(p, .xii-wait) {
+    flex: 1.8 1 0;
+    text-align: left;
+  }
+  .twelve .xii-foot .btn {
+    padding-inline: 8px;
+  }
+  .xii-setup .xii-tabs button span {
+    display: inline;
+    margin-right: 6px;
+  }
+}
+@media (max-height: 370px) and (max-width: 464px) {
+  .twelve > small {
+    visibility: hidden;
+    height: 0;
+  }
+  #modal > .twelve > h2 {
+    font-size: 19px;
+  }
+  .twelve .xii-foot {
+    gap: 5px;
+  }
+  .twelve.xii-setup .xii-foot .btn {
+    flex: 1 1 0;
+    padding: 5px;
+    font-size: 12px;
+  }
+  .twelve.xii-setup .xii-foot .primary {
+    flex-grow: 1.25;
+  }
+}
