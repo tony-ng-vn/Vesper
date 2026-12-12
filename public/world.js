@@ -659,8 +659,11 @@ const worldShader = {
    if(contactUV.y>.001){
      // Receive soft shadows from the table's own pieces. Missing maps
      // sample black. Never darken an unbuilt or blocked table surface.
-     float cover=hall>.5?texture2D(parquet,contactUV).r:texture2D(feltLight,contactUV).r;
-     rgb*=1.-.82*cover;
+     vec2 chart=vec2(contactUV.x,fract(2.*contactUV.y));
+     float cover=hall>.5?texture2D(parquet,chart).r:texture2D(feltLight,chart).r;
+     // Preserve ink density as the marks recede into the mip chain.
+     float clear=1.-cover;
+     rgb*=contactUV.y>.5?.023+.977*clear*clear*clear:1.-.82*cover;
    }
    if(hall>.5&&kind>3.5&&kind<4.5&&abs(p.y-1.13)<.05){
      if (length(p.xz)<2.2){
