@@ -175,9 +175,13 @@
         preview = false,
         problem = '',
         stall,
+        scrub,
+        pending,
+        nextPreview = 0,
         frameId
       this.release = () => {
         clearTimeout(stall)
+        clearTimeout(scrub)
         if (frameId != null) video.cancelVideoFrameCallback(frameId)
         video.pause()
         video.removeAttribute('src')
@@ -203,12 +207,22 @@
       // A blocked deep link poses the dealt setup as its poster. The first
       // deliberate Play should still include the narrator's opening sentence.
       const posterAt = 1.85
-      const elapsedTime = () => (preview ? 0 : video.currentTime || 0)
+      const frameTime = () => (preview ? 0 : video.currentTime || 0)
+      const elapsedTime = () => pending ?? frameTime()
       const seek = (seconds) => {
+        clearTimeout(scrub)
+        pending = null
         preview = false
         video.currentTime = seconds
       }
+      const finishScrub = () => {
+        if (pending != null && dialog.open && video.isConnected && !video.error) {
+          seek(pending)
+          update()
+        }
+      }
       const start = (at) => {
+        at ??= pending
         if (video.error || problem) {
           at ??= elapsedTime()
           report()
@@ -248,6 +262,7 @@
         badge.setAttribute('aria-expanded', String(open))
         if (open) {
           video.pause()
+          finishScrub()
           const current =
             buttons[last] || choices.querySelector('input:checked') || choices.querySelector('input')
           current.focus()
@@ -288,7 +303,7 @@
         if (d) {
           range.max = d
           range.value = t
-          const elapsed = time(video.ended ? Math.round(d) : t),
+          const elapsed = time(video.ended && pending == null ? Math.round(d) : t),
             duration = ' / ' + time(Math.round(d))
           range.setAttribute('aria-valuetext', elapsed + ' of ' + time(Math.round(d)))
           if ($('.vp-time span').textContent !== elapsed) $('.vp-time span').textContent = elapsed
@@ -296,7 +311,7 @@
             $('.vp-time span:last-of-type').textContent = duration
           $('.vp-track div').style.width = Math.min(100, (t / d) * 100) + '%'
         }
-        chapter(t)
+        if (!video.seeking || last < 0) chapter(frameTime())
       }
       // For tightly cropped portrait shots, switch framing with the decoded frame.
       const syncFrame = (_, frame) => {
@@ -400,10 +415,26 @@
         if (menu.hidden) toggle()
       }
       sound.onclick = toggleSound
+      // Move the thumb immediately. Decode previews at the films' 12 fps
+      // when buffered, avoiding a new range request at every touch sample.
+      // Commit exactly on release, keyboard focus change or a short rest.
       range.oninput = () => {
-        seek(Number(range.value))
+        pending = Number(range.value)
+        clearTimeout(scrub)
+        const now = performance.now()
+        if (!video.seeking && now >= nextPreview) {
+          const buffered = video.buffered
+          for (let i = 0; i < buffered.length; i++) {
+            if (pending >= buffered.start(i) && pending <= buffered.end(i)) {
+              nextPreview = now + 1000 / 12
+              return finishScrub()
+            }
+          }
+        }
+        scrub = setTimeout(finishScrub, 360)
         update()
       }
+      range.onchange = range.onblur = finishScrub
       for (const event of [
         'timeupdate',
         'play',
