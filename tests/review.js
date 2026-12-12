@@ -9,6 +9,11 @@ const browser = await chromium.launch({
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' })
 page.setDefaultTimeout(25000)
 const issues = []
+// This complete route has its own reveal analysis, including after reload.
+const advice = []
+page.on('request', (r) => {
+  if (new URL(r.url()).pathname === '/coach.js') advice.push(r.url())
+})
 page.on('pageerror', (e) => {
   issues.push(e.message)
   console.log(e.message)
@@ -92,6 +97,8 @@ try {
   await page.waitForSelector('.record-turn')
   assert.match(await page.innerText('.record-turn'), /You played 7/)
   assert.deepEqual(issues, [])
+  assert.deepEqual(advice, [])
+  assert.ok((await page.innerText('.record-turn .lesson-tip')).length > 0)
   console.log('Passed', row.events.length, 'moves, reveal, analysis, JSON, reload, history')
 } finally {
   if (issues.length) console.error(issues)

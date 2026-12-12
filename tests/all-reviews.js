@@ -66,6 +66,16 @@ try {
   await visit('seal')
   await page.waitForFunction(() => currentState().me.open)
   const ids = process.argv.length > 2 ? process.argv.slice(2) : catalog().map((g) => g.id)
+  // Run with 'oracle' first to exercise a cold, delayed analysis module.
+  // The player must be able to scrub the record before the hint arrives.
+  let resume
+  if (ids[0] === 'oracle') {
+    const ready = new Promise((resolve) => (resume = resolve))
+    await page.route('**/coach.js', async (r) => {
+      await ready
+      await r.continue()
+    })
+  }
   for (const id of ids) {
     game = id
     const started = Date.now()
@@ -85,7 +95,7 @@ try {
         await shot(id + '-desk')
         await page.setViewportSize({ width: 390, height: 844 })
       }
-      const selected = move(m)
+      const selected = resume && actions.length < 2 ? 'q0' : move(m)
       assert.ok(actions.length < 650)
       const locator = page.locator('[data-do=act]').filter({ visible: true })
       const index = await locator.evaluateAll(
@@ -100,8 +110,24 @@ try {
       )
       actions.push(selected)
     }
+    const request = resume && page.waitForRequest('**/coach.js')
     await click('[data-do=review]')
     await page.waitForSelector('.record-turn')
+    if (resume) {
+      await request
+      const step = actions.length > 1 ? 2 : 1
+      if (step === 2) await click('[data-do=reviewStep][data-v="1"]')
+      assert.equal(await page.locator('.lesson-tip:visible').count(), 0)
+      resume()
+      resume = null
+      await page.waitForSelector('.record-turn .lesson-tip:visible')
+      assert.match(await page.innerText('.review-nav'), new RegExp('Move ' + step + ' of '))
+      // First and second splits are different. Late advice must describe
+      // this move's possibilities, never the previously selected move.
+      const n = step === 2 ? 6 : 12
+      assert.match(await page.innerText('.lesson-tip'), new RegExp(n + ' possibilities'))
+      if (step === 2) await click('[data-do=reviewStep][data-v="-1"]')
+    }
     await shot(id + '-review')
     const get = page.waitForEvent('download')
     await click('[data-do=downloadReview]')
