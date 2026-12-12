@@ -1,5 +1,5 @@
 import { attachLocal } from './store.js'
-import {guestStyles} from '../public/wardrobe.js'
+import { guestStyles } from '../public/wardrobe.js'
 import {
   checkpoint,
   beginRecord,
@@ -15,6 +15,8 @@ import { attachDatabase } from './postgres.js'
 import { sharedLife } from './life.js'
 import { catalog, games, view, start, active, clock, finish } from './games.js'
 import { catalogDelivery } from './catalog.js'
+import { hasSeat, twelveSheet, twelveBook } from './twelve.js'
+import { dealFor, leaveDesk, negotiate, prepareTable } from './accords.js'
 import { roster, configure, createSeason, stage, resolveStage, stageGame } from './survival.js'
 import { residents, table, tableArrival, roomAt, distance, clear } from '../public/plan.js'
 const code = () => randomBytes(4).toString('hex').toUpperCase()
@@ -33,7 +35,7 @@ const joinCode = (v) =>
   typeof v === 'string' && /^[a-f0-9]{8}$/i.test(v.trim()) ? v.trim().toUpperCase() : ''
 const lobbyCommands = new Set(['leaveLobby', 'launch', 'invite', 'withdraw'])
 const matchCommands = new Set(['resign', 'autoplay', 'dismiss', 'rematch'])
-const seasonCommands = new Set(['ready', 'end'])
+const seasonCommands = new Set(['ready', 'end', 'accord'])
 const timed = (m) => m.human || m.timed
 export const emptyHouse = () => ({ users: {}, matches: {}, lobbies: {}, seasons: {} })
 export function house(db, sockets, vault, batch = false, requestPublish) {
@@ -110,6 +112,7 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
       key: l.key,
       game: l.game,
       season: !!l.config,
+      ...(l.config?.format === 'twelve' ? { edition: l.config.edition } : {}),
       count: l.ids.length,
       capacity: l.config?.count || 2,
       host: users[l.ids[0]].name,
@@ -167,6 +170,7 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
     return result
   }
   function seated(t, a) {
+    if (t.draw) return hasSeat(t, a)
     if (!a.alive || t.phase === 'complete') return false
     if (t.phase === 'duel') return t.bottom.includes(a.id)
     if (t.phase === 'exile') return t.out === a.id
@@ -185,12 +189,23 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
       )
       .map((a) => a.id)
   }
-  function seasonView(t) {
-    // Expose only the public scoreboard. Never send a table ID, pending
-    // rank, private notebook or an indication of which guest is thinking.
-    const { matches: keys, rejoining, ...season } = t
+  function seasonView(t, id) {
+    // State is projected per viewer. Match IDs, back-office data, unused
+    // reports and other people's negotiations cannot ride this projection.
+    const { matches: keys, key, config, day, phase, members, ready, running, log } = t
     return {
-      ...season,
+      key,
+      config,
+      day,
+      phase,
+      members,
+      ready,
+      running,
+      log,
+      ...(t.bottom ? { bottom: t.bottom } : {}),
+      ...(t.out ? { out: t.out } : {}),
+      ...(t.winner ? { winner: t.winner } : {}),
+      ...(t.draw ? { seq: t.seq, sheet: twelveSheet(t, id) } : {}),
       next: stageGame(t),
       online: t.members.map((a) => a.id).filter((id) => users[id]?.season === t.key && sockets.has(id)),
       waiting: waiting(t),
@@ -218,6 +233,10 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
       const part = checkpoint(m, p.id)
       if (part) sendReview(p.id, part)
     }
+    const scout =
+      m && s?.draw?.desk && s.running && s.matches.includes(p.match)
+        ? dealFor(s, s.members.find((a) => a.id === p.id).seed)?.report
+        : null
     sockets.get(p.id).emit('state', {
       now: Date.now(),
       receipt: vault?.seal(db, p, awaitingReview.get(p.id)),
@@ -230,6 +249,7 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
         offers: p.offers,
         wins: p.wins,
         training: !!p.training,
+        ...(p.lastBook ? { hasBook: true } : {}),
         history: p.history,
         ledger: p.ledger || {},
         partner: p.partner,
@@ -237,6 +257,7 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
       match: m
         ? {
             ...view(m.s, m.ids.indexOf(p.id)),
+            ...(scout?.game === m.s.id ? { scout } : {}),
             // Seat order survives both perspectives and repeat names. Existing
             // public wardrobe colours only. Never expose the other seat IDs.
             ...(m.human ? { portraits: m.ids.map((id) => users[id]?.color ?? null) } : {}),
@@ -248,7 +269,7 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
           }
         : null,
       lobby: l ? myLobby(p, l) : null,
-      season: s ? seasonView(s) : null,
+      season: s ? seasonView(s, p.id) : null,
       available: Object.values(lobbies)
         .filter((x) => !x.private && open(x))
         .map(({ key, game, ids, config }) => ({
@@ -342,8 +363,10 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
         game,
         ids.map(
           (id) =>
-            users[id]?.name ||
+            // Keep the enrolled name across the draw, private agreements,
+            // table, concession and chronicle even after a profile rename.
             seasons[season]?.members.find((a) => a.id === id)?.name ||
+            users[id]?.name ||
             roster[+id.slice(3)] ||
             'The Keeper',
         ),
@@ -358,6 +381,7 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
     })
     if (!season && !m.human && !games[game].solo && !games[game].coop)
       s.skill = ['relaxed', 'expert'].includes(skill) ? skill : 'house'
+    if (seasons[season]?.draw) prepareTable(seasons[season], m)
     m.record = beginRecord(m, users)
     prepare(m)
     for (const id of ids)
@@ -452,9 +476,15 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
           ids: matches[k].ids,
           winner: matches[k].s.winner,
           score: matches[k].s.score,
+          ...(t.draw ? { record: k, observed: matches[k].s.recalled } : {}),
         })),
       )
       if (t.winner && users[t.winner]) users[t.winner].pieces += 10
+      if (t.winner && t.draw)
+        for (const a of t.members) {
+          const p = users[a.id]
+          if (p?.season === t.key) p.lastBook = twelveBook(t, a.id)
+        }
       t.matches = []
       for (let k of completed) cleanup(k)
     }
@@ -515,6 +545,27 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
     // Legacy clients omit these guards. Current clients identify the exact
     // guest and table to which an interrupted button press belongs.
     if (d.owner != null && d.owner !== id) return
+    if (d.verb === 'seasonBook') {
+      const book = t?.draw ? twelveBook(t, id) : p.lastBook
+      if (book) sockets.get(id).emit('seasonBook', { ...book, owner: id, active: !!t?.draw })
+      else notice(p, 'No season record yet.')
+      return
+    }
+    if (
+      seasonCommands.has(d.verb) &&
+      t?.draw &&
+      (d.owner !== id || d.key !== t.key || d.seq !== t.seq || d.phase !== t.phase || d.day !== t.day)
+    )
+      return update(p, false)
+    if (d.verb === 'accord') {
+      if (!t?.draw || m || t.phase !== 'main' || t.running) return update(p, false)
+      const self = t.members.find((a) => a.id === id)
+      const reply = negotiate(t, self.seed, d)
+      if (typeof reply === 'string') return notice(p, reply)
+      dirty = true
+      refresh(Array.from(reply, (n) => t.members[n - 1].id))
+      return
+    }
     if (life.handles(d.verb)) {
       if (d.key != null && d.key !== busy) return
       const result = life.act(p, d, m?.s.id ?? lobbies[p.lobby]?.game)
@@ -662,12 +713,12 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
       return
     }
     if (d.verb === 'wardrobe') {
-      if (!Number.isInteger(d.id) || !guestStyles.some(style=>style.id===d.id)) return
-      if (p.color!==d.id) {
-        p.color=d.id
+      if (!Number.isInteger(d.id) || !guestStyles.some((style) => style.id === d.id)) return
+      if (p.color !== d.id) {
+        p.color = d.id
         update(p)
         broadcast()
-      } else update(p,false)
+      } else update(p, false)
       return
     }
     if (d.verb === 'name') {
@@ -691,6 +742,7 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
     if (d.verb === 'gift' || d.verb === 'ally') {
       if (!other?.id || other === p || !sockets.has(other.id)) return
       if (d.verb === 'gift') {
+        if (t?.draw) return notice(p, 'Use the season programme to agree on cover.')
         if (p.season || other.season) {
           if (!t || other.season !== p.season || t.phase !== 'main' || t.running)
             return notice(p, 'Trade between days with fellow contestants.')
@@ -822,8 +874,9 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
     }
     if (d.verb === 'resign' && m && !m.closed && m.ids.length === 2) {
       m.reason = 'resigned'
-      control(m, m.ids.indexOf(id), 'resign')
-      finish(m.s, games[m.s.id].coop ? 1 : 1 - m.ids.indexOf(id), 'Concession by ' + p.name)
+      const seat = m.ids.indexOf(id)
+      control(m, seat, 'resign')
+      finish(m.s, games[m.s.id].coop ? 1 : 1 - seat, 'Concession by ' + m.s.names[seat])
       return settle(p.match)
     }
     if (d.verb === 'dismiss' && m?.closed) {
@@ -839,6 +892,7 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
       return
     }
     if (d.verb === 'ready' && t && !m && !t.running && t.phase !== 'complete') {
+      if (t.draw) leaveDesk(t, t.members.find((a) => a.id === id).seed)
       if (!t.ready.includes(id)) t.ready.push(id)
       if (!checkReady(t)) all()
       return
@@ -846,6 +900,10 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
     if (d.verb === 'end' && t && !m && !t.running) {
       let a = t.members.find((a) => a.id === id)
       if (t.phase !== 'complete') {
+        if (t.draw) {
+          leaveDesk(t, a.seed)
+          a.resident = true
+        }
         let ai = 'standin-' + id
         a.id = ai
         a.name += ' (stand-in)'

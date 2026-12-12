@@ -1,5 +1,6 @@
 import { card, leader } from '../public/scoring.js'
 export { card, leader }
+import { studyChoice } from './rivals.js'
 import { decide, recall } from './bots.js'
 import { setting } from '../public/plan.js'
 export const games = {}
@@ -91,7 +92,10 @@ export function view(s, i) {
 }
 function botChoice(s, v, skill) {
   if (!v.actions.length) return
-  const id = decide(v, skill, s.recalled, s.id === 'pact' ? s.history : undefined)
+  const plan = s.prepared?.[v.seat]
+  const id =
+    (plan && studyChoice(v, s.recalled || [], plan)) ??
+    decide(v, skill, s.recalled, s.id === 'pact' ? s.history : undefined)
   return v.actions.find((a) => a.id === id) ?? pick(v.actions)
 }
 export function bot(s, i, skill = s.skill) {

@@ -1,9 +1,11 @@
 import { games, shuffle, teams } from './games.js'
+import { openTwelve, resolveTwelve, twelveGame, twelveStage, twelveConfig } from './twelve.js'
 import { residents } from '../public/plan.js'
 export const roster = residents.map((r) => r.name)
 const playable = (id) =>
   typeof id === 'string' && Object.hasOwn(games, id) && !games[id].solo && !games[id].coop
 export function configure(config = {}) {
+  if (config?.format === 'twelve') return twelveConfig(config.edition)
   let playlist = Array.isArray(config.playlist) ? config.playlist.filter(playable).slice(0, 12) : []
   return {
     count: [3, 4, 5, 6, 7, 8].includes(config.count) ? config.count : 4,
@@ -17,6 +19,7 @@ export function configure(config = {}) {
   }
 }
 export function createSeason(players, config) {
+  if (config?.format === 'twelve') return openTwelve(players, roster, config.edition)
   let c = configure(config),
     members = players.map(({ id, name }) => ({ id, name }))
   for (let j = 0; members.length < c.count; j++) members.push({ id: 'bot' + j, name: roster[j] })
@@ -41,6 +44,7 @@ const active = (t) =>
     .filter((m) => m.alive)
     .sort((a, b) => b.pieces - a.pieces || b.wins - a.wins || a.seed - b.seed)
 export function stageGame(t) {
+  if (t.draw) return twelveGame(t)
   const c = t.config
   return {
     complete: null,
@@ -51,6 +55,7 @@ export function stageGame(t) {
   }[t.phase]
 }
 export function stage(t) {
+  if (t.draw) return twelveStage(t)
   let a = active(t),
     game = stageGame(t)
   if (t.phase === 'complete') return null
@@ -75,6 +80,7 @@ function dayEnd(t, returns = false) {
   t.phase = active(t).length === 2 ? 'final' : 'main'
 }
 export function resolveStage(t, results) {
+  if (t.draw) return resolveTwelve(t, results)
   t.ready = []
   t.running = false
   const member = (id) =>
