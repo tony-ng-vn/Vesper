@@ -27,6 +27,24 @@ function decode(buffer) {
   const count = bytes[4]
   const directory = 12 + layers * 4
   const start = directory + count * 12
+  // VPR2 interleaves the seven channels only after undoing a first
+  // difference along the grid. Validate the original CRC after unpacking.
+  if (
+    header.getUint32(0) === 0x56505232 &&
+    count === rooms.length &&
+    bytes.length === start + block * count
+  ) {
+    const planes = bytes.slice(start)
+    const cells = (block * count) / stride
+    for (let k = 0; k < stride; k++) {
+      let value = 0
+      for (let j = 0; j < cells; j++) {
+        value += planes[k * cells + j]
+        bytes[start + j * stride + k] = value
+      }
+    }
+    bytes[3] = 49
+  }
   if (
     count !== rooms.length ||
     bytes.length !== start + block * count ||
@@ -69,7 +87,12 @@ export function loadProbes() {
       .then(() => fetch('/materials/probes.bin', { priority: 'low' }))
       .then(async (response) => {
         if (!response.ok) return false
-        field = decode(await response.arrayBuffer())
+        let bytes = await response.arrayBuffer()
+        if (bytes.byteLength >= 2 && new DataView(bytes).getUint16(0) === 0x1f8b)
+          bytes = await new Response(
+            new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')),
+          ).arrayBuffer()
+        field = decode(bytes)
         return !!field
       })
       .catch(() => false)

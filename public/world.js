@@ -1,3 +1,4 @@
+import { unpackModel, unpackVista, unpackLight } from './asset-wire.js'
 import { loadProbes, probe as sampleRoomLight, probeDirection } from './probes.js'
 import { viewpoints } from './lens.js'
 import { guestStyles } from './wardrobe.js'
@@ -86,7 +87,17 @@ async function readAsset(url, ms, { gzip = false, owner, ...options } = {}) {
     const payload = gzip
       ? new Response(response.body.pipeThrough(new DecompressionStream('gzip')))
       : response
-    return await payload.arrayBuffer()
+    let bytes = await payload.arrayBuffer()
+    // Server-side HTTP compression is transparent. A static host can also
+    // serve an explicitly wrapped kit under exactly the same preload URL.
+    if (!gzip && bytes.byteLength >= 4) {
+      if (new DataView(bytes).getUint16(0) === 0x1f8b)
+        bytes = await new Response(
+          new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')),
+        ).arrayBuffer()
+      if (new DataView(bytes).getUint32(0) === 0x56415432) return unpackModel(bytes)
+    }
+    return bytes
   } finally {
     clearTimeout(timer)
     if (owner) owner.pendingBounce = null
@@ -3144,9 +3155,9 @@ async function bouncedLight(id, owner) {
     })
     if (!decoded || owner.closed || decoded.byteLength < 8) return
     const head = new DataView(decoded)
-    if (head.getUint32(0) !== 0x56474931 || head.getUint32(4, true) * 3 + 8 !== decoded.byteLength)
-      return
-    return new Uint8Array(decoded, 8)
+    if (head.getUint32(4, true) * 3 + 8 !== decoded.byteLength) return
+    if (head.getUint32(0) === 0x56474932) return unpackLight(decoded)
+    if (head.getUint32(0) === 0x56474931) return new Uint8Array(decoded, 8)
   } catch {
     // Offline or older browsers can use the ambient visibility bake instead.
   }
@@ -3379,7 +3390,8 @@ async function loadVistas() {
     })
     if (!buffer) return
     const data = new DataView(buffer)
-    if (data.getUint32(0) !== 0x56535431) return
+    const packed = data.getUint32(0) === 0x56535432
+    if (!packed && data.getUint32(0) !== 0x56535431) return
     const face = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })
     let pos = 4
     while (pos < buffer.byteLength) {
@@ -3391,9 +3403,10 @@ async function loadVistas() {
       const r = rooms.find((r) => r.id === id)
       if (!r) return
       pos += length
-      const points = new Int16Array(count * 9),
+      const points = packed ? unpackVista(buffer, pos, count) : new Int16Array(count * 9),
         colors = new Uint8Array(count * 9)
-      for (let j = 0; j < count * 9; j++, pos += 2) points[j] = data.getInt16(pos, true)
+      if (packed) pos += count * 18
+      else for (let j = 0; j < count * 9; j++, pos += 2) points[j] = data.getInt16(pos, true)
       for (let j = 0; j < count; j++)
         for (let k = 0; k < 3; k++) {
           const c = data.getUint8(pos++)

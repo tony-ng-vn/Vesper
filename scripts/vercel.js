@@ -1,3 +1,4 @@
+import { buildWire } from './asset-wire.js'
 import {
   readdirSync,
   cpSync,
@@ -34,6 +35,7 @@ writeFileSync(
 )
 for (const name of ['materials', 'lessons'])
   cpSync('public/' + name, 'dist/' + name, { recursive: true })
+if (existsSync('public/materials/bounce')) buildWire('dist', { gzipBins: true })
 // On Vercel each function instance of a preview must use the same secret.
 // This module is part of the private Node bundle only, never dist/.
 if (process.env.VERCEL && !process.env.DATABASE_URL && !process.env.VESPER_SAVE_KEY) {
