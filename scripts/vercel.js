@@ -106,6 +106,7 @@ function assemble() {
     'materials/voices': /^[a-zA-Z0-9-]+\.mp3$/,
     'materials/baize': /^[a-zA-Z0-9-]+\.webp$/,
     'materials/bounce': /^[a-z]+\.vgi$/,
+    'materials/compact': /^[a-zA-Z0-9-]+\.webp$/,
     'materials/flags': /^(?:[a-zA-Z0-9-]+\.svg|LICENSE)$/,
     'materials/rooms': /^[a-zA-Z0-9-]+\.webp$/,
     'materials/table': /^[a-zA-Z0-9-]+\.webp$/,

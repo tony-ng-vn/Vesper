@@ -114,6 +114,27 @@
   align-items: center;
   text-shadow: 0 3px 6px #120904a6;
 }
+/* The browser requests only the selected material. Keep original crop
+   positions and choose the full artwork when zoom or density needs it. */
+#modal {
+  --plate-ivory-card: url(/materials/ivory-card.webp);
+  --plate-ivory-ash: url(/materials/ivory-ash.webp);
+  --plate-cinder: url(/materials/cinder.webp);
+  --plate-cinder-lit: url(/materials/cinder-lit.webp);
+  --plate-sovereign: url(/materials/sovereign.webp);
+  --plate-sovereign-lit: url(/materials/sovereign-lit.webp);
+}
+@media (max-resolution: 1dppx), (max-resolution: 2dppx) and (max-width: 480px) {
+  #modal {
+    --plate-ivory-card: url(/materials/compact/ivory-card.webp);
+    --plate-ivory-ash: url(/materials/compact/ivory-ash.webp);
+    --plate-cinder: url(/materials/compact/cinder.webp);
+    --plate-cinder-lit: url(/materials/compact/cinder-lit.webp);
+    --plate-sovereign: url(/materials/compact/sovereign.webp);
+    --plate-sovereign-lit: url(/materials/compact/sovereign-lit.webp);
+  }
+}
+
 .royal-focus .diadem,
 .royal-focus .brazier {
   display: block;
@@ -124,7 +145,7 @@
 }
 .royal-focus .brazier {
   width: 21cqh;
-  background: url(/materials/ivory-ash.webp) 100% 50%/100.9375% auto no-repeat;
+  background: var(--plate-ivory-ash) 100% 50%/100.9375% auto no-repeat;
   filter: drop-shadow(0 8px 5px #0009) drop-shadow(0 -5px 11px #ff742a33);
 }
 .royal-focus h3 {
@@ -248,7 +269,7 @@
   border-radius: min(1cqh, 1cqw);
   padding: 0;
   color: #8e201a;
-  background: #f5dcaa url(/materials/ivory-card.webp) 39.158788% 43% / 104.125% 104% no-repeat;
+  background: #f5dcaa var(--plate-ivory-card) 39.158788% 43% / 104.125% 104% no-repeat;
   box-shadow:
     inset 0 0 0 1px #d3ae6573,
     0 2px 0 #c2985f,
@@ -928,7 +949,7 @@
 }
 #modal .chronicle .record-turn .record-hand .chosen {
   color: #722117;
-  background: #eacf95 url(/materials/ivory-card.webp) 39.158788% 43% / 104.125% 104% no-repeat;
+  background: #eacf95 var(--plate-ivory-card) 39.158788% 43% / 104.125% 104% no-repeat;
   box-shadow:
     0 0 12px #ffd06977,
     0 2px 4px #090706cc;
@@ -984,7 +1005,7 @@
   margin-bottom: 2px;
 }
 .regalia .royal-path .prize {
-  background: url(/materials/sovereign.webp) center/contain no-repeat;
+  background: var(--plate-sovereign) center/contain no-repeat;
   border: 0;
   color: #ffdfa2;
   text-shadow: 0 1px 3px #1a0f05;
@@ -994,7 +1015,7 @@
     0 4px 7px #000b;
 }
 .regalia .royal-path .prize.ash {
-  background-image: url(/materials/cinder.webp);
+  background-image: var(--plate-cinder);
   color: #eef6ff;
   box-shadow:
     0 2px 1px #6c7981,
@@ -1007,7 +1028,7 @@
   display: none;
 }
 .regalia .royal-path .prize.lit {
-  background-image: url(/materials/sovereign-lit.webp);
+  background-image: var(--plate-sovereign-lit);
   color: #38200a;
   text-shadow: 0 1px 2px #fbdf94;
   box-shadow:
@@ -1017,7 +1038,7 @@
     0 5px 6px #14090096;
 }
 .regalia .royal-path .prize.ash.lit {
-  background-image: url(/materials/cinder-lit.webp);
+  background-image: var(--plate-cinder-lit);
   color: #17202e;
   box-shadow:
     0 0 0 1px #32454e,
@@ -1117,7 +1138,7 @@
   transform: translateY(2px);
 }
 .inlaid .hand button.card:has(.rank) {
-  background: #f4ddb4 url(/materials/ivory-card.webp) 39.158788% 43% / 104.125% 104% no-repeat;
+  background: #f4ddb4 var(--plate-ivory-card) 39.158788% 43% / 104.125% 104% no-repeat;
   box-shadow:
     0 2px #b68852,
     0 4px #5c391e,
@@ -1395,14 +1416,14 @@
   padding: 0 0.46em;
   aspect-ratio: 1;
   height: auto;
-  background: #253748 url(/materials/cinder.webp) center/103% no-repeat;
+  background: #253748 var(--plate-cinder) center/103% no-repeat;
   box-shadow:
     0 2px 0 #656672,
     0 5px 6px #020101a8;
   font-size: clamp(18px, 2.8vh, 29px);
 }
 .inlaid .score:not(.group) .you strong {
-  background: #d7ac55 url(/materials/sovereign-lit.webp) center/103% no-repeat;
+  background: #d7ac55 var(--plate-sovereign-lit) center/103% no-repeat;
   box-shadow:
     0 2px 0 #78451c,
     0 5px 6px #020101a8;
@@ -1473,7 +1494,7 @@
   aspect-ratio: 1;
   border-radius: 50%;
   border: 0;
-  background: #634120 url(/materials/sovereign.webp) center/104% no-repeat;
+  background: #634120 var(--plate-sovereign) center/104% no-repeat;
   color: #ffe5b9;
   text-shadow: 0 1px 2px #160b03;
   font:
@@ -1485,7 +1506,7 @@
     0 6px 8px #0e0502a6;
 }
 .inlaid[data-game='bells'] .hand .move {
-  background: #383d42 url(/materials/cinder.webp) center/104% no-repeat;
+  background: #383d42 var(--plate-cinder) center/104% no-repeat;
   box-shadow:
     0 2px 0 #736f67,
     0 4px 0 #191314,
@@ -1493,7 +1514,7 @@
   color: #fff4e5;
 }
 .inlaid:is([data-game='scale'], .auction) .hand .move:is(:hover, :focus-visible) {
-  background-image: url(/materials/sovereign-lit.webp);
+  background-image: var(--plate-sovereign-lit);
   color: #281803;
   text-shadow: none;
   transform: translateY(-3px);
@@ -1592,7 +1613,7 @@
   font:
     600 clamp(23px, 3.65vh, 38px)/1 VesperSerif,
     serif;
-  background: #f6e2bb url(/materials/ivory-card.webp) 39.158788% 43% / 104.125% 104% no-repeat;
+  background: #f6e2bb var(--plate-ivory-card) 39.158788% 43% / 104.125% 104% no-repeat;
   border: 0;
   box-shadow:
     0 2px 0 #ac753c,
@@ -1614,7 +1635,7 @@
   clip-path: inset(50%);
 }
 .inlaid .hand .card:not(.reverse) {
-  background: #f4ddb4 url(/materials/ivory-card.webp) 39.158788% 43% / 104.125% 104% no-repeat;
+  background: #f4ddb4 var(--plate-ivory-card) 39.158788% 43% / 104.125% 104% no-repeat;
   box-shadow:
     0 2px #b68852,
     0 4px #5c391e,
@@ -2849,7 +2870,7 @@
   height: auto;
   border-radius: 50%;
   background: radial-gradient(circle at top, #fff0c0, #cd9040);
-  background-image: url(/materials/sovereign-lit.webp), linear-gradient(#fff0c0, #cd9040);
+  background-image: var(--plate-sovereign-lit), linear-gradient(#fff0c0, #cd9040);
   background-size: 104%;
   background-position: center;
   box-shadow:
