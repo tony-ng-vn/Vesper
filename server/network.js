@@ -261,9 +261,28 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
       if (p?.season === season.key && !p.match) update(p, false)
     }
   }
+  // The public roster is shared. Private state should be recomputed only
+  // for seats and invitations that can change because of this command.
+  function refresh(ids, persist = true) {
+    for (const id of ids) if (sockets.has(id)) update(users[id], persist)
+  }
   function all() {
-    for (let id of sockets.keys()) update(users[id])
+    refresh(sockets.keys())
     broadcast()
+  }
+  function lobbyChanged(l, also = []) {
+    if (!l?.private) return all()
+    const ids = new Set([...l.ids, ...also])
+    for (const id of sockets.keys()) {
+      if (users[id].invitations?.[l.key]) ids.add(id)
+    }
+    refresh(ids)
+    broadcast()
+  }
+  function clearInvitations(p) {
+    const from = Object.values(p.invitations || {}).map((invite) => invite.from)
+    p.invitations = {}
+    return from
   }
   function message(a, b, text, channel) {
     let msg = { id: randomUUID(), at: Date.now(), from: a.name, text: trim(text, 240), channel }
@@ -426,7 +445,10 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
       t.matches = []
       for (let k of completed) cleanup(k)
     }
-    all()
+    // Results leave the guests at their existing table. No public roster
+    // field changes until a player dismisses the result or joins a rematch.
+    if (t) all()
+    else refresh(m.ids)
   }
   function cleanup(key) {
     let m = matches[key]
@@ -451,9 +473,9 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
       p.lobby = null
       life.rise(p.id)
     }
-    all()
+    lobbyChanged(l, [p.id])
   }
-  function begin(l) {
+  function begin(l, also) {
     let { ids, config } = l
     for (let id of ids) users[id].lobby = null
     delete lobbies[l.key]
@@ -467,7 +489,7 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
       })
       for (let id of ids) users[id].season = t.key
     } else match(l.game, ids)
-    all()
+    lobbyChanged(l, also)
   }
   function command(p, d) {
     if (!d || typeof d !== 'object' || typeof d.verb !== 'string') return
@@ -677,7 +699,8 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
         notice(other, p.name + ' proposes an alliance. Open Social to accept.')
         notice(p, 'Alliance offered.')
       }
-      all()
+      if (t && d.verb === 'gift') refresh(t.members.map((a) => a.id))
+      else refresh([id, other.id])
       return
     }
     if (d.verb === 'unlock' && distance(p, table('seal')) < 4) {
@@ -694,7 +717,7 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
         return notice(p, 'Walk closer to this table.')
       if (g.id === 'eclipse' && !p.open) return notice(p, 'The gate is closed.')
       if (d.config && d.game !== 'crown') return
-      p.invitations = {}
+      const from = clearInvitations(p)
       life.changeTable(id, g.id)
       if (!d.config && (d.mode === 'practice' || g.solo)) {
         match(
@@ -709,9 +732,11 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
         p.lobby = key
         const config = d.config ? configure(d.config) : null
         lobbies[key] = { ids: [id], key, game: g.id, config, private: d.mode !== 'open' }
-        if (config && d.mode === 'practice') return begin(lobbies[key])
+        if (config && d.mode === 'practice') return begin(lobbies[key], from)
+        return lobbyChanged(lobbies[key], from)
       }
-      all()
+      refresh(new Set([id, ...from]))
+      broadcast()
       return
     }
     if (d.verb === 'join' && !busy) {
@@ -723,12 +748,12 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
       let l = lobbies[key]
       if (!open(l)) return notice(p, 'Table unavailable. Check your code.')
       if (l.game === 'eclipse' && !p.open) return notice(p, 'Open the Reliquary first.')
-      p.invitations = {}
+      const from = clearInvitations(p)
       life.changeTable(id, l.game)
       l.ids.push(id)
       p.lobby = l.key
-      if (!l.config) begin(l)
-      else all()
+      if (!l.config) begin(l, from)
+      else lobbyChanged(l, from)
       return
     }
     if (d.verb === 'leaveLobby') return leaveLobby(p)
@@ -759,7 +784,8 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
         const oldKey = p.match
         match(m.s.id, [...m.ids].reverse())
         cleanup(oldKey)
-        return all()
+        refresh(m.ids)
+        return broadcast()
       }
       if (d.request) m.requester = id
       else if (m.requester === id) delete m.requester
@@ -785,7 +811,11 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
       p.match = null
       life.rise(id)
       cleanup(k)
-      all()
+      if (t) all()
+      else {
+        refresh(m.ids)
+        broadcast()
+      }
       return
     }
     if (d.verb === 'ready' && t && !m && !t.running && t.phase !== 'complete') {
@@ -848,7 +878,13 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
     if (pending)
       for (const item of pending.values()) sock.emit('reviewSaved', { owner: p.id, review: item })
     if (review && !pending?.has(review.id)) sendReview(p.id, review)
-    if (!expire(p.match, restored, Date.now())) all()
+    if (expire(p.match, restored, Date.now())) return broadcast()
+    if (p.lobby || t || Object.keys(p.invitations || {}).length) all()
+    else {
+      if (canRematch(restored)) refresh(restored.ids)
+      else update(p)
+      broadcast()
+    }
   }
   function receive(sock, d) {
     if (sockets.get(sock.user) === sock) command(users[sock.user], d)
@@ -864,8 +900,12 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
       ;(t.rejoining ??= {})[p.id] = clock(12)
       dirty = true
     }
-    if (p.lobby || t || canRematch(matches[p.match]) || Object.keys(p.invitations || {}).length) all()
-    else broadcast()
+    if (p.lobby || t || Object.keys(p.invitations || {}).length) all()
+    else {
+      const result = matches[p.match]
+      if (canRematch(result)) refresh(result.ids, false)
+      broadcast()
+    }
   }
   function expire(key, m, now) {
     if (!m || m.closed) return false
