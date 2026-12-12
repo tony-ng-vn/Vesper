@@ -1,3 +1,4 @@
+import { coverTables } from './baize.js'
 import { loadProbes, probe as sampleRoomLight, probeDirection } from './probes.js'
 import { viewpoints } from './lens.js'
 import { guestStyles } from './wardrobe.js'
@@ -285,9 +286,12 @@ const worldShader = {
   vertexShader: `
  attribute vec3 tint;
  attribute float finish;
+ varying vec2 contactUV;
  varying vec3 p,normalLocal,base;
  varying float kind;
  void main(){
+   // Unmapped surfaces use ShaderMaterial's default UV of (0,0).
+   contactUV=uv;
    p=position;normalLocal=normal;base=tint*1.125;kind=finish;
    #ifdef USE_INSTANCING
    p=(instanceMatrix*vec4(position,1.)).xyz;
@@ -320,6 +324,7 @@ const worldShader = {
     return (1.-g*g)/pow(max(.08,1.+g*g-2.*g*mu),1.5);
  }
  uniform vec2 viewport;
+ varying vec2 contactUV;
  varying vec3 p,normalLocal,base;
  varying float kind;
  // Project onto the ground along the sun. Compare elevation with the
@@ -560,6 +565,12 @@ const worldShader = {
       float nap=abs(dot(n,view));
       float edge=1.-smoothstep(.05,.72,nap);
       rgb+=edge*edge*(.29+.71*weave)*(.014*sky+.081*sqrt(max(col,vec3(.0))))*(.4+.6*ao);
+   }
+   if(contactUV.y>.001){
+     // Receive soft shadows from the table's own pieces. Missing maps
+     // sample black. Never darken an unbuilt or blocked table surface.
+     float cover=hall>.5?texture2D(parquet,contactUV).r:texture2D(feltLight,contactUV).r;
+     rgb*=1.-.82*cover;
    }
    if(hall>.5&&kind>3.5&&kind<4.5&&abs(p.y-1.13)<.05){
      if (length(p.xz)<2.2){
@@ -3003,6 +3014,7 @@ function mapSet(id, warm) {
   owner.traffic = wearMaps.has(id) ? scan('wear/' + id + '.webp', true, owner) : null
   owner.baked = scan(id + '-bake.png', true, owner)
   owner.bounce = bouncedLight(id, owner)
+  if (id !== 'promenade') owner.baize = scan('baize/' + id + '.webp', true, owner)
   return owner
 }
 function releaseMaps(owner) {
@@ -3011,6 +3023,7 @@ function releaseMaps(owner) {
   owner.pendingBounce?.abort()
   owner.pendingAO?.abort()
   owner.traffic?.dispose()
+  owner.baize?.dispose()
   owner.baked?.dispose()
   owner.bounce = null
 }
@@ -3207,6 +3220,7 @@ function build(r) {
     }
   finishMesh(mat, 0)
   placeSeats(mat)
+  if (sampler && typeof coverTables === 'function') coverTables(T, root, r)
   flushLayers()
   root.updateMatrixWorld(true)
   for (const child of root.children) {
