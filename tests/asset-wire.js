@@ -8,7 +8,7 @@ import { gzipSync, gunzipSync } from 'node:zlib'
 import * as T from 'three'
 import * as codec from '../public/asset-wire.js'
 import { rooms } from '../public/plan.js'
-import { packAsset, wireFiles } from '../scripts/asset-wire.js'
+import { packAsset, wireFiles, roomFiles } from '../scripts/asset-wire.js'
 
 const source = (name) =>
   readFileSync('public/' + name + '.js', 'utf8')
@@ -40,7 +40,7 @@ function runtime(files) {
  const {unpackVista,unpackLight,unpackModel}=codec
  ${world}
  scene = new T.Scene()
- return {readAsset,loadVistas,bouncedLight,decodeKit,kit,distant}
+ return {readAsset,loadVistas,bouncedLight,decodeKit,kit,distant,sightlines,scene}
  `,
   )
   const scene = run(T, rooms, () => ({ matches: false }), fetch, codec)
@@ -131,4 +131,65 @@ await failed.loadVistas()
 assert.equal(failed.distant.size, 0)
 console.log(
   'PASS corrupted probe, short workshop, invalid light and distant geometry use existing fallbacks',
+)
+
+// A shuffled tour with concurrent arrivals should contain each distant
+// mesh once with all its original vertices and vertex colours.
+const pieces = new Map(
+  [...roomFiles('materials/vistas.vst', fileMap.get('/materials/vistas.vst'))].map(([path, bytes]) => [
+    '/' + path,
+    bytes,
+  ]),
+)
+const path = (id) => '/materials/views/' + id + '.vst'
+const full = runtime(standalone)
+await full.loadVistas()
+const tour = runtime(pieces)
+assert.equal(pieces.size, rooms.length)
+const coverage = new Set()
+for (const r of rooms) {
+  for (const open of [true, false]) {
+    for (const quick of [true, false]) {
+      const ids = tour.sightlines(r, open, quick)
+      assert.ok(!ids.includes(r.id))
+      if (!open) assert.ok(!ids.includes('vault'))
+      for (const target of rooms) {
+        // Every actually visible portal ray must have geometry. Test
+        // collinear directions using world metres instead of grid indices.
+        if (target === r || (!open && target.id === 'vault')) continue
+        if (target.x !== r.x && target.z !== r.z) continue
+        const span = Math.hypot(target.x - r.x, target.z - r.z)
+        if (span <= 96 && (quick || span > 24))
+          assert.ok(ids.includes(target.id), r.id + ' to ' + target.id)
+      }
+      for (const id of ids) coverage.add(id)
+    }
+  }
+}
+assert.equal(coverage.size, rooms.length)
+await Promise.all([...coverage].reverse().flatMap((id) => [tour.loadVistas(id), tour.loadVistas(id)]))
+assert.equal(tour.distant.size, rooms.length)
+assert.equal(tour.scene.children.length, rooms.length)
+for (const id of coverage) {
+  const a = full.distant.get(id),
+    b = tour.distant.get(id)
+  assert.deepEqual(a.matrix.elements, b.matrix.elements)
+  for (const k of ['position', 'color'])
+    assert.deepEqual(b.geometry.attributes[k].array, a.geometry.attributes[k].array)
+}
+const stale = new Map(standalone)
+stale.set(path('home'), pieces.get(path('dorm')))
+stale.set(path('arena'), pieces.get(path('arena')))
+const recovered = runtime(stale)
+await recovered.loadVistas('arena')
+await recovered.loadVistas('home')
+assert.equal(recovered.distant.size, rooms.length)
+assert.equal(recovered.scene.children.length, rooms.length)
+console.log(
+  'PASS streamed vistas, stale package recovery and shared requests',
+  [false, true].map((quick) =>
+    tour.sightlines(rooms[0], false, quick).reduce((n, id) => n + pieces.get(path(id)).length, 0),
+  ),
+  'tour',
+  [...pieces.values()].reduce((n, part) => n + part.length, 0),
 )

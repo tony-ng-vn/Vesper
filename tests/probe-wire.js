@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { gzipSync, gunzipSync } from 'node:zlib'
 import { rooms } from '../public/plan.js'
-import { packAsset } from '../scripts/asset-wire.js'
+import { packAsset, roomFiles } from '../scripts/asset-wire.js'
 const url = '/materials/probes.bin'
 const raw = readFileSync('public' + url)
 const source = readFileSync('public/probes.js', 'utf8')
@@ -13,7 +13,7 @@ const source = readFileSync('public/probes.js', 'utf8')
 const open = new Function(
   'rooms',
   'fetch',
-  source + '\nreturn {decode,loadProbes,probe,probeDirection,probeSun}',
+  source + '\nreturn {decode,loadProbes,lightRooms,probe,probeDirection,probeSun}',
 )
 const prior = Buffer.from(raw)
 const cells = raw[4] * raw[5] ** 2 * raw[6]
@@ -40,6 +40,52 @@ const read = async (data) => {
   return client
 }
 const all = await Promise.all([raw, prior, a, shipped, b].map(read))
+const fields = new Map(roomFiles('materials/probes.bin', raw))
+const part = (id) => 'materials/fields/' + id + '.bin'
+assert.equal(fields.size, rooms.length)
+const requested = []
+const streamed = open(rooms, async (path) => {
+  requested.push(path)
+  return new Response(fields.get(path.slice(1)) || null, {
+    status: fields.has(path.slice(1)) ? 200 : 404,
+  })
+})
+let entryBytes = 0
+for (const r of rooms) {
+  const visible = streamed.lightRooms(r)
+  // The actual visibility bound includes exactly the host room and the
+  // four open sides. Every possible turn retains the same incoming light.
+  for (const room of rooms) {
+    const throughDoor =
+      (room.x === r.x || room.z === r.z) && Math.hypot(room.x - r.x, room.z - r.z) <= 24
+    assert.equal(visible.includes(room), throughDoor)
+  }
+  for (const { id } of visible) {
+    assert.ok(fields.has(part(id)))
+    if (r.id === 'arena') entryBytes += fields.get(part(id)).length
+    const result = streamed.loadProbes(id)
+    assert.deepEqual(await Promise.all([result, streamed.loadProbes(id)]), [true, true])
+  }
+}
+assert.equal(requested.length, rooms.length)
+assert.ok(entryBytes < b.length / 3)
+all.push(streamed)
+// A good CRC from the wrong room is still the wrong light. Recover once
+// from the complete field, sharing work with a simultaneous second request.
+let full = 0
+const stale = open(rooms, async (path) => {
+  if (path === url) {
+    full++
+    return new Response(b)
+  }
+  return new Response(fields.get(part('dorm')))
+})
+assert.deepEqual(await Promise.all(['arena', 'home'].map((id) => stale.loadProbes(id))), [true, true])
+assert.equal(full, 1)
+all.push(stale)
+const corrupt = Buffer.from(raw)
+corrupt[corrupt.length - 1] ^= 1
+assert.throws(() => Array.from(roomFiles('materials/probes.bin', corrupt)), /integrity/)
 const n = 2048
 for (let i = 0; i < n; i++) {
   const r = rooms[i % rooms.length]
@@ -79,5 +125,7 @@ console.log({
   raw: raw.length,
   VPR2: a.length,
   VPR3: b.length,
+  entryBytes,
+  fullTour: [...fields.values()].reduce((sum, part) => sum + part.length, 0),
   gunzipAndDecodeCpuMs: costs.map(med),
 })
