@@ -5,7 +5,11 @@ import { mkdirSync, readFileSync } from 'node:fs'
 const dir = 'public/lessons/'
 mkdirSync(dir + 'posters', { recursive: true })
 const guides = JSON.parse(readFileSync(dir + 'chapters.json'))
+const selected = process.argv.slice(2)
+for (const id of selected)
+  if (!Object.hasOwn(guides, id)) throw Error('Unknown lesson ' + id)
 for (const [id, guide] of Object.entries(guides)) {
+  if (selected.length && !selected.includes(id)) continue
   const time = id === 'crown' ? guide.times[2] + 2 : guide.times[2] - 0.55
   execFileSync('ffmpeg', [
     '-v',

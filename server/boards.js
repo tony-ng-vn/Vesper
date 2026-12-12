@@ -112,10 +112,24 @@ function territory(kind, n) {
       s.b = seq(n * n, () => -1)
       s.head = []
       s.value = shuffle(seq(n * n, (j) => (j % 5) + 1))
+      // Only fresh games use the new house rule. Existing matches keep
+      // the scores and missing marker they had when last saved.
+      if (kind === 'walls') {
+        s.wallCredit = true
+        s.score[1] = 1
+      }
       s.reserve = [2, 2]
     },
     view(s, i) {
       return {
+        ...(kind === 'walls'
+          ? s.wallCredit
+            ? { wallCredit: true }
+            : {
+                previousRules:
+                  'Alternate claiming tiles for their value. The highest free tile sharing an edge also closes. Ties go east, west, south, then north. In this earlier game closed tiles score nothing. Highest total wins.',
+              }
+          : {}),
         hint:
           'You play ' +
           tokens[i] +
@@ -123,7 +137,7 @@ function territory(kind, n) {
           {
             garden: 'Surround bonus +2',
             trail: 'Extend your path',
-            walls: 'Seal a rival space',
+            walls: s.wallCredit ? 'Your rival scores the wall' : 'Walls score nothing',
             orbit: 'Capture by flanking',
           }[kind],
         ...grid(
@@ -143,7 +157,16 @@ function territory(kind, n) {
       if (kind === 'garden') s.score[i] += 2 * adj.filter((t) => s.b[t] === i).length
       if (kind === 'walls') {
         let j = adj.filter((t) => s.b[t] === -1).sort((a, b) => s.value[b] - s.value[a])[0]
-        if (j != null) s.b[j] = 2
+        if (j != null) {
+          s.b[j] = 2
+          if (s.wallCredit) s.score[1 - i] += s.value[j]
+        }
+        if (s.wallCredit) {
+          const claim = tokens[i] + ' ' + cellName(k, n) + ' +' + s.value[k]
+          const wall =
+            j == null ? 'No wall' : tokens[1 - i] + ' wall ' + cellName(j, n) + ' +' + s.value[j]
+          note(s, claim + '  ·  ' + wall)
+        }
       }
       if (kind === 'orbit')
         for (let j of adj)
@@ -172,7 +195,7 @@ for (let [id, label, goal] of [
   [
     'walls',
     'Ramparts',
-    'Each move automatically walls off the highest adjacent unclaimed square. Ties follow east, west, south, north.',
+    'Under the house rule the second player starts with 1 point. Your rival scores the highest free tile sharing an edge with your choice. That tile becomes a wall. Break ties east, west, south, then north.',
   ],
   [
     'trail',

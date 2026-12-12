@@ -224,13 +224,16 @@ function territory(v, { prior, expert }) {
   function visit(k, p, depth, alpha, beta) {
     const old = head[p],
       captured = []
-    const gain = score(k, p) * (p === start ? 1 : -1)
+    let gain = score(k, p) * (p === start ? 1 : -1)
     head[p] = k
     board[k] = p
     let wall = -1
     if (walls)
       for (const j of adj[k]) if (board[j] < 0 && (wall < 0 || values[j] > values[wall])) wall = j
-    if (wall >= 0) board[wall] = 2
+    if (wall >= 0) {
+      board[wall] = 2
+      if (v.wallCredit) gain -= values[wall] * (p === start ? 1 : -1)
+    }
     if (orbit)
       for (const j of adj[k]) {
         const t = 2 * j - k

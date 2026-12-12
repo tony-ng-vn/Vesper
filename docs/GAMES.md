@@ -180,7 +180,7 @@ Alternate claiming numbered tiles for their value. Each friendly orthogonal neig
 
 Duel · Territory · `walls`
 
-Alternate claiming numbered tiles for their value. Each move automatically walls off the highest adjacent unclaimed square. Ties follow east, west, south, north. The highest total wins when play stops or no tiles remain.
+Alternate claiming numbered tiles for their value. Under the house rule the second player starts with 1 point. Your rival scores the highest free tile sharing an edge with your choice. That tile becomes a wall. Break ties east, west, south, then north. The highest total wins when play stops or no tiles remain.
 
 ### High Ground
 

@@ -4,7 +4,7 @@ import { cellName as square } from './patterns.js'
 import { fenceMoves } from './fence.js'
 import { lanternPlan } from './lantern.js'
 import { fiveThreats, lightPlan, pathPairing } from './deduction.js'
-import { exchanges, nums, piece, squares, word, maxBy } from './counterplay.js'
+import { exchanges, wallExchanges, nums, piece, squares, word, maxBy } from './counterplay.js'
 
 const range = (n) => Array.from({ length: n }, (_, k) => k)
 const step = (k, n, dx, dy) => {
@@ -194,7 +194,39 @@ function exchange(id, b, k, i) {
     )
   return 'This pit matched the largest immediate harvest of ' + word(current.gain, 'seed') + '.'
 }
+function wallLesson(b, k) {
+  if (b.cols !== 6 || !Number.isInteger(k)) return ''
+  const offers = wallExchanges(b)
+  const here = offers.find((m) => m.pick === k)
+  if (!here || !Number.isFinite(here.net)) return ''
+  const best = maxBy(offers, (m) => m.net)
+  const cell = (j) => square(j, 6)
+  const sign = (x) => (x > 0 ? '+' + x : String(x))
+  const score =
+    cell(k) +
+    ' earned you ' +
+    here.gain +
+    '. ' +
+    (here.wall == null
+      ? 'No wall formed.'
+      : 'The wall at ' + cell(here.wall) + ' gave your rival ' + here.credit + '.')
+  if (best.net > here.net && best.reply != null && here.reply != null) {
+    return (
+      score +
+      ' Against the strongest reply, ' +
+      cell(best.pick) +
+      ' would change the two-turn margin from ' +
+      sign(here.net) +
+      ' to ' +
+      sign(best.net) +
+      '.'
+    )
+  }
+  return score + ' Your margin changed by ' + sign(here.margin) + '.'
+}
+
 function territory(id, b, k, i, after) {
+  if (id === 'walls' && b.wallCredit) return wallLesson(b, k)
   const n = b.cols,
     c = b.cells,
     a = adjacent(k, n),

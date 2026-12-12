@@ -2017,9 +2017,9 @@ function matchView() {
       '<div class="rules"><h3>' +
       g.name +
       '</h3><p>' +
-      g.rules +
+      (m.previousRules ? esc(m.previousRules) : g.rules) +
       '</p>' +
-      actions(learn(m.id), button('Back to game', 'rules')) +
+      actions(m.previousRules ? '' : learn(m.id), button('Back to game', 'rules')) +
       '</div>'
   else if (card)
     center +=
