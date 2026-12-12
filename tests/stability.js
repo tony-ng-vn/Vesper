@@ -42,7 +42,8 @@ async function open(disable = false) {
   })
   await p.goto(base)
   await p.waitForSelector('#loading[hidden]', { state: 'attached' })
-  assert.ok(kitRequests >= 2)
+  if (disable) assert.equal(kitRequests, 0, 'the room path must never request the kit')
+  else assert.ok(kitRequests >= 2)
   return p
 }
 const shot = (p, id) =>

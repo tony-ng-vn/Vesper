@@ -1,5 +1,6 @@
 // No HTTP server required. Compare the shipped runtime readers directly,
 // with all old, HTTP-decoded, and static-host representations in memory.
+import { worldSource } from '../studio/world-source.js'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
@@ -28,7 +29,7 @@ function runtime(files) {
     if (!data) throw Error('Unexpected asset ' + url)
     return new Response(data)
   }
-  const world = source('world').replace('const workshopReady = loadWorkshop()', '')
+  const world = worldSource('public/world.js')
   const run = new Function(
     'T',
     'rooms',

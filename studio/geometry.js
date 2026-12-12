@@ -1,5 +1,6 @@
 // Extract the production meshes, including each room’s actual game layout, for
 // the offline lighting pass. Skip alpha billboards and distant LOD duplicates.
+import { worldSource } from './world-source.js'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import * as T from 'three'
 import * as plan from '../public/plan.js'
@@ -8,10 +9,7 @@ import { furnish } from '../public/furnish.js'
 import { palace } from '../public/palace.js'
 const dir = process.env.STUDIO + '/geometry/'
 mkdirSync(dir, { recursive: true })
-const src = readFileSync('public/world.js', 'utf8')
-  .replace(/^export const workshopReady = loadWorkshop\(\)$/m, 'decodeKit(buffer)')
-  .replace(/^export /gm, '')
-  .replace(/^import .*$/gm, '')
+const src = worldSource('public/world.js', 'decodeKit(buffer)')
 const getRoom = new Function(
   'T',
   'plan',

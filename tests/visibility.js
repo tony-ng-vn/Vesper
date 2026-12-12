@@ -1,14 +1,11 @@
 // Run with node tests/visibility.js. WORLD may point to a candidate world.js.
 // Exercise the production room, seat and reflection passes without a browser.
 // The oracle is a set of named sightlines, independent of the culling math.
+import { worldSource } from '../studio/world-source.js'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import * as T from 'three'
 
-const source = readFileSync(process.env.WORLD || 'public/world.js', 'utf8')
-  .replace(/^export const workshopReady = loadWorkshop\(\)$/m, '')
-  .replace(/^export /gm, '')
-  .replace(/^import .*$/gm, '')
+const source = worldSource(process.env.WORLD || 'public/world.js')
 const load = new Function(
   'T',
   'rooms',

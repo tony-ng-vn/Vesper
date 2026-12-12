@@ -1,6 +1,7 @@
 // Run from the Vesper project root. WORLD can point at an unbundled world.js
 // candidate. Optional CONTROL compares the full mesh and lighting streams to
 // an earlier version with the same architecture. No server or GPU required.
+import { worldSource } from '../studio/world-source.js'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -20,13 +21,7 @@ const kit = Uint8Array.from(
 function house(file, memory = 4, simulation = {}) {
   // Same mesh builder and kit as studio/geometry.js. Keep real Three objects
   // and baked lighting. Substitute only the browser and network boundaries.
-  const source = readFileSync(file, 'utf8')
-    .replace(
-      /^export const workshopReady = loadWorkshop\(\)$/m,
-      simulation.legacy ? '' : 'decodeKit(buffer)',
-    )
-    .replace(/^export /gm, '')
-    .replace(/^import .*$/gm, '')
+  const source = worldSource(file, simulation.legacy ? '' : 'decodeKit(buffer)')
   const requests = new Map()
   const note = (url) => requests.set(url, (requests.get(url) ?? 0) + 1)
   const fetch = async (url, options) => {
