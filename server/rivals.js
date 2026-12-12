@@ -1,3 +1,6 @@
+import { auction } from '../public/auction.js'
+import { margin, numbers } from './bots-common.js'
+
 // Each row changes a decision: downside protection, preference for a
 // previous partner, how much to weight a short sample, willingness to share.
 // These are priors, never privileged access to a deal or another seat.
@@ -100,8 +103,20 @@ export function studyChoice(v, prior, plan) {
     if (legal(id)) return String(id)
   }
   if (v.id === 'bid' && v.round < 5 && repeated >= 1) {
-    const lot = Number(v.strip[v.round - 1].text)
-    if (predicted < lot && legal(predicted + 1)) return String(predicted + 1)
+    const price = predicted + 1
+    const [a, b] = numbers(v.prompt)
+    const lots = v.strip.slice(v.round - 1).map((c) => Number(c.text))
+    if (predicted >= lots[0] || predicted > b || !legal(price)) return
+    // Even an accurate report can suggest a costly win. Use the extra
+    // coin only if it preserves the match value against every reply.
+    // A higher counterbid hurts us most at its cheapest winning price.
+    const { value } = auction(lots, v.stakes)
+    const d = margin(v)
+    const floor = value(0, a, b, d) - 1e-9
+    if (value(1, a - price, b, d + lots[0]) < floor) return
+    if (price <= b && value(1, a, b, d) < floor) return
+    if (price < b && value(1, a, b - price - 1, d - lots[0]) < floor) return
+    return String(price)
   }
   if ((v.id === 'bingo' || v.id === 'gems') && repeated >= 2 && v.round <= 5) {
     // A repeated zero-spend opening can be tested with one coin.

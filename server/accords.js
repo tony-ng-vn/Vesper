@@ -1,5 +1,5 @@
 import { shuffle } from './games.js'
-import { rankSeats } from '../public/programme.js'
+import { clinched, rankSeats } from '../public/programme.js'
 import { appetite } from './rivals.js'
 
 // The information desk can certify only a pattern of *revealed* play.
@@ -224,6 +224,15 @@ export function closeDesk(t) {
 // The raw engine and its opponent's dossier never reach the policy.
 export function prepareTable(t, m) {
   m.s.skill = 'expert'
+  if (m.s.id === 'bid') {
+    // Cuts seat the higher qualifier first. The series alternates seats,
+    // so its draw beneficiary must be found by seed, not by position.
+    if (t.phase === 'duel') m.s.drawSeat = 0
+    if (t.phase === 'final') {
+      const seed = clinched(t.draw.final, t.draw.leg)
+      if (seed) m.s.drawSeat = m.ids.indexOf(seat(t, seed).id)
+    }
+  }
   const prepared = m.ids.map((id) => {
     const a = t.members.find((p) => p.id === id)
     if (!a.resident || !t.draw.desk) return null

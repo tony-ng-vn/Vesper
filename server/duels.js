@@ -188,7 +188,9 @@ for (let [id, title, rules, n] of [
     },
     show(s, i) {
       let p = s.lots[s.round - 1]
+      const stakes = id === 'bid' && s.drawSeat != null ? (s.drawSeat === i ? 1 : -1) : 0
       return {
+        ...(stakes ? { stakes } : {}),
         ...(id === 'gems' ? { holdings: [...s.gems[i]] } : {}),
         hint:
           id === 'gems'
@@ -197,7 +199,9 @@ for (let [id, title, rules, n] of [
               ? 'Tile ' + (p + 1) + '  ·  You are ' + ['○', '●'][i]
               : id === 'bells'
                 ? 'Bell ' + s.round + '  ·  1 point'
-                : 'Lot value  ' + p,
+                : 'Lot value  ' +
+                  p +
+                  (stakes > 0 ? ' · Draw advances you' : stakes < 0 ? ' · Must win' : ''),
         prompt:
           id === 'bells'
             ? 'Your time ' + s.money[i] + 's  ·  Rival ' + s.money[1 - i] + 's'

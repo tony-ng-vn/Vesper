@@ -52,3 +52,12 @@ export function settleHeat(tables, teams = [], cover = []) {
   }
   return earned
 }
+
+// The higher qualifier wins ties on series points. Awarding the same point
+// to both players preserves their difference, so this also answers whether
+// a draw at the current table would decide the entire series.
+export function clinched([high, low], leg) {
+  const remaining = 2 * (3 - leg)
+  if (high.points - low.points >= remaining) return high.seed
+  if (low.points - high.points > remaining) return low.seed
+}
