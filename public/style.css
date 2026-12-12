@@ -2802,9 +2802,47 @@ footer {
 }
 @media (max-height: 550px) {
   #roomAccess {
-    max-height: calc(100dvh - 117px);
-    padding: 17px;
+    max-height: calc(100dvh - 150px);
+    padding: 14px;
     gap: 6px;
+  }
+  #roomAccess h2 {
+    font-size: 28px;
+    margin: 0;
+  }
+}
+@media (max-height: 550px) and (min-width: 530px) {
+  #roomAccess:has(button[data-do='sit'] ~ button[data-do='sit']) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: min(600px, 92vw);
+  }
+  #roomAccess > :not(button[data-do='sit']),
+  #roomAccess > button[data-do='sit']:nth-of-type(odd):not(:has(~ button[data-do='sit'])) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-height: 425px) and (min-width: 530px) {
+  #roomAccess:has(button[data-do='sit'] ~ button[data-do='sit']) {
+    gap: 4px;
+    padding: 9px;
+  }
+  #roomAccess:has(button[data-do='sit'] ~ button[data-do='sit']) h2 {
+    grid-area: 1 / 1;
+    font-size: 23px;
+  }
+  #roomAccess:has(button[data-do='sit'] ~ button[data-do='sit']) small {
+    grid-area: 1 / 2;
+    align-self: center;
+    text-align: right;
+  }
+  #roomAccess .row {
+    margin-top: 0;
+  }
+}
+@media (max-height: 425px) and (max-width: 700px) {
+  #roomAccess {
+    max-height: calc(100dvh - 126px);
   }
 }
 @media (max-height: 530px) and (min-width: 530px) {
