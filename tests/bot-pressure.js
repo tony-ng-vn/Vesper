@@ -1,15 +1,13 @@
 // Compare visible repetitive opponents on identical deals in both seat orders.
 // Each tactic uses only the public table and its own seat view.
+import { stream, options } from '../scripts/bot-tools.js'
 import assert from 'node:assert/strict'
 import { writeFileSync } from 'node:fs'
 import { start, active, bot, view, play } from '../server/games.js'
-const opt = Object.fromEntries(process.argv.slice(2).map((k) => k.slice(2).split('=')))
+const opt = options()
 const count = +(opt.trials || 64),
   seed = +(opt.seed || 975319)
-function stream(k) {
-  let state = seed ^ Math.imul(k + 1, 0xdeadbeef)
-  return () => ((state = (Math.imul(1664525, state) + 1013904223) | 0) >>> 0) / 4294967296
-}
+const random = (k) => stream(seed ^ Math.imul(k + 1, 0xdeadbeef))
 assert(Number.isSafeInteger(count) && count > 0 && Number.isSafeInteger(seed))
 const roster = ['Mara', 'Silas', 'Rook', 'Juno', 'Iris', 'Mercer', 'Noor', 'Edda']
 const tests = {
@@ -54,8 +52,8 @@ try {
           bids = []
         for (let j = 0; j < count; j++)
           for (let focus = 0; focus < 2; focus++) {
-            const deal = stream(7 * j),
-              own = stream(7 * j + 1)
+            const deal = random(7 * j),
+              own = random(7 * j + 1)
             Math.random = deal
             const names = [roster[j % 8], 'guest']
             const s = start(id, focus ? names.reverse() : names)

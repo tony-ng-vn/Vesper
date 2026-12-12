@@ -1,3 +1,4 @@
+import { atRoll } from './fixtures.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { start, view, bot, play } from '../server/games.js'
@@ -23,13 +24,9 @@ test('Morris changes formation when a flying rival keeps moving the same threat'
   assert.ok(play(repeat, 1, '48'))
   assert.ok(play(repeat, 1, '45'))
   assert.equal(stones(repeat), prior.replaceAll('0', '.'))
-  const random = Math.random
-  try {
-    Math.random = () => 0.5
+  atRoll(0.5, () => {
     assert.ok(play(s, 1, bot(s, 1, 'expert')))
     assert.ok(play(s, 1, bot(s, 1, 'expert')))
     assert.notEqual(stones(s), stones(repeat))
-  } finally {
-    Math.random = random
-  }
+  })
 })

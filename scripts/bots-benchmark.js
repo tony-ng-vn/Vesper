@@ -1,5 +1,6 @@
 // Local simulation only. The policy RNGs and the game's deals run on three
 // separate streams, so thinking harder never changes the next die or card.
+import { stream, options } from './bot-tools.js'
 import assert from 'node:assert/strict'
 import { writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
@@ -7,7 +8,7 @@ import { resolve } from 'node:path'
 import { start, view, play, catalog, active, pick } from '../server/games.js'
 import { decide } from '../server/bots.js'
 
-const args = Object.fromEntries(process.argv.slice(2).map((s) => s.replace(/^--/, '').split('=')))
+const args = options()
 const skill = args.skill ?? 'expert',
   rival = args.vs ?? 'relaxed',
   pairs = Number(args.pairs ?? 16)
@@ -23,13 +24,6 @@ const games = catalog().filter(
 assert.ok(games.length)
 const output = { skill, rival, pairs, seed, games: [] }
 const timings = []
-function stream(seed) {
-  let n = seed | 0
-  return () => {
-    n = (Math.imul(1664525, n) + 1013904223) | 0
-    return (n >>> 0) / 4294967296
-  }
-}
 const initialRandom = Math.random
 const now = () => performance.now() * 1000
 try {

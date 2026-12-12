@@ -1,6 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { active, start, bot, games } from '../server/games.js'
+import { decide } from '../server/bots.js'
+import { coach } from '../public/coach.js'
+import { lesson } from '../public/patterns.js'
+import { seeded, solveSeven } from './fixtures.js'
+import { active, start, view, catalog } from '../server/games.js'
 import {
   checkpoint,
   beginRecord,
@@ -22,27 +26,92 @@ function create(id, ids = ['a', 'b']) {
   m.record = beginRecord(m, users)
   return m
 }
-test('Every ruleset records actual legal moves and final outcomes', () => {
-  for (const id of Object.keys(games)) {
-    const m = create(id, ['a', 'bot1'])
-    const { s } = m
-    for (let j = 0; j < 750 && !s.over; j++) {
-      const i = active(s, 0) ? 0 : 1
-      const choice = id === 'seven' ? solveSeven(s) : bot(s, i)
-      assert.ok(recordMove(m, i, choice, i ? 'bot' : 'human'), id)
-      const step = m.record.events.at(-1)
-      assert.equal(step.seq, j + 1)
-      assert.ok(step.before.legal.includes(choice))
-    }
-    assert.ok(s.over, id)
-    const row = completeRecord('example', m, users)
-    const data = [...decisions(row)]
-    assert.ok(data.length && data.length === row.header.moves, id)
-    assert.equal(JSON.stringify(data).includes('PrivateName'), false)
-    assert.deepEqual(data[0].finalScore, s.score)
-    assert.equal(data[0].observation.pending, undefined)
+// The same complete legal trajectory checks policy purity, the training
+// export and both players’ reviews. The direct bot vs dealer differential
+// stays independent in dealer.test.js, including its random draws.
+const solved = new Set([
+  'relay',
+  'eclipse',
+  'maze',
+  'order',
+  'cipher',
+  'lock',
+  'tour',
+  'seven',
+  'route',
+  'constellation',
+])
+function checkReview(row, owner) {
+  const r = playerRecord(row, owner)
+  assert.deepEqual(
+    r.events,
+    row.body.events.filter((e) => e.seat === r.seat),
+    r.game,
+  )
+  const snapshot = JSON.stringify(r)
+  const id = r.game
+  for (const [index, event] of r.events.entries()) {
+    const tip = coach(r, event, index)
+    assert.equal(typeof tip, 'string', id)
+    assert.doesNotMatch(tip, /\b(?:undefined|Infinity|NaN)\b|[<>]|\[object/, id)
+    assert.ok(tip.length < 170, id + ' ' + tip)
+    const prefix = { ...r, events: r.events.slice(0, index + 1) }
+    assert.equal(tip, coach(prefix, event, index), id)
+    if (event.after?.answer !== undefined) assert.ok(lesson(id, event) || tip, id)
+    if (id === 'cube') assert.match(tip, /point/)
   }
-})
+  assert.equal(JSON.stringify(r), snapshot, id)
+}
+for (const level of ['relaxed', 'house', 'expert'])
+  test(level + ' · all games choose legal moves and preserve private reviews', () => {
+    const multiplayer = level === 'expert'
+    const players = multiplayer ? { a: { training: true }, b: { training: true } } : users
+    seeded(20261212, () => {
+      for (const { id } of catalog()) {
+        const s = start(id, ['PrivateName0', 'PrivateName1'])
+        s.skill = level
+        const m = { s, ids: ['a', multiplayer ? 'b' : 'bot1'], human: multiplayer }
+        m.record = beginRecord(m, players)
+        for (let j = 0; j < 650 && !s.over; j++) {
+          const i = active(s, 0) ? 0 : 1,
+            v = view(s, i)
+          const snapshot = JSON.stringify(s)
+          const choice = decide(v, level, s.recalled, id === 'pact' ? s.history : undefined)
+          assert.equal(JSON.stringify(s), snapshot, id)
+          assert.equal(v.skill, level)
+          if (!v.actions.some((a) => a.id === choice))
+            assert.fail(JSON.stringify([level, id, i, choice, v]))
+          const source = players[m.ids[i]] ? 'human' : 'bot'
+          assert.ok(recordMove(m, i, choice, source), id)
+          const event = m.record.events.at(-1)
+          assert.equal(event.seq, j + 1, id)
+          assert.equal(event.id, choice, id)
+          assert.deepEqual(
+            event.before.legal,
+            v.actions.map((a) => a.id),
+            id,
+          )
+        }
+        assert.ok(s.over, id)
+        if (id === 'cube' && level === 'expert') assert.equal(s.score[0], s.score[1])
+        if (solved.has(id)) assert.equal(s.winner, 0, id)
+        const row = completeRecord('example', m, players)
+        const data = [...decisions(row)]
+        assert.ok(data.length && data.length === row.header.moves, id)
+        assert.equal(JSON.stringify(data).includes('PrivateName'), false, id)
+        assert.deepEqual(data[0].finalScore, s.score, id)
+        for (const [index, sample] of data.entries()) {
+          const e = row.body.events[index]
+          assert.equal(sample.action, e.id, id)
+          assert.equal(sample.seat, e.seat, id)
+          assert.equal(sample.seq, e.seq, id)
+          for (const key of ['pending', 'names', 'answer', 'reveal'])
+            assert.ok(!(key in sample.observation), id)
+        }
+        for (const owner of m.ids) if (players[owner]) checkReview(row, owner)
+      }
+    })
+  })
 test('Sealed actions, participant access, duplicate rejection, opt-in and private hands', () => {
   const m = create('crown')
   assert.equal(recordMove(m, 0, '20', 'human'), false)
@@ -99,14 +168,6 @@ test('Long board history remains recoverable in a preview receipt', () => {
   assert.ok(blob.length < 60000, blob.length)
   assert.ok(vault.recover({ users: {}, matches: {}, seasons: {}, lobbies: {} }, p.token, blob))
 })
-function solveSeven(s) {
-  let target = seq49.map(
-    (k) => 1 + 7 * ((Math.floor(k / 7) + k - 3 + 7) % 7) + ((Math.floor(k / 7) + 2 * k + 1) % 7),
-  )
-  let j = target.findIndex((v, k) => s.b[k] !== v)
-  return String(s.first == null ? j : s.b.indexOf(target[j]))
-}
-const seq49 = Array.from({ length: 49 }, (_, i) => i)
 test('Preview checkpoints keep 1,024 decisions ordered across repeated server restarts', () => {
   let m = create('seven', ['a', 'bot1'])
   const p = { id: 'a', token: 'a'.repeat(48), match: 'session' }

@@ -1,10 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { active, bot, catalog, start } from '../server/games.js'
+import { start } from '../server/games.js'
 import { beginRecord, recordMove, completeRecord, playerRecord } from '../server/records.js'
 import { coach } from '../public/coach.js'
 import { poker, trio } from '../public/scoring.js'
-import { lesson } from '../public/patterns.js'
 function record(id, setup, moves) {
   const users = { one: {}, two: {} }
   const m = { s: start(id), ids: ['one', 'two'], human: true }
@@ -133,35 +132,6 @@ test('The coach evaluates the shown dice and cards without the unshown hand', ()
   )
   assert.match(note(claim), /your own dice/i)
 })
-test('Coach covers auction, quiz and board decisions without injecting markup or consulting later turns', () => {
-  const users = { north: {}, south: {} }
-  for (const { id } of catalog()) {
-    const m = { s: start(id), ids: ['north', 'south'], human: true }
-    m.record = beginRecord(m, users)
-    for (let j = 0; j < 700 && !m.s.over; j++) {
-      const i = active(m.s, 0) ? 0 : 1
-      assert.ok(recordMove(m, i, bot(m.s, i, 'expert'), 'human'), id)
-    }
-    assert.ok(m.s.over, id)
-    const row = completeRecord(id, m, users)
-    for (const owner of m.ids) {
-      const r = playerRecord(row, owner)
-      const snapshot = JSON.stringify(r)
-      for (let i = 0; i < r.events.length; i++) {
-        const e = r.events[i]
-        const tip = note(r, i)
-        assert.equal(typeof tip, 'string', id)
-        assert.doesNotMatch(tip, /\b(?:undefined|Infinity|NaN)\b|[<>]|\[object/, id)
-        assert.ok(tip.length < 170, id + ' ' + tip)
-        assert.equal(tip, coach({ ...r, events: r.events.slice(0, i + 1) }, e, i), id)
-        if (e.after?.answer !== undefined) assert.ok(lesson(id, e) || tip, id)
-        if (id === 'cube') assert.match(tip, /point/)
-      }
-      assert.equal(JSON.stringify(r), snapshot, id)
-    }
-  }
-})
-
 test('Shared ranks order ace-low straights, kickers and triples consistently', () => {
   const hand = (cards) =>
     poker(

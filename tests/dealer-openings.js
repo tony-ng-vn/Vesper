@@ -1,25 +1,21 @@
 // Repeat an untouched public position with every hidden lantern location.
 // Time only a complete server bot call (includes the seat projection).
+import { cpu, stream, options } from '../scripts/bot-tools.js'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { bot, start } from '../server/games.js'
-const opt = Object.fromEntries(process.argv.slice(2).map((x) => x.slice(2).split('=')))
+const opt = options()
 const seed = +(opt.seed || 771),
   trials = +(opt.trials || 11),
   count = 36 * +(opt.repeats || 20)
 assert(Number.isSafeInteger(seed) && trials > 0 && count > 0)
-const cpu = () => {
-  const { user, system } = process.threadCpuUsage()
-  return user + system
-}
 const original = Math.random
-let state = seed
 const samples = []
 const digest = createHash('sha256')
 const played = new Set()
 try {
-  Math.random = () => ((state = (Math.imul(state, 1664525) + 1013904223) | 0) >>> 0) / 4294967296
+  Math.random = stream(seed)
   const states = Array.from({ length: 36 }, (_, target) => ({ ...start('hunt'), target }))
   const choices = new Array(count)
   for (let t = -2; t < trials; t++) {

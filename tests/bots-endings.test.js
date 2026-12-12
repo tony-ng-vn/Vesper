@@ -2,16 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { start, play, view, bot } from '../server/games.js'
 import { tempo, training } from '../server/bots-tempo.js'
-
-function atRoll(u, action) {
-  const old = Math.random
-  try {
-    Math.random = () => u
-    return action()
-  } finally {
-    Math.random = old
-  }
-}
+import { atRoll } from './fixtures.js'
 
 test('The Procession has the same complete distribution against an unseen shuffle even after adaptive reveals', () => {
   // Derive the payoff from legal play, including consecutive undercuts.

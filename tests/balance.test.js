@@ -3,16 +3,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { start, view, play, bot } from '../server/games.js'
 import { decide } from '../server/bots.js'
+import { atRoll } from './fixtures.js'
 
-function roll(x, fn) {
-  const old = Math.random
-  try {
-    Math.random = () => x
-    return fn()
-  } finally {
-    Math.random = old
-  }
-}
 function move(s, k) {
   assert(play(s, s.turn, String(k)), s.id + ' ' + k)
 }
@@ -37,7 +29,7 @@ test('Bagh-Chal records public destinations only and takes a fifth goat immediat
   const snapshot = JSON.stringify(s)
   for (const r of [0, 0.31, 0.99]) {
     const resumed = JSON.parse(snapshot)
-    const choose = () => roll(r, () => bot(resumed, 1, 'expert'))
+    const choose = () => atRoll(r, () => bot(resumed, 1, 'expert'))
     assert.equal(choose(), '0')
     move(resumed, 0)
     assert.equal(choose(), '2')
@@ -71,11 +63,11 @@ test('Public movement memory stays bounded and survives saving between piece and
 test('Covenant residents can open both ways and protect a one-betrayal lead', () => {
   const s = start('pact', ['Mara', 'Noor'])
   assert.equal(
-    roll(0.01, () => bot(s, 0, 'expert')),
+    atRoll(0.01, () => bot(s, 0, 'expert')),
     '1',
   )
   assert.equal(
-    roll(0.99, () => bot(s, 0, 'expert')),
+    atRoll(0.99, () => bot(s, 0, 'expert')),
     '0',
   )
   sealed(s, [1, 0])
@@ -94,7 +86,7 @@ test('A truthful winning final witness claim cannot turn into an unnecessary gam
     s.round = 6
     s.h = [[9], [value]]
     s.score = [Math.min(8, value) - 1, 0]
-    const action = roll(0.01, () => bot(s, 1, 'expert'))
+    const action = atRoll(0.01, () => bot(s, 1, 'expert'))
     assert.equal(action, String(value))
     move(s, action)
     for (const response of ['check', 'trust']) {
@@ -111,7 +103,7 @@ test('Oracle uses balanced visible questions and guesses when only three possibi
   for (let n = 4; n <= 24; n++) {
     s.possible[0] = Array.from({ length: n }, (_, i) => i + 1)
     for (const r of [0.01, 0.3, 0.66, 0.99]) {
-      const action = roll(r, () => bot(s, 0, 'expert'))
+      const action = atRoll(r, () => bot(s, 0, 'expert'))
       assert.match(action, /^q[0-3]$/)
       if (n === 24) alternatives.add(action)
       const next = structuredClone(s)
@@ -144,7 +136,7 @@ test('Gold Standard saves a complete collection for the three unopposed colours'
   for (let i = 0; i < 3; i++) sealed(s, [0, 4])
   assert.deepEqual(s.coins, [12, 0])
   for (let i = 0; i < 3; i++) {
-    const action = roll(0.5, () => bot(s, 0, 'expert'))
+    const action = atRoll(0.5, () => bot(s, 0, 'expert'))
     assert.equal(action, '1')
     sealed(s, [action, 0])
   }
