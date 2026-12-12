@@ -1,0 +1,160 @@
+// Run against a disposable server. Interact only through physical controls
+// and accessible screens. Reject stuck turns even when the DOM is healthy.
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright-core'
+
+const root = 'http://127.0.0.1:' + (process.env.PORT || 3000)
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME || '/usr/bin/chromium',
+  args: [
+    '--no-sandbox',
+    ...(process.env.WORLD
+      ? ['--enable-unsafe-swiftshader', '--use-angle=swiftshader']
+      : ['--disable-gpu', '--disable-webgl']),
+  ],
+})
+const p = await browser.newPage({
+  viewport: { width: +process.env.WIDTH || 393, height: +process.env.HEIGHT || 852 },
+  reducedMotion: 'reduce',
+})
+p.setDefaultTimeout(60000)
+const problems = []
+p.on('pageerror', (e) => {
+  problems.push(e.message)
+  console.error(e)
+})
+const press = (selector) => p.locator(selector).first().click()
+const shot = async (name) => {
+  if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/' + name + '.png' })
+}
+const fit = async () => {
+  await p.evaluate(() => document.fonts.ready)
+  const issues = await p
+    .locator('#modal>.panel, .xii-tabs, .xii-page, .xii-foot')
+    .evaluateAll((areas) =>
+      areas
+        .filter((element) => element.scrollWidth > element.clientWidth + 2)
+        .map((element) => [element.className, element.clientWidth, element.scrollWidth]),
+    )
+  assert.deepEqual(issues, [])
+}
+try {
+  const requests = []
+  p.on('request', (r) => {
+    if (/\/(twelve\.(css|js)|programme\.js)$/.test(r.url())) requests.push(r.url())
+  })
+  await p.goto(root)
+  await p.waitForSelector('#loading[hidden]', { state: 'attached' })
+  if (!process.env.WORLD) await press('#roomAccess [data-v=crown]')
+  else await p.keyboard.press('e')
+  await p.waitForSelector('[data-do=twelveSetup]')
+  assert.equal(requests.length, 0)
+  await fit()
+  await shot('crown-invitation')
+  await press('[data-do=twelveSetup]')
+  const edition = String(process.env.EDITION || 2)
+  await press('[data-do=twelveEdition][data-v="' + edition + '"]')
+  await p.waitForSelector('[data-do=twelveEdition][aria-pressed=true][data-v="' + edition + '"]')
+  await fit()
+  await shot('invitation')
+  await press('.xii-game[data-v=crown]')
+  await p.waitForSelector('.vp-close')
+  await shot('film')
+  await press('.vp-close')
+  await press('[data-do=twelveCreate][data-v=practice]')
+  let stages = 0,
+    turns = 0,
+    meets = 0
+  while (stages < 12) {
+    await p.waitForSelector('.xii-foot [data-do=ready]:enabled, .xii-foot [data-do=end]')
+    await fit()
+    const done = await p.locator('.xii-foot [data-do=end]').count()
+    console.log('Programme', await p.locator('#modal h2').first().innerText())
+    await shot(done ? 'winner' : 'round-' + stages)
+    if (done) break
+    if (stages === 0) {
+      for (const tab of ['standings', 'rules', 'today']) {
+        await press('.xii-tabs [data-v=' + tab + ']')
+        await fit()
+        await shot(tab)
+      }
+    }
+    if (await p.locator('.xii-tabs [data-v=offers]').count()) {
+      await press('.xii-tabs [data-v=offers]')
+      await fit()
+      await shot('offers-' + stages)
+      const offer = p.locator('[data-do=twelveAccept], [data-do=twelvePropose]').first()
+      if (await offer.count()) {
+        const { verb, val } = await offer.evaluate((a) => ({ verb: a.dataset.do, val: a.dataset.v }))
+        await offer.click()
+        await p.waitForSelector('[data-do="' + verb + '"][data-v="' + val + '"]', { state: 'detached' })
+        await shot('terms-' + stages)
+      }
+      await press('.xii-tabs [data-v=today]')
+    }
+    // A fully automated cut can return straight to the next round. Its
+    // heading and fresh sheet identify that transition without a timer.
+    const prior = await p.locator('.xii-tabs').getAttribute('data-sheet')
+    await press('[data-do=ready]')
+    stages++
+    await p.waitForFunction(
+      (before) => document.querySelector('.xii-tabs')?.dataset.sheet !== before,
+      prior,
+    )
+    if (await p.locator('.xii-tabs').count()) continue
+    for (let action = 0; ; action++) {
+      assert.ok(action < 350, 'Unbounded turn')
+      const live = p
+        .locator(
+          '[data-do=act]:visible:enabled, [data-do=dismiss]:visible:enabled, .xii-foot [data-do=ready]:enabled, .xii-foot [data-do=end]',
+        )
+        .first()
+      await live.waitFor()
+      const verb = await live.getAttribute('data-do')
+      if (verb === 'ready' || verb === 'end') break
+      if (verb === 'dismiss') {
+        await shot('settled-' + stages)
+        await live.click()
+        meets++
+        break
+      }
+      if (!action) await shot('table-' + stages)
+      const card = await live.elementHandle()
+      await live.click()
+      turns++
+      // The last seal can advance directly into the next hand. Wait for
+      // this card to retire, even when the others remain actionable.
+      await p.waitForFunction((old) => !old.isConnected || old.disabled, card)
+      if (turns === 1) {
+        await p.reload()
+        await p.waitForSelector('#loading[hidden]', { state: 'attached' })
+        await shot('rejoined')
+      }
+      await card.dispose()
+    }
+  }
+  assert.ok(stages === 10 || stages === 11)
+  assert.ok(meets >= 3 && turns >= 9)
+  await press('.xii-foot [data-do=end]')
+  await p.waitForSelector('#hud:visible')
+  await p.reload()
+  await p.waitForSelector('#loading[hidden]', { state: 'attached' })
+  await press('#profile')
+  await press('[data-do=twelveBook]')
+  await p.waitForSelector('.xii-jump')
+  await fit()
+  assert.equal(await p.locator('.xii-jump option').count(), stages)
+  await shot('chronicle')
+  await p.selectOption('.xii-jump', '0')
+  await press('[data-do=twelveRecord]')
+  await p.waitForSelector('.review-nav')
+  await shot('review')
+  assert.deepEqual(problems, [])
+  console.log(JSON.stringify({ stages, meets, turns, edition }))
+} catch (error) {
+  console.error((await p.locator('body').innerText()).slice(-850))
+  await shot('failure')
+  throw error
+} finally {
+  await browser.close()
+}
