@@ -1,3 +1,4 @@
+import { createDelivery } from './stream.js'
 import {guestStyles} from '../public/wardrobe.js'
 import {
   checkpoint,
@@ -960,6 +961,7 @@ export function attach(io, { store, vault } = {}) {
   if (process.env.DATABASE_URL) return attachDatabase(io, house, emptyHouse)
   const db = store?.data ?? emptyHouse()
   const pending = []
+  const deliver = createDelivery()
   const h = house(db, new Map(), vault)
   function flush() {
     // Commit before a player ever sees confirmation of a move.
@@ -974,7 +976,7 @@ export function attach(io, { store, vault } = {}) {
   io.on('connection', (socket) => {
     const peer = {
       emit: (e, v) =>
-        pending.push(() => (e === 'replaced' ? socket.disconnect(true) : socket.emit(e, v))),
+        pending.push(() => (e === 'replaced' ? socket.disconnect(true) : deliver(socket, e, v))),
     }
     h.connect(peer, socket.handshake.auth)
     flush()

@@ -1,3 +1,4 @@
+import { onStream, wire } from './stream.js'
 import { guestStyles } from './wardrobe.js'
 import { createHouseLife, mark } from './rituals.js'
 import { placeById } from './life.js'
@@ -168,6 +169,7 @@ const games = {},
 const hosted = document.documentElement.dataset.host === 'vercel'
 const socket = io({
   auth: {
+    wire,
     token: session.vesper || local.vesper,
     receipt: session.vesper ? session.vesperReceipt : local.vesperReceipt,
   },
@@ -2500,7 +2502,8 @@ socket.on('welcome', ({ token, catalog, feed }) => {
   renderChat()
   prevLoc = ''
 })
-socket.on('people', (a) => {
+onStream(socket, (event, data) => (event === 'people' ? receivePeople(data) : receiveState(data)))
+function receivePeople(a) {
   life.peers(list, a)
   const chairsChanged = list.map((g) => g.rest).join() !== a.map((g) => g.rest).join()
   list = a
@@ -2508,7 +2511,7 @@ socket.on('people', (a) => {
   if (mode === 'lobby') inviteList()
   socialStamp = a.map((p) => [p.id, p.x, p.z, p.name, p.playing, p.rest, p.motion?.at].join()).join('|')
   people(a.filter((p) => p.id !== data.me?.id))
-})
+}
 socket.on('notice', toast)
 socket.on('chat', (m) => {
   chat.push(m)
@@ -2527,7 +2530,7 @@ socket.on('disconnect', (reason) => {
       if (!socket.connected) toast('Reconnecting…')
     }, 1250)
 })
-socket.on('state', (s) => {
+function receiveState(s) {
   const restored = !synchronized
   synchronized = true
   if (Number.isFinite(s.now)) serverOffset = s.now - Date.now()
@@ -2640,7 +2643,7 @@ socket.on('state', (s) => {
   )
     close()
   else if (mode === 'social' && !$('#join input:focus')) social()
-})
+}
 const keyAlias = { ArrowUp: 'KeyW', ArrowDown: 'KeyS', ArrowLeft: 'KeyA', ArrowRight: 'KeyD' }
 window.onkeydown = (e) => {
   if (!data.me || film.open || e.defaultPrevented || e.altKey || e.metaKey || e.ctrlKey) return

@@ -25,7 +25,8 @@ async function open(width, height) {
         (await res.text()) +
         `
        window.checkedVenues=new Map()
-       socket.on('state', s=>{
+       onStream(socket, (label, s)=>{
+         if(label !== 'state') return
          if(s.match && s.season) {
            const id=s.match.id
            const where=roomAt(me.x,me.z)?.id
