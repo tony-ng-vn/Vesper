@@ -4122,6 +4122,20 @@ function step(dt, free, open) {
 // Reuse one linear scene buffer. Depth samples around the pixel darken nearby
 // creases at two physical scales, with a tight filter to soften stair steps.
 let plate, postScene, postCamera, postMaterial, backdrop, compositor, screen
+const screenVertex = `varying vec2 st;
+     void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`
+// A guest can start in Performance before the lighting pass has ever run.
+function displayPass(material) {
+  if (!screen) {
+    postScene = new T.Scene()
+    postCamera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
+    screen = new T.Mesh(new T.PlaneGeometry(2, 2), material)
+    screen.frustumCulled = false
+    postScene.add(screen)
+  } else screen.material = material
+  renderer.render(postScene, postCamera)
+}
+
 // Actors walk in front of, behind and between props. Cache both colour and
 // depth after the final room lighting pass. Never bake a moving guest into it.
 // The cached image already contains full lighting and contact shading.
@@ -4190,7 +4204,7 @@ function resolvePortrait() {
     actorDepth = new T.ShaderMaterial({
       uniforms: { ...compositor.uniforms, windowMap },
       depthFunc: T.AlwaysDepth,
-      vertexShader: postMaterial.vertexShader,
+      vertexShader: screenVertex,
       fragmentShader: `uniform sampler2D image,sceneDepth;
       uniform vec4 windowMap;
       varying vec2 st;
@@ -4208,7 +4222,7 @@ function resolvePortrait() {
       uniforms: { image: { value: portrait.texture }, windowMap: { value: new T.Vector4() } },
       depthTest: false,
       depthWrite: false,
-      vertexShader: postMaterial.vertexShader,
+      vertexShader: screenVertex,
       fragmentShader: `uniform sampler2D image;uniform vec4 windowMap;
       varying vec2 st;
       void main(){
@@ -4246,16 +4260,14 @@ function resolvePortrait() {
   portrait.scissor.copy(portrait.viewport)
   portrait.scissorTest = true
   renderer.setRenderTarget(portrait)
-  screen.material = actorDepth
-  renderer.render(postScene, postCamera)
+  displayPass(actorDepth)
   renderer.autoClear = false
   if (dust?.visible) dust.material.uniforms.pixels.value = 2 * renderer.domElement.height
   renderer.render(cast, actorLens)
   renderer.setRenderTarget(null)
   const ratio = renderer.getPixelRatio()
   renderer.setViewport(x / ratio, y / ratio, width / ratio, height / ratio)
-  screen.material = actorCopy
-  renderer.render(postScene, postCamera)
+  displayPass(actorCopy)
   renderer.setViewport(0, 0, innerWidth, innerHeight)
   renderer.autoClear = true
 }
@@ -4328,10 +4340,7 @@ function composeActors(cached) {
   air(oldRoom)
   updateEmbers?.(oldRoom, castSeconds, !inMotion && quality !== 'speed' && !reduced.matches)
   if (waterFeature && !oldRoom) waterFeature.fountain.visible = false
-  if (cached) {
-    screen.material = compositor
-    renderer.render(postScene, postCamera)
-  }
+  if (cached) displayPass(compositor)
   renderer.autoClear = false
   renderer.render(cast, cam)
   renderer.autoClear = true
@@ -4359,7 +4368,7 @@ function panView(key, open) {
         zMap: { value: panorama.depthTexture },
         rays: { value: rays },
       },
-      vertexShader: postMaterial.vertexShader,
+      vertexShader: screenVertex,
       depthFunc: T.AlwaysDepth,
       fragmentShader: `uniform sampler2D image,zMap;
         uniform mat4 rays;
@@ -4405,8 +4414,7 @@ function panView(key, open) {
     updateRays()
     lensKey = key
   }
-  screen.material = rayMaterial
-  renderer.render(postScene, postCamera)
+  displayPass(rayMaterial)
   composeActors(false)
 }
 function photograph(enabled) {
@@ -4437,8 +4445,7 @@ function photograph(enabled) {
       },
       depthWrite: false,
       depthTest: false,
-      vertexShader: `varying vec2 st;
-     void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+      vertexShader: screenVertex,
       fragmentShader: `
    varying vec2 st;
    uniform sampler2D beauty,depth;
@@ -4514,8 +4521,6 @@ function photograph(enabled) {
      #include <colorspace_fragment>
    }`,
     })
-    postScene = new T.Scene()
-    postCamera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
     backdrop = new T.WebGLRenderTarget(2, 2, { colorSpace: T.SRGBColorSpace, depthBuffer: false })
     compositor = new T.ShaderMaterial({
       uniforms: {
@@ -4525,7 +4530,7 @@ function photograph(enabled) {
       depthFunc: T.AlwaysDepth,
       depthWrite: true,
       depthTest: true,
-      vertexShader: postMaterial.vertexShader,
+      vertexShader: screenVertex,
       fragmentShader: `uniform sampler2D image,sceneDepth;
       varying vec2 st;
       void main(){
@@ -4534,9 +4539,6 @@ function photograph(enabled) {
         #include <colorspace_fragment>
       }`,
     })
-    screen = new T.Mesh(new T.PlaneGeometry(2, 2), postMaterial)
-    screen.frustumCulled = false
-    postScene.add(screen)
   }
   renderer.getDrawingBufferSize(viewport.value)
   const samples = quality === 'print' || (software && quality !== 'fine') ? 0 : 4
@@ -4560,8 +4562,7 @@ function photograph(enabled) {
   } else light.set(0, 0, 0)
   backdrop.setSize(viewport.value.x, viewport.value.y)
   renderer.setRenderTarget(backdrop)
-  screen.material = postMaterial
-  renderer.render(postScene, postCamera)
+  displayPass(postMaterial)
   renderer.setRenderTarget(null)
   composeActors(true)
 }
@@ -4750,15 +4751,13 @@ export function init(canvas, hooks, device = {}) {
     previousYaw = me.yaw
     previousPitch = me.pitch
     if (turn > 0.145) fastUntil = now + 125
-    // On slower devices budget travel separately from the resting view.
-    // Three consecutive long moving frames establish sustained pressure.
+    // Budget idle animation after sustained pressure. Changing the buffer or
+    // swapping lighting while turning made even stationary edges pulse.
     if (moving && !paused && quality === 'auto' && !software) {
       pressure = dt > 0.043 ? pressure + 1 : 0
       if (pressure >= 3) backoffUntil = now + 1900
     } else pressure = 0
     const adaptive = quality === 'auto' && !software && now < backoffUntil
-    const economical =
-      quality === 'speed' || quality === 'print' || (software && quality === 'auto') || adaptive
     const guests = paused
       ? previousCast
       : [...figures.values()]
@@ -4805,27 +4804,14 @@ export function init(canvas, hooks, device = {}) {
     ) {
       renderer.info.reset()
       if (recapture || inMotion || quality === 'speed') {
-        if (moving && economical && !paused) settle = now + 145
-        if (!economical || paused || now >= settle) settle = 0
-        // Keep the same materials, details, reflection and exposure when
-        // an integrated GPU misses its budget. Only raster scale can change.
-        inMotion = !!settle && !adaptive
-        const pan =
-          inMotion &&
-          (quality === 'auto' || quality === 'print') &&
-          eyePoint === viewpoint &&
-          now >= fastUntil &&
-          !adaptive &&
-          !!postMaterial
-        const ratio = settle
-          ? Math.min(
-              (quality === 'speed' ? 528 : adaptive ? 1280 : pan ? 824 : 644) / innerWidth,
-              1,
-              Math.sqrt(
-                (quality === 'speed' ? 178000 : adaptive ? 960000 : pan ? 425000 : 260000) /
-                  (innerWidth * innerHeight),
-              ),
-            )
+        // Only Performance opts in to lower detail and reprojected turns.
+        if (quality !== 'speed' || paused) settle = 0
+        else if (moving) settle = now + 145
+        else if (now >= settle) settle = 0
+        inMotion = !!settle
+        const pan = inMotion && eyePoint === viewpoint && now >= fastUntil
+        const ratio = inMotion
+          ? Math.min(528 / innerWidth, 1, Math.sqrt(178000 / (innerWidth * innerHeight)))
           : Math.min(
               devicePixelRatio,
               quality === 'print' ? 3 : quality === 'fine' ? 2 : 1.55,
@@ -4883,7 +4869,7 @@ export function init(canvas, hooks, device = {}) {
       castDirty = false
       handFrame = handKey
       previousCast = guests
-      idle = now + (software ? (quality === 'print' ? 380 : water ? 108 : 145) : 42)
+      idle = now + (software ? (quality === 'print' ? 380 : water ? 108 : 145) : adaptive ? 60 : 42)
     }
     hooks.paint(now, roomAt(me.x, me.z), pose, cam.rotation.y, castMoved)
     requestAnimationFrame(frame)
