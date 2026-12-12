@@ -147,10 +147,11 @@ let reflector, reflectionCam, gardenSky, gardenLeaves, waterFeature
 const sunlight = { value: null }
 function scan(name, baked = false, owner = null) {
   // Keep the same sampler binding if a CDN request needs a retry.
-  const track = !owner?.warm
-  if (track) pendingMaps++
+  if (owner) owner.pendingImages++
+  if (!owner?.warm) pendingMaps++
   const done = () => {
-    if (track) pendingMaps--
+    if (owner) owner.pendingImages--
+    if (!owner?.warm) pendingMaps--
     if (!owner || (!owner.closed && !owner.warm && built[owner.id]?.visible)) renderVersion++
   }
   const texture = sampler.load('/materials/' + name, done, undefined, () => {
@@ -227,8 +228,16 @@ function reflectedWorld(detailed) {
 }
 // Fast motion path for integrated GPUs and software WebGL. Keep the same
 // directional lighting, room tint and baked shadows as the full shader.
+// Three's empty RGBA texture is transparent black. While the room RGB
+// shadow atlas streams, keep the directional light and floor reflections.
+const floorLight = `
+ vec3 floorLight(vec2 uv){
+   vec4 sampleLight=texture2D(baked,uv);
+   return mix(vec3(199.,150.,105.)/255.,sampleLight.rgb,sampleLight.a);
+ }`
 const motionShader = `
  uniform sampler2D baked,ashlar,tiles,oak,parquet,ground;
+ ${floorLight}
  uniform float wooden,hall,chill,station;
  uniform mat4 modelMatrix;
  varying vec3 p,normalLocal,base;
@@ -257,7 +266,7 @@ const motionShader = `
   }else if(kind<2.5){
     col*=texture2D(oak,uv*vec2(.66,1.35)).g*2.86;
   }else if(kind>4.5){
-    vec3 bake=texture2D(baked,st).rgb;
+    vec3 bake=floorLight(st);
     if(wooden>.5)col=pow(texture2D(parquet,uv/5.1).rgb,vec3(2.12));
     else {
       vec3 art=texture2D(ground,st).rgb;
@@ -316,6 +325,7 @@ const worldShader = {
   fragmentShader: `
  uniform mat4 modelMatrix;
  uniform sampler2D noiseTex,ground,ashlar,ashlarNR,bronzeNR,oak,tiles,tilesNR,marble,velvetNR,parquet,baked,mirror,feltLight,sunlight,traffic;
+ ${floorLight}
  uniform float chill,hall,wooden,mirrorPass,clarity,daylight,station,rawLight;
  ${finishCurve}
  // Isotropic GGX with height-correlated Smith masking and Schlick Fresnel.
@@ -508,7 +518,7 @@ const worldShader = {
       vec2 st=uv/5.95;
       float wear=texture2D(noiseTex,vec2(.061*uv.x+.019*uv.y,.074*uv.y)).r;
       float polish=(1.-smoothstep(1.3,3.8,u))*(1.-wooden*.47);
-      bake=texture2D(baked,floorUV).rgb;
+      bake=floorLight(floorUV);
       vec3 map;
       if(wooden>.5){
         // Herringbone relief follows its own joints instead of the granite grid.
@@ -3224,7 +3234,7 @@ const roomLimit = globalThis.navigator?.deviceMemory <= 4 ? 6 : 9
 let roomClock = 0,
   cacheChanged = false
 function mapSet(id, warm) {
-  const owner = { id, warm, closed: false }
+  const owner = { id, warm, closed: false, pendingImages: 0 }
   owner.traffic = wearMaps.has(id) ? scan('wear/' + id + '.webp', true, owner) : null
   owner.baked = scan(id + '-bake.png', true, owner)
   owner.bounce = bouncedLight(id, owner)
@@ -3262,6 +3272,8 @@ function prepare(r) {
 function claimMaps(id) {
   const owner = arrivals.get(id) ?? mapSet(id, false)
   arrivals.delete(id)
+  // A speculative request starts counting only when its room is claimed.
+  if (owner.warm) pendingMaps += owner.pendingImages
   owner.warm = false
   return owner
 }

@@ -318,6 +318,18 @@ async function checkPrefetch(file) {
 }
 
 const file = process.env.WORLD || 'public/world.js'
+// Reserved maps can still be in flight when the player reaches the room.
+// Only the claimed destination contributes to the first-frame wait.
+{
+  const first = house(file)
+  const room = plan.room('cards')
+  first.warm(room)
+  assert.equal(first.waiting, 0)
+  first.single(room)
+  assert.equal(first.waiting, 4, 'three room textures and the lighting job')
+  await first.ready()
+  assert.equal(first.waiting, 0)
+}
 await checkPrefetch(file)
 await checkFallback(file)
 const world = house(file)
