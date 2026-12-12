@@ -1,3 +1,4 @@
+import { oracleTests } from '../public/patterns.js'
 // Additional rooms use the same server-authoritative contract as the central arena.
 import { register, seq, pick, shuffle, dice, act, sum, grid, finish, note } from './engine.js'
 const arr = (n) => seq(n, (i) => i + 1)
@@ -121,15 +122,7 @@ register(
       s.possible = seq(2, () => arr(24))
       s.notes = [[], []]
     },
-    tests(n) {
-      let x = n[Math.floor((n.length - 1) / 2)]
-      return [
-        ['At most ' + x, (k) => k <= x],
-        ['Even', (k) => k % 2 === 0],
-        ['Multiple of 3', (k) => k % 3 === 0],
-        ['Prime', (k) => [2, 3, 5, 7, 11, 13, 17, 19, 23].includes(k)],
-      ]
-    },
+    tests: oracleTests,
     view(s, i) {
       let options = s.possible[i]
       return {

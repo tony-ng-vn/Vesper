@@ -1,6 +1,7 @@
 // Deliberate boundary: a table policy accepts a seat view and remembered
 // public play. No policy receives the engine state, a hidden answer key,
 // a pending rival move, an opponent's private cards, or the shuffle.
+import { seenTiles } from '../public/patterns.js'
 import { choose, numbers, movementMemory } from './bots-common.js'
 import { duel } from './bots-duels.js'
 import { board } from './bots-boards.js'
@@ -36,6 +37,9 @@ export function recall(s, i, id, shown, reveal) {
       prior.push(move)
       if (prior.length > 12) prior.shift()
     }
+  } else if (s.id === 'pairs' && shown.cells.some((c) => c.lit)) {
+    // A maximum of sixteen public coordinates. Never inspect the face-down board.
+    s.recalled = [...seenTiles(s.log, s.recalled)]
   } else if (s.id === 'blind' || s.id === 'orbit') {
     ;(s.recalled ??= []).push([+id, s.id === 'blind' ? i : +shown.cells[+id].text])
   } else if (s.id === 'claim' && (id === 'check' || id === 'trust')) {
@@ -89,6 +93,10 @@ function mayImprovise(v) {
       )
     case 'claim':
       return v.round !== 6
+    case 'hunt':
+    case 'oracle':
+    case 'pairs':
+    case 'stock':
     case 'doubt':
       return false
     case 'dice':

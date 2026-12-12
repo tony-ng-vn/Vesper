@@ -1,6 +1,6 @@
 // All arithmetic and memory tests start from the displayed problem, not the
 // engine's answer, solution bits, private number or randomized code.
-import { lineTotals } from '../public/patterns.js'
+import { lineTotals, seenTiles, oracleTests } from '../public/patterns.js'
 import { best, choose, ids, numbers, range, sum, tiles } from './bots-common.js'
 const countries = new Intl.DisplayNames('en', { type: 'region' })
 function flagName(glyph) {
@@ -73,13 +73,9 @@ function question(v, ctx) {
   const others = v.actions.map((a) => a.id).filter((k) => k !== target)
   return Number.isFinite(+target) ? best(others, (k) => -Math.abs(+k - target), 2.5) : choose(others)
 }
-function pairs(v, { expert }) {
+function pairs(v, { expert, relaxed, prior }) {
   const allowed = ids(v)
-  const seen = new Map()
-  for (const line of v.log.slice(0, expert ? 6 : 4)) {
-    for (const [, x, y, mark] of line.matchAll(/([A-D])([1-4]) (\S+)/gu))
-      seen.set(x.charCodeAt(0) - 65 + 4 * (y - 1), mark)
-  }
+  const seen = expert ? seenTiles(v.log, prior) : seenTiles(v.log.slice(0, relaxed ? 2 : 5))
   const shown = v.cells.find((c) => c.lit)
   const mate = allowed.find(
     (k) =>
@@ -91,8 +87,7 @@ function pairs(v, { expert }) {
   return mate ?? choose(allowed.filter((k) => !seen.has(k))) ?? choose(allowed)
 }
 
-const taxi = (a, b, n) =>
-  Math.abs((a % n) - (b % n)) + Math.abs(Math.floor(a / n) - Math.floor(b / n))
+const taxi = (a, b, n) => Math.abs((a % n) - (b % n)) + Math.abs(Math.floor(a / n) - Math.floor(b / n))
 const distances = range(36).map((a) => range(36).map((b) => taxi(a, b, 6)))
 // An untouched board has exactly the same distance tree for every hidden
 // target. Reuse its scores only. Each seat still breaks ties afresh.
@@ -317,15 +312,11 @@ export function puzzle(v, ctx) {
       if (possible.length <= (ctx.expert ? 3 : 2) || v.round >= 23) return choose(possible)
       // Different questions can give equally informative partitions. Use
       // the seat's candidate list, never either player's private number.
-      const tests = [
-        (k) => k <= possible[Math.floor((possible.length - 1) / 2)],
-        (k) => k % 2 === 0,
-        (k) => k % 3 === 0,
-        (k) => [2, 3, 5, 7, 11, 13, 17, 19, 23].includes(k),
-      ]
-      const available = range(4).filter(
-        (j) => Math.abs(2 * possible.filter(tests[j]).length - possible.length) <= 1,
-      )
+      const tests = oracleTests(possible)
+      const available = range(4).filter((j) => {
+        const yes = possible.filter(tests[j][1]).length
+        return ctx.relaxed ? yes > 0 && yes < possible.length : Math.abs(2 * yes - possible.length) <= 1
+      })
       return 'q' + choose(available)
     }
     case 'formula':

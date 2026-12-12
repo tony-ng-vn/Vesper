@@ -321,6 +321,37 @@ function bound(v, { prior, expert }) {
     if (m[v.seat] < m[1 - v.seat])
       them[lots[i + v.round - 1 - prior.length][0]] += lots[i + v.round - 1 - prior.length][1]
   })
+  // A rival who repeatedly bids zero or one is often buying a cheap
+  // set. Model the continuation using only bids that have already
+  // resolved. Hedge against a change of plan unless the rival is broke.
+  const habit = prior.at(-1)?.[1 - v.seat]
+  const steady =
+    prior.length >= 2 &&
+    habit <= 1 &&
+    prior.every((row) => row[1 - v.seat] === habit) &&
+    prior.some((row) => row[v.seat] > habit)
+  if ((!rival || (steady && Math.random() < (expert ? 0.84 : 0.6))) && prior.length === v.round - 1) {
+    function forecast(k, cash, other) {
+      if (k === lots.length) return cash - other + 2 * (Math.min(...us) - Math.min(...them))
+      const [colour, amount] = lots[k]
+      const rivalBid = Math.min(other, habit || 0)
+      // Paying more than one above the estimate cannot change the award.
+      const moves = range(Math.min(cash, rivalBid + 1) + 1)
+      function value(bid) {
+        const collection = bid > rivalBid ? us : them
+        if (bid !== rivalBid) collection[colour] += amount
+        const score = forecast(
+          k + 1,
+          cash - (bid > rivalBid ? bid : 0),
+          other - (bid < rivalBid ? rivalBid : 0),
+        )
+        if (bid !== rivalBid) collection[colour] -= amount
+        return score
+      }
+      return k === v.round - 1 ? best(moves, value) : Math.max(...moves.map(value))
+    }
+    return forecast(v.round - 1, own, rival)
+  }
   // Future colour totals are independent of both bids. Compute them once
   // for every round in this hand, rather than at every leaf of the tree.
   const remaining = Array(lots.length + 1)
@@ -635,12 +666,24 @@ export function duel(v, ctx) {
         if (edge < 0) return 1
         return last
       }
+      // House considers prior conduct, with a different degree of trust
+      // for each resident. An unbroken pact need not imply a free last round.
+      if (!ctx.relaxed) {
+        const edge = margin(v)
+        if (v.round === 6 && edge <= 5) {
+          if (edge !== 0 || last) return 1
+          return Number(Math.random() < 0.46 + 0.22 * nerve)
+        }
+        if (v.round === 1 && !ctx.pact) return Number(Math.random() < 0.19 + 0.16 * nerve)
+        if (last && edge < 0) return 1
+      }
       if (last && Math.random() < 0.15 - 0.05 * nerve) return 0
       return last
     }
     case 'stock': {
       const prices = v.log[2]?.match(/Tea\s+(\d+) · (\d+) · (\d+)/)
-      return prices ? prices.slice(1).indexOf('9') : choose([0, 1, 2])
+      if (!prices) return choose([0, 1, 2])
+      return prices.slice(1).indexOf(ctx.relaxed && Math.random() < 0.26 ? '5' : '9')
     }
     case 'veil': {
       if (expert) {

@@ -2,6 +2,27 @@
 export const cellName = (index, cols) =>
   String.fromCharCode(65 + (index % cols)) + (1 + Math.floor(index / cols))
 
+// Twins publishes a coordinate and symbol for both flips after each pair.
+// Remember only these public entries. Earlier saves can have a partial log.
+export function seenTiles(lines, earlier = []) {
+  const seen = new Map(earlier)
+  for (const line of lines)
+    for (const [, x, y, glyph] of line.matchAll(/([A-D])([1-4]) (\S+)/gu))
+      seen.set(x.charCodeAt(0) - 65 + 4 * (y - 1), glyph)
+  return seen
+}
+
+// The dealer, opponent and private review partition the same candidates.
+export function oracleTests(n) {
+  const x = n[Math.floor((n.length - 1) / 2)]
+  return [
+    ['At most ' + x, (k) => k <= x],
+    ['Even', (k) => k % 2 === 0],
+    ['Multiple of 3', (k) => k % 3 === 0],
+    ['Prime', (k) => [2, 3, 5, 7, 11, 13, 17, 19, 23].includes(k)],
+  ]
+}
+
 // Four forward directions count every undirected segment once. Check x and
 // y before flattening. A numeric stride alone can jump a left or right edge.
 export const triples = []
