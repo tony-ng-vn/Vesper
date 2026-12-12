@@ -136,27 +136,48 @@ function tailor(T, kit, cut, near, visitor, gallery) {
   const ringN = near ? 26 : 12
   // A two-weight bind is sufficient at elbows, waist and collar.
   function point(pos, pigment, bind) {
-    const [x, y, z] = pos
-    p.push(x, y, z)
+    let [x, y, z] = pos
     if (typeof bind === 'function') bind = bind(x, y, z)
+    // Fit the sleeve to the wrist once while cutting it. This keeps
+    // the two brass rims on the forearm and bakes their actual shape.
+    if (
+      typeof bind !== 'number' &&
+      (bind[0] === 11 || bind[0] === 12) &&
+      bind[1] === bind[0] + 2 &&
+      pigment !== glove
+    ) {
+      const centre = 0.251 * Math.sign(x)
+      const width = 0.59 + 0.41 * clamp((y - 0.776) / 0.093)
+      x = centre + width * (x - centre)
+      z = 0.089 + width * (z - 0.089)
+      bind = bind[0]
+    }
+    p.push(x, y, z)
     if (typeof bind === 'number') bindings.push(bind, bind, 0, pigment)
     else bindings.push(bind[0], bind[1], Math.round(255 * clamp(bind[2])), pigment)
     return bindings.length / 4 - 1
   }
-  function grid(cols, rows, sample, pigment, bind, closed = false, invert = false) {
+  function grid(cols, rows, sample, pigment, bind, closed = false, invert = false, poles = false) {
     const start = bindings.length / 4,
       pitch = closed ? cols : cols + 1
-    for (let j = 0; j <= rows; j++)
-      for (let i = 0; i < pitch; i++) point(sample(i / cols, j / rows, j), pigment, bind)
+    // A bead needs a single vertex at each pole. Sharing it leaves
+    // room in the close mesh for the finger webs and lens recesses.
+    for (let j = 0; j <= rows; j++) {
+      const width = poles && (j === 0 || j === rows) ? 1 : pitch
+      for (let i = 0; i < width; i++) point(sample(i / cols, j / rows, j), pigment, bind)
+    }
     function tessellate(indices, across, down) {
       for (let j = 0; j < down; j++) {
         const row = Math.round((j * rows) / down)
-        const base = start + row * pitch
-        const step = (Math.round(((j + 1) * rows) / down) - row) * pitch
+        const base = start + row * pitch - (poles && row ? pitch - 1 : 0)
+        const step =
+          (Math.round(((j + 1) * rows) / down) - row) * pitch - (poles && !row ? pitch - 1 : 0)
         for (let i = 0; i < across; i++) {
           const a = base + Math.round((i * cols) / across)
           const b = base + (Math.round(((i + 1) * cols) / across) % pitch)
-          if (invert) indices.push(a, a + step, b, b, a + step, b + step)
+          if (poles && !j) indices.push(base, b + step, a + step)
+          else if (poles && j + 1 === down) indices.push(a, b, base + step)
+          else if (invert) indices.push(a, a + step, b, b, a + step, b + step)
           else indices.push(a, b, a + step, b, b + step, a + step)
         }
       }
@@ -187,7 +208,10 @@ function tailor(T, kit, cut, near, visitor, gallery) {
     )
   }
   function bead(x, y, z, r, pigment, bind, sy = 1, sz = 1, cols = near ? 10 : 6) {
-    const rows = near ? 6 : 3
+    // The 7 mm rivets use fewer faces than the polished stones.
+    const stud = r < 0.0105
+    if (stud) cols = min(6, cols)
+    const rows = near && !stud ? 6 : 3
     grid(
       cols,
       rows,
@@ -199,6 +223,8 @@ function tailor(T, kit, cut, near, visitor, gallery) {
       },
       pigment,
       bind,
+      true,
+      false,
       true,
     )
   }
@@ -259,6 +285,171 @@ function tailor(T, kit, cut, near, visitor, gallery) {
     }
   }
 
+  // The metacarpals form a single glove, ending in four shared webs.
+  // All dimensions are metres. Side reverses only the winding, never
+  // which digit faces the approaching thumb.
+  function dressGlove(i) {
+    const s = sides[i],
+      hand = 13 + i,
+      cuff = 11 + i
+    const grasp = !visitor && i === 1 - (cut % 2)
+    const wrist = (x, y) => [cuff, hand, ease((0.795 - y) / 0.044)]
+    if (!near) {
+      // The same width, leading thumb and taper survive the gallery mesh.
+      shell(
+        [
+          [grasp ? 0.661 : 0.636, 0.008, 0.027, s * (grasp ? 0.2 : 0.217), 0.1],
+          [0.683, 0.018, 0.039, s * 0.235, 0.1],
+          [0.715, 0.024, 0.042, s * 0.245, 0.098],
+          [0.751, 0.026, 0.041, s * 0.248, 0.095],
+          [0.807, 0.026, 0.031, s * 0.252, 0.091],
+        ],
+        glove,
+        wrist,
+        7,
+      )
+      bead(s * 0.218, 0.733, 0.131, 0.018, glove, wrist, 1.94, 0.87, 5)
+      return
+    }
+    // A linen return closes the open sleeve behind the wrist. It is
+    // fixed to the forearm, so the brass stays put when the palm turns.
+    shell(
+      [
+        [0.778, 0.028, 0.031, 0.251 * s, 0.09],
+        [0.768, 0.034, 0.036, 0.251 * s, 0.09],
+        [0.772, 0.037, 0.039, 0.251 * s, 0.09],
+        [0.785, 0.038, 0.041, 0.251 * s, 0.09],
+      ],
+      lace,
+      cuff,
+      12,
+    )
+    const join = (a, b) => {
+      if (!a) return
+      for (let j = 0; j < a.length; j++) {
+        const k = (j + 1) % a.length
+        if (b.length === 1) {
+          if (s > 0) triangles.push(a[j], b[0], a[k])
+          else triangles.push(a[j], a[k], b[0])
+        } else if (s > 0) triangles.push(a[j], b[j], a[k], a[k], b[j], b[k])
+        else triangles.push(a[j], a[k], b[j], a[k], b[k], b[j])
+      }
+    }
+    // Arc length varies by digit. The carrying hand curves around a
+    // narrow spine. The other rests with the fingertips below the palm.
+    const webs = [0.057, 0.076, 0.097, 0.118, 0.14]
+    const bases = [0.716, 0.707, 0.703, 0.704, 0.708]
+    const rings = [
+      [0, 0, 1],
+      [0.018, -0.001, 0.98],
+      [0.034, 0.004, 0.94],
+      [0.041, 0.006, 0.98],
+      [0.055, 0.015, 0.89],
+      [0.067, 0.024, 0.83],
+      [0.074, 0.03, 0.57],
+      [0.077, 0.033, 0],
+    ]
+    const pinch = [
+      [0, 0],
+      [0.018, -0.001],
+      [0.035, 0.007],
+      [0.04, 0.013],
+      [0.045, 0.03],
+      [0.041, 0.046],
+      [0.035, 0.054],
+      [0.032, 0.057],
+    ]
+    const roots = [],
+      top = []
+    for (let finger = 0; finger < 4; finger++) {
+      const length = [0.82, 0.965, 1, 0.94][finger]
+      const z = (webs[finger] + webs[finger + 1]) / 2
+      const y = (bases[finger] + bases[finger + 1]) / 2
+      const width = webs[finger + 1] - z
+      const path = grasp ? pinch : rings
+      let last
+      for (let k = 0; k < rings.length; k++) {
+        const [drop, turn] = path[k]
+        const a = path[max(0, k - 1)],
+          b = path[min(k + 1, path.length - 1)]
+        const tilt = atan2(b[1] - a[1], b[0] - a[0])
+        const t = k / (rings.length - 1)
+        // With identical joint indices the weight is free to describe
+        // the arc that opens the glove in a wave.
+        const bind = [hand, hand, t]
+        const loop = []
+        const segments = k === rings.length - 1 ? 1 : 6
+        for (let j = 0; j < segments; j++) {
+          if (!k && finger && j === 3) {
+            loop.push(roots[finger - 1][0])
+            continue
+          }
+          const h = cos((j * PI) / 3),
+            r = sin((j * PI) / 3)
+          const pad = width * rings[k][2]
+          const x = 0.244 - length * turn + r * (k ? 1.11 * pad * cos(tilt) : 0.017)
+          const py = k
+            ? y - length * drop - r * 1.11 * pad * sin(tilt)
+            : mix(bases[finger], bases[finger + 1], 0.5 + h * 0.5) + 0.004 * r * r
+          const pz = z + h * pad + (finger - 1.5) * 0.0023 * t
+          loop.push(point([s * x, py, pz], glove, bind))
+        }
+        if (!k) {
+          roots.push(loop)
+          for (let j = 0; j < 3; j++) {
+            top[(3 - finger) * 3 + j] = loop[j]
+            top[(4 + finger) * 3 + j] = loop[3 + j]
+          }
+        }
+        join(last, loop)
+        last = loop
+      }
+    }
+    let last
+    for (const [y, x, z, w, d] of [
+      [0.807, 0.252, 0.091, 0.026, 0.031],
+      [0.778, 0.25, 0.092, 0.026, 0.033],
+      [0.751, 0.248, 0.095, 0.024, 0.039],
+      [0.733, 0.246, 0.098, 0.021, 0.042],
+    ]) {
+      const ring = top.map((_, j) => {
+        const a = (TAU * j) / top.length
+        return point([s * (x + w * sin(a)), y, z + d * cos(a)], glove, wrist)
+      })
+      join(last, ring)
+      last = ring
+    }
+    join(last, top)
+    const thumb = [
+      [0.248, 0.761, 0.114, 0.02],
+      [0.233, 0.753, 0.126, 0.019],
+      [0.22, 0.746, 0.135, 0.016],
+      [0.211, 0.738, 0.139, 0.014],
+      [0.2, 0.73, 0.135, 0.012],
+      [0.193, 0.726, 0.13, 0.009],
+      [0.188, 0.724, 0.126, 0.0001],
+    ]
+    grid(
+      7,
+      thumb.length - 1,
+      (u, v, j) => {
+        const [x, y, z, r] = thumb[j]
+        const a = thumb[max(j - 1, 0)],
+          b = thumb[min(j + 1, thumb.length - 1)]
+        const tilt = atan2(a[0] - b[0], a[1] - b[1])
+        return [
+          s * (x + r * sin(TAU * u) * cos(tilt)),
+          y - r * sin(TAU * u) * sin(tilt),
+          z + r * cos(TAU * u),
+        ]
+      },
+      glove,
+      wrist,
+      true,
+      s > 0,
+    )
+  }
+
   const upper = (x, y) =>
     y < 0.89
       ? [hip, x < 0 ? 3 : 4, 0.91 * ease((0.89 - y) / 0.21) * ease(abs(x) / 0.069)]
@@ -266,9 +457,7 @@ function tailor(T, kit, cut, near, visitor, gallery) {
   for (let i = 0; i < 2; i++) {
     const s = sides[i]
     const armBind = (x, y) =>
-      y > 0.89
-        ? [9 + i, 11 + i, ease((1.154 - y) / 0.171)]
-        : [11 + i, 13 + i, ease((0.814 - y) / 0.068)]
+      y > 0.89 ? [9 + i, 11 + i, ease((1.154 - y) / 0.171)] : [11 + i, 13 + i, 0]
     const legBind = (x, y) =>
       y > 0.28 ? [3 + i, 5 + i, ease((0.537 - y) / 0.136)] : [5 + i, 7 + i, ease((0.19 - y) / 0.103)]
     const arm = kit['arm' + s],
@@ -327,13 +516,15 @@ function tailor(T, kit, cut, near, visitor, gallery) {
       )
     }
     if (near && arm) {
-      for (const { g, tint } of arm)
-        part(
-          g,
-          tint === 0x123456 ? cloth : tint === 0x2f2120 ? glove : tint === 0x1c1922 ? satin : trim,
-          armBind,
-          (x, y, z) => [x * 0.807, y, z * 0.821],
-        )
+      for (const { g, tint } of arm) {
+        if (tint === 0x2f2120) continue // the articulated glove replaces the workshop blockout
+        part(g, tint === 0x123456 ? cloth : tint === 0x1c1922 ? satin : trim, armBind, (x, y, z) => {
+          // The upper braid in the workshop mesh was centred on
+          // the wrist. Seat it on the inclined forearm instead.
+          const shift = tint === 0xd19549 && y > 0.855 ? 0.0235 : 0
+          return [x * 0.807, y, z * 0.821 - shift]
+        })
+      }
     } else {
       shell(
         [
@@ -359,8 +550,8 @@ function tailor(T, kit, cut, near, visitor, gallery) {
         armBind,
         8,
       )
-      bead(0.242 * s, 0.722, 0.101, 0.054, glove, 13 + i, 1.55, 1.16)
     }
+    dressGlove(i)
     if (cut === 1 || cut === 2) {
       // Shoulder guards follow the arm instead of hovering over it.
       shell(
@@ -577,45 +768,64 @@ function tailor(T, kit, cut, near, visitor, gallery) {
   // The mask, backing and cowl have a separate neck pivot. The dark
   // interior remains inset at the eye line even in profile.
   const neck = (x, y) => [chest, head, ease((y - 1.447) / 0.1)]
-  shell(
-    [
-      [1.369, 0.085, 0.092, 0, -0.008],
-      [1.451, 0.117, 0.114, 0, -0.005],
-      [1.508, 0.113, 0.112, 0, -0.018],
-      [1.541, 0.117, 0.127, 0, -0.02],
-      [1.594, 0.111, 0.137, 0, -0.021],
-      [1.648, 0.117, 0.134, 0, -0.029],
-      [1.727, 0.115, 0.143, 0, -0.038],
-      [1.784, 0.092, 0.119, 0, -0.042],
-      [1.811, 0.065, 0.085, 0, -0.046],
-      [1.823, 0.036, 0.049, 0, -0.047],
-      [1.828, 0, 0, 0, -0.047],
-    ],
+  // Ease the silk over the crown. The upper darts follow the curve of
+  // the skull. Below the ear fixing the cloth gathers under the chin.
+  const hood = [
+    [1.413, 0.087, 0.093, -0.008],
+    [1.473, 0.096, 0.107, -0.005],
+    [1.509, 0.087, 0.112, -0.002],
+    [1.534, 0.091, 0.121, -0.002],
+    [1.558, 0.098, 0.132, -0.008],
+    [1.599, 0.105, 0.137, -0.013],
+    [1.65, 0.111, 0.132, -0.024],
+    [1.717, 0.11, 0.14, -0.031],
+    [1.768, 0.099, 0.128, -0.035],
+    [1.796, 0.078, 0.102, -0.037],
+    [1.814, 0.047, 0.07, -0.039],
+    [1.823, 0.019, 0.029, -0.041],
+    [1.824, 0, 0, -0.041],
+  ]
+  grid(
+    near ? 32 : 15,
+    hood.length - 1,
+    (u, v, j) => {
+      const a = TAU * u
+      const [y, w, d, z] = hood[j]
+      const jaw = ease((1.64 - y) / 0.096)
+      const dart = 0.031 * cos(7 * a + 2 * v) + 0.017 * cos(11 * a - 7 * v)
+      const r = 1 + dart + jaw * (0.043 * sin(2 * a + j * 2) + 0.018 * cos(3 * a - j))
+      const gather = jaw * (0.022 * abs(sin(a)) - 0.013 * cos(a) + 0.005 * sin(a * 2 + j))
+      return [w * r * sin(a), y + gather, z + d * r * cos(a)]
+    },
     lining,
     neck,
-    near ? 32 : 15,
-    0.03,
+    true,
   )
-  // Folded silk around the neck, with a brooch below the knot.
+  // Bias-cut scarf. Each fold rises to the fastening instead of the
+  // concentric tubes left by a lathed collar.
   const cowl = (u, v) => {
     const a = u * TAU,
-      y = 1.414 + v * 0.088 - 0.015 * cos(a + v) - 0.009 * sin(2 * a + v)
-    const r = 0.126 + 0.017 * sin(v * PI) + 0.005 * cos(5 * v * PI + 1.4 * sin(a))
-    return [r * sin(a), y, r * cos(a) - 0.005]
+      overlap = sin(v * PI)
+    const edge = 0.037 * abs(sin(a + 0.23)) - 0.014 * cos(a) + 0.014 * sin(a)
+    const y = 1.406 + 0.102 * v + edge * (0.58 + 0.42 * v) + 0.006 * sin(a * 3 + v * 3)
+    const pleat = cos(6 * PI * v + 2.6 * sin(a + 0.55) + 0.7 * sin(4 * a - v * 1.7))
+    const r = 0.124 + 0.019 * overlap + 0.007 * pleat + 0.007 * sin(3 * a + v)
+    return [r * sin(a), y, r * cos(a) - 0.003]
   }
-  grid(near ? 32 : 16, near ? 14 : 5, cowl, cut === 0 || cut === 3 ? lace : satin, neck, true)
-  if (near) braid((t) => cowl(t, 0.925), 32, 0.003, trim, neck)
+  grid(near ? 32 : 16, near ? 15 : 6, cowl, cut === 0 || cut === 3 ? lace : satin, neck, true)
+  if (near) braid((t) => cowl(t, 0.925), 32, 0.0027, trim, neck)
   bead(0, 1.39, 0.148, 0.017, trim, chest, 1.16, 0.45)
   bead(0, 1.39, 0.155, 0.011, gem, chest, 1.02, 0.48)
   // An inset eye backing keeps light off the interior of the hood.
-  bead(0, 1.656, 0.073, 0.089, black, head, 0.586, 0.542, near ? 18 : 9)
+  bead(0, 1.656, 0.067, 0.087, black, head, 0.586, 0.533, near ? 12 : 9)
   const visor = (x, y, z) => {
     const brow = ease((y - 1.785) / 0.069)
     const flare = [1.04, 0.72, 0.874, 0.668][cut]
+    const socket = ease((0.158 - abs(x)) / 0.036) * ease((0.071 - abs(y - 1.657)) / 0.038)
     return [
-      x * (0.695 + brow * 0.052),
-      1.657 + (y - 1.657) * 0.77 + brow * (flare - 1) * 0.124,
-      z * 0.749 - 0.001 + brow * 0.058 * (1 - flare),
+      x * (0.695 + brow * 0.052 - socket * 0.086),
+      1.657 + (y - 1.657) * (0.77 - 0.052 * socket) + brow * (flare - 1) * 0.124,
+      z * 0.749 - 0.001 + brow * 0.058 * (1 - flare) + 0.004 * socket,
     ]
   }
   if (near && kit.veil) {
@@ -674,6 +884,43 @@ function tailor(T, kit, cut, near, visitor, gallery) {
     bead(0, 1.728, 0.166, 0.026, trim, head, 1.26, 0.65)
     bead(0, 1.729, 0.18, 0.018, gem, head, 1.26, 0.5)
   }
+  // Each almond of smoked glass fits behind its own chased rim. The
+  // shroud farther back stays dark when seen through the side opening.
+  if (near && kit.veil)
+    for (const s of sides) {
+      grid(
+        16,
+        3,
+        (t, v) => {
+          const a = t * TAU,
+            c = cos(a),
+            h = sin(a)
+          const x = 0.076 + 0.05 * c * v
+          const y = 1.658 + v * (0.014 * c + 0.019 * h * (0.43 + 0.57 * abs(h)))
+          const arc = 0.188 - 0.102 * (x / 0.162) ** 2 + 0.02 * Math.exp(-780 * x * x)
+          return visor(s * x, y, arc + 0.004 - 0.011 * v * v)
+        },
+        black,
+        head,
+        true,
+        s > 0,
+      )
+      // A leather stay joins each ear fitting to the back of the hood.
+      grid(
+        12,
+        2,
+        (t, v) => {
+          const a = 1.04 + 2.105 * t
+          const r = 0.119 + 0.003 * sin(v * PI)
+          return [s * r * sin(a), 1.648 + 0.022 * v + 0.015 * sin(t * PI), 0.141 * cos(a) - 0.023]
+        },
+        leather,
+        head,
+        false,
+        s < 0,
+      )
+    }
+
   // Enamel combs and an asymmetric quill distinguish the silhouettes.
   if (cut === 0 || cut === 2) {
     const s = cut === 0 ? -1 : 1
@@ -708,13 +955,13 @@ function tailor(T, kit, cut, near, visitor, gallery) {
     bead(s * 0.13, 1.641, 0.051, 0.014, gem, head, 1.3, 0.96)
     if (near && (cut === 0 || cut === 3)) {
       braid(
-        (t) => [s * (0.129 - 0.004 * t), 1.637 - 0.078 * t, 0.045 + 0.004 * t],
+        (t) => [s * (0.129 + 0.015 * t), 1.637 - 0.078 * t, 0.045 + 0.013 * t],
         5,
         0.003,
         metal,
         head,
       )
-      bead(s * 0.124, 1.552, 0.049, 0.011, gem, head, 1.75, 1)
+      bead(s * 0.144, 1.552, 0.058, 0.011, gem, head, 1.75, 1)
     }
   }
 
@@ -1091,31 +1338,26 @@ uniform float sway;
 uniform vec4 seat;
 uniform vec3 tailoring;
 uniform vec4 motion;
-varying vec3 localPoint, N, at;
-varying vec4 dye;
+varying vec3 N, at;
+varying vec4 localPoint, dye;
 void main(){
   float blend=seam.z/255.;
   vec3 source=position;
   vec3 orientation=normal;
-  // Let the palm turn inside its cuff. Rotating the cuff along with
-  // the fingers folded the two brass bands through one another.
-  if((seam.x==11. || seam.x==12.) && seam.y==seam.x+2.){
-    if(mod(seam.w,16.)==6.){
-      blend=1.-smoothstep(.751,.795,position.y);
-      // Open only the raised glove. The thumb remains opposed and
-      // the opposite hand keeps its grip on the watch, cards or cup.
-      if(motion.w*source.x>0.){
-        float finger=abs(motion.w)*(1.-smoothstep(.652,.721,position.y));
-        source.x+=sign(motion.w)*.028*finger;
-        source.y-=.024*finger;
-        source.z+=(source.z-.098)*.51*finger;
-        source.z+=.024*abs(motion.w)*smoothstep(.128,.155,position.z)*(1.-smoothstep(.699,.746,position.y));
-      }
-    }else{
-      blend=0.;
-      vec2 centre=vec2(.251*sign(position.x),.089);
-      float taper=clamp((position.y-.776)/.093,0.,1.);
-      source.xz=centre+(source.xz-centre)*(.59+.41*taper);
+  // The four digits share the wrist joint. Follow their arc length
+  // when opening. The opposing thumb travels out rather than down.
+  if(motion.w*source.x>0.){
+    if(seam.x==13. || seam.x==14.){
+      float amount=abs(motion.w)*blend;
+      source.x+=sign(motion.w)*.032*amount*blend;
+      source.y-=.006*amount;
+      source.z+=(source.z-.098)*.68*amount;
+    }else if((seam.x==11. || seam.x==12.) && seam.y==seam.x+2.){
+      float finger=abs(motion.w)*(1.-smoothstep(.652,.721,position.y));
+      source.x+=sign(motion.w)*.028*finger;
+      source.y-=.024*finger;
+      source.z+=(source.z-.098)*.51*finger;
+      source.z+=.024*abs(motion.w)*smoothstep(.128,.155,position.z)*(1.-smoothstep(.699,.746,position.y));
     }
   }
   mat4 skin=joints[int(seam.x)]*(1.-blend)+joints[int(seam.y)]*blend;
@@ -1202,7 +1444,13 @@ void main(){
   // A rigid service piece uses the spare weight byte as a flag. Unlike
   // the baked garment its pigment can address all twenty-four colours.
   if(seam.x==15. && seam.y==15. && seam.z==255.)dye=palette[int(seam.w)];
-  localPoint=position;
+  // Keep the material selector in the spare interpolator lane.
+  // Nothing extra travels with a mesh, including on the distance rigs.
+  float panel=mod(seam.w,16.);
+  if(panel==0.&&seam.x>=9.&&seam.x<13.)panel=16.;
+  if(seam.x==2.&&(panel==2.||panel==3.||panel==14.))panel=17.;
+  if(seam.x==15.)panel=20.;
+  localPoint=vec4(position,panel);
   if(seam.x==15.)localPoint.y+=1.24;
   vec4 world=modelMatrix*vec4(pos,1.);
   at=world.xyz;
@@ -1213,8 +1461,8 @@ const fragmentShader = `
 uniform sampler2D nap, sunlight;
 uniform float daylight, chill, ornate;
 uniform vec3 houseLight, houseDirection;
-varying vec3 localPoint, N, at;
-varying vec4 dye;
+varying vec3 N, at;
+varying vec4 localPoint, dye;
 float gardenLight(vec3 p){
   vec2 uv=(p.xz+p.y*vec2(53.,84.)/83.-vec2(-18.,34.))/vec2(48.,64.);
   float h=dot(texture2D(sunlight,vec2(uv.x,1.-uv.y)).rg,vec2(31.875,.12451172));
@@ -1243,34 +1491,66 @@ float embroidery(vec2 xy,float footprint){
   float fill=1.-smoothstep(.02,.77+.28*aa,light);
   return max(stroke,fill)*(1.-smoothstep(1.01,2.65,aa));
 }
+// Screen-space coverage of the pressed seam and its two lighter edges.
+// The closest stitch is about a millimetre across on the garment.
+vec3 seamColour(vec3 col,float x,float px,float weight){
+  float d=abs(x);
+  float shadow=1.-smoothstep(.0006,.0023+px,d);
+  float gold=1.-smoothstep(0.,.0017+px,abs(d-.004));
+  return col+weight*(vec3(.036,.021,.012)*gold-.52*col*shadow);
+}
 void main(){
   vec3 n=normalize(N)*(gl_FrontFacing?1.:-1.);
   vec3 v=normalize(cameraPosition-at);
-  vec3 p=localPoint;
+  vec3 p=localPoint.xyz;
+  float panel=floor(localPoint.w+.5);
   vec3 lightdir=normalize(mix(vec3(-.57,.73,.56),vec3(-.53,.83,-.84),daylight));
   vec3 key=mix(vec3(1.,.767,.523),vec3(.52,.73,.97),chill);
   vec3 sky=mix(vec3(.58,.67,.79),vec3(.44,.65,.91),chill);
-  vec2 uv=vec2(p.x+.65*p.z,p.y);
   float surface=dye.a;
   float sun=1.;
   if(daylight>.1)sun=gardenLight(at+.027*n);
   vec3 col=dye.rgb;
   float fuzz=1.;
   if(ornate>.5){
-    vec3 weft=texture2D(nap,uv*2.1).xyz-.5;
-    n=normalize(n+weft.xxy*(surface<1.||surface>4.5?.47:.082));
-    fuzz=.986+.3*weft.z;
-    float footprint=length(fwidth(p.xy))*137.;
+    vec2 uv=vec2(p.x+.48*p.z,p.y+.19*p.z);
+    vec3 weft=texture2D(nap,uv*1.36).xyz;
+    if(weft.z<.05)weft=vec3(.5,.5,.64);
+    weft-=vec3(.5,.5,.64);
+    float px=length(fwidth(uv));
+    float fine=1.-smoothstep(.0028,.0074,px);
+    float cloth=surface<.5||surface>4.5?.71:.099;
+    n=normalize(n+weft.xxy*cloth);
+    fuzz=1.+.44*weft.z;
     if(p.z<-.19&&surface<.5&&abs(p.x)<.162&&abs(p.y-1.147)<.194){
-      float braid=embroidery(p.xy,footprint);
+      float braid=embroidery(p.xy,px*165.);
       col=mix(col,vec3(.525,.287,.105),braid*.69);
     }
-    if(surface>4.5){
-      float detail=1.-smoothstep(.00098,.0046,length(fwidth(uv)));
-      vec2 pattern=uv*vec2(128.,89.);
-      float vine=cos(pattern.x+1.58*sin(pattern.y))*cos(pattern.x-1.58*sin(pattern.y));
-      float leaf=cos(2.1*pattern.y+sin(pattern.x*2.));
-      col+=vec3(.015,.008,.004)*detail*smoothstep(.172,.737,abs(vine)*leaf);
+    if(surface>4.5||panel==16.){
+      // Jacquard diamonds follow the rest pose, even through a sharp
+      // bend of the elbow. Keep the pattern quieter than its piping.
+      vec2 q=abs(fract(vec2(abs(p.x)+.48*p.z,uv.y)*vec2(17.,12.)+.5)-.5);
+      float edge=min(abs(dot(q,q)-.036)*1.84,abs(q.x+q.y-.485));
+      float leaf=1.-smoothstep(.002,.042+11.*px,edge);
+      col*=1.+(.246*leaf-.047)*fine;
+    }
+    if(panel==16.){
+      // A bias cut around the elbow gathers just above the cuff.
+      float x=abs(p.x)-.256+.04*smoothstep(1.061,1.363,p.y);
+      float z=p.z-.086+.106*smoothstep(.831,1.04,p.y)-.02*smoothstep(1.06,1.342,p.y);
+      col=seamColour(col,x-.45*z,px,fine);
+      float y=p.y+.36*x+.24*z;
+      float ridge=max(0.,1.-7.*abs(y-.995));
+      col*=1.+fine*.17*ridge*sin(127.*y+1.61*sin(27.*y+7.*x));
+    }else if(panel==1.&&p.y>1.47){
+      col=seamColour(col,abs(p.x)-.029-.62*(1.819-p.y),px,fine);
+    }else if(panel==6.){
+      float dart=abs(fract((p.z-.098)*54.+.5)-.5);
+      float hand=step(.244,abs(p.x))*max(0.,1.-38.*abs(p.y-.742));
+      col+=vec3(.051,.026,.016)*(1.-smoothstep(.018,.18,dart))*hand*fine;
+    }else if(panel==17.&&p.y<1.636){
+      // Darken the valleys of the chased plate, keeping the high rims.
+      col*=.91+.18*weft.x+.123*cos(378.*abs(p.x)-137.*p.y)*fine;
     }
   }
   float front=clamp(dot(n,v),0.,1.);
@@ -1288,8 +1568,11 @@ void main(){
   vec3 illumination=sky*(.18+.29*max(0.,n.y)+.31*kick)
         +key*(.13+.19*fill+diffuse*(1.16+daylight*1.42));
   vec3 rgb=col*illumination;
-  if(surface<.5||surface>4.5){
-    rgb+=sky*sheen*(.027+.077*kick)+.085*key*sheen*diffuse;
+  if(panel==7.){
+    // Glints stand out against the dark glass under each raised rim.
+    rgb=col+sky*(.008*fill+.055*sheen+.164*pow(spec,58.));
+  }else if(surface<.5||surface>4.5){
+    rgb+=sheen*(sky*(.043+.11*kick)+.11*key*diffuse);
     rgb+=key*pow(spec,18.)*.017;
     rgb+=col*key*.57*pow(kick,4.);
     rgb*=fuzz;
@@ -1298,14 +1581,14 @@ void main(){
   }else if(surface<3.5){
     // Gilt catches banks of high glass and a low reflected brass rail.
     vec3 r=reflect(-v,n);
-    float pane=smoothstep(.5,.74,abs(r.x))*(1.-smoothstep(.11,.46,abs(r.y-.41)));
+    float pane=smoothstep(.38,.65,abs(r.x))*(1.-smoothstep(.11,.46,abs(r.y-.41)));
     float rail=pow(max(0.,1.-abs(r.y+.16)*6.),2.);
     float edge=max(dot(r,normalize(vec3(.87,.55,.23))),0.);
     float distant=smoothstep(2.2,6.,length(cameraPosition-at));
     float shine=(1.76*pow(spec,73.)*sun+pow(edge,24.))*(1.-.68*distant);
-    rgb=col*(.14+.61*diffuse+.17*fill+.93*rail+1.86*pane+1.11*sheen);
+    rgb=col*(.14+.61*diffuse+.17*fill+.93*rail+1.96*pane+1.11*sheen);
     rgb+=col*(.48*sky*max(r.y,0.)+.25*kick)+vec3(.98,.91,.73)*shine;
-    if(surface>2.5)rgb+=col*.45*pow(max(dot(r,-lightdir),0.),3.)+sky*.22*sheen;
+    if(surface>2.5)rgb+=col*1.24*pow(max(dot(r,-lightdir),0.),3.)+sky*.22*sheen;
     rgb=mix(rgb,col*(.22+.58*diffuse+.26*fill+.31*kick),.65*distant);
   }
   // The first moment already contains the strength of the dominant
@@ -1581,10 +1864,12 @@ function residentDuty(f, seconds, now, looking, dialogue, seat) {
     d.y = 0.038 + 0.034 * d.fan
     d.z = 0.023
   } else if (f.cut === 1) {
-    d.x = 0.051
-    d.y = 0.118
-    d.z = 0.02
-    d.wind = 0.35 * sin(14 * t)
+    // Roll the fingertip across the crown. Counter the arc at the
+    // wrist to preserve the contact point and keep the dial visible.
+    d.wind = 0.132 * sin(14 * t)
+    d.x = 0.068
+    d.y = 0.171 + 0.068 * d.wind
+    d.z = 0.018
     if (f.room.id === 'arena') {
       // Compare the watch with the dial above the north gallery.
       d.focus = d.work * ease((t - 3.58) / 0.66)
@@ -1792,13 +2077,19 @@ function sleeves(T, m) {
     a.copy(reference).applyMatrix4(matrix)
     matrix.setPosition(a.subVectors(to, a)).premultiply(m[1])
   }
-  function aim(index, start, end, from, to) {
+  function aim(index, start, end, from, to, roll = 0) {
     local.multiplyMatrices(inverse, m[index])
     rotation.setFromRotationMatrix(local)
     a.subVectors(end, start).normalize().applyQuaternion(rotation)
     b.subVectors(to, from).normalize()
     swing.setFromUnitVectors(a, b).multiply(rotation)
+    if (roll) {
+      // Roll along the bone without moving either end of it.
+      b.subVectors(end, start).normalize()
+      swing.multiply(rotation.setFromAxisAngle(b, roll))
+    }
     set(index, start, from, swing)
+    return swing
   }
   return (u, i, waveSide = 0) => {
     const s = sides[i]
@@ -1824,9 +2115,17 @@ function sleeves(T, m) {
       if (u.salute) reach(s * 0.064, 1.296, 0.187, -2.68, -s * 0.79, s * 1.25, u.reach)
       else {
         const goal = pointing.set(u.x, u.y, u.z).applyMatrix4(m[15]).applyMatrix4(inverse)
-        reach(goal.x, goal.y, goal.z, -1.94, -s * 0.8, s * 1.12 + (u.wind || 0), u.reach)
+        if (u.wind !== undefined) reach(goal.x, goal.y, goal.z, PI, 1.28, 1.41 + u.wind, u.reach)
+        else reach(goal.x, goal.y, goal.z, -1.94, -s * 0.8, s * 1.12, u.reach)
       }
-      grip.z += 0.105 * sin(PI * u.reach) ** 2
+      // Pass above and outside the supporting glove on the way
+      // to the prop. The salute keeps its short path to the lapel.
+      const arc = sin(PI * u.reach)
+      grip.z += 0.105 * arc * arc
+      if (!u.salute) {
+        grip.x += s * 0.15 * arc
+        grip.y += 0.13 * arc
+      }
     } else if (i === waveSide) {
       const t = u.waveClock,
         arc = sin(((t - 0.41) * TAU) / 0.699)
@@ -1889,7 +2188,12 @@ function sleeves(T, m) {
       .addScaledVector(direction, along)
       .addScaledVector(pole, Math.sqrt(max(0, upper * upper - along * along)))
     aim(9 + i, shoulder, restElbow, shoulder, elbow)
-    aim(11 + i, restElbow, restWrist, elbow, wrist)
+    // Turn the sleeve with the forearm, then bring the index to the
+    // winding button. Twisting only the hand pinches the wrist shut.
+    const winding = u.wind !== undefined
+    const forearm = aim(11 + i, restElbow, restWrist, elbow, wrist, winding ? 1.44 * u.reach : 0)
+    if (winding)
+      orientation.copy(forearm).slerp(rotation.setFromEuler(angle), ease((u.reach - 0.32) / 0.68))
     set(13 + i, restWrist, wrist, orientation)
     if (i === 1 && u.item) {
       grip.set(s * 0.214, 0.706, 0.099).applyMatrix4(m[13 + i])
@@ -1939,6 +2243,9 @@ function skeleton(T) {
     const peruse = 0.5 + 0.5 * cos(0.706 * t + seed * 1.55)
     const d = f.duty
     const busy = d?.work || 0
+    // The leaf swings back toward the reader at the top of the turn.
+    // Open this elbow enough to keep the moving wrist below the mask.
+    const extension = (cut === 3 ? 0.39 : cut === 1 ? 0.112 : 0) * busy
     const focus = d?.focus || 0
     if (focus) {
       glance = mix(glance, clamp(d.seat ?? d.turn, -1.14, 1.14), focus)
@@ -2122,7 +2429,11 @@ function skeleton(T) {
       const relaxed = 0.5 + 0.5 * sin(t * 0.41 + seed * 0.814)
       const examine = curious * (i === hold ? 1 : 0.12)
       const elbow = carrying
-        ? [-1.23, -1.34, -0.97, -1.29][cut] - 0.23 * glanceDown - 0.094 * greet - 0.084 * busy
+        ? [-1.23, -1.34, -0.97, -1.29][cut] -
+          0.23 * glanceDown -
+          0.094 * greet -
+          0.084 * busy +
+          extension
         : -0.106 -
           0.104 * relaxed -
           0.078 * gesture -
@@ -2175,7 +2486,7 @@ function skeleton(T) {
         m[15].copy(a).multiply(f.grasp).setPosition(vec)
         // Counter-rotate as the elbow folds. Without this, the far
         // corner of the page swings back through the reader's coat.
-        if (busy) m[15].multiply(q.makeRotationX(0.737 * busy))
+        if (busy) m[15].multiply(q.makeRotationX(0.737 * busy - extension))
       }
     }
     if (d?.reach && !f.answer?.wave) (adjustSleeves ??= sleeves(T, m))(d, 1 - hold)

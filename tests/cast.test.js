@@ -284,3 +284,123 @@ test('Every named resident has a transparent 384 px portrait within the 30 kB bu
     assert.ok(bytes.byteLength <= 30000, resident.name)
   }
 })
+
+// An articulation weight on a rigid hand joint measures the distance
+// from knuckle to fingertip. Remove the web and the four leather pads
+// must be separate islands with a positive air gap, including the arc
+// of the shortest digit against the longer ring finger.
+function pads(g, joint) {
+  const { seam, position } = g.attributes
+  const links = new Map()
+  for (let i = 0; i < position.count; i++) {
+    if (seam.getX(i) === joint && seam.getY(i) === joint && seam.getZ(i) > 0) links.set(i, [])
+  }
+  const indices = g.index.array
+  for (let i = 0; i < indices.length; i += 3) {
+    for (let j = 0; j < 3; j++) {
+      const a = indices[i + j],
+        b = indices[i + ((j + 1) % 3)]
+      if (links.has(a) && links.has(b)) {
+        links.get(a).push(b)
+        links.get(b).push(a)
+      }
+    }
+  }
+  const bounds = []
+  for (const vertex of links.keys()) {
+    const box = new T.Box3()
+    const stack = [vertex]
+    while (stack.length) {
+      const i = stack.pop()
+      if (!links.has(i)) continue
+      stack.push(...links.get(i))
+      links.delete(i)
+      box.expandByPoint(new T.Vector3().fromBufferAttribute(position, i))
+    }
+    bounds.push(box)
+  }
+  return bounds.sort((a, b) => a.min.z - b.min.z)
+}
+
+test('Both gloves join the cuffs and leave room between curled fingers on every cut', () => {
+  const c = make()
+  for (let cut = 0; cut < 4; cut++) {
+    c.actor('host', cut)
+    const f = c.figures.get('host')
+    c.animate(view, arena, 1 / 30, 0, false, false)
+    for (let i = 0; i < 2; i++) {
+      const digits = pads(f.body.geometry, 13 + i)
+      assert.equal(digits.length, 4)
+      for (let j = 1; j < 4; j++) {
+        assert.ok(digits[j].min.z - digits[j - 1].max.z > 0.0002)
+      }
+    }
+    // Check the pivot under load, including the rapid turn of the waving wrist.
+    const at = 1800000000000
+    for (let frame = 0; frame < 84; frame++) {
+      const t = frame / 30
+      c.animate(view, arena, 1 / 30, t, false, false, true, at + t * 1000, { id: 'wave', at }, 0)
+      for (let i = 0; i < 2; i++) {
+        const wrist = (joint) =>
+          new T.Vector3(i ? 0.252 : -0.252, 0.789, 0.091).applyMatrix4(
+            new T.Matrix4().fromArray(f.bone.packed, 16 * joint),
+          )
+        assert.ok(wrist(i + 11).distanceTo(wrist(i + 13)) < 0.00001)
+      }
+    }
+    c.remove('host', f)
+  }
+})
+
+test('The winding hand and turning wrist clear the bridge of the mask', () => {
+  for (const [cut, start] of [
+    [1, 23.35],
+    [3, 47],
+  ]) {
+    const c = make()
+    const r = residents[cut]
+    const actor = c.actor(r.id, cut)
+    actor.position.set(r.x, level(r.x, r.z), r.z)
+    actor.rotation.y = r.yaw
+    const f = c.figures.get(r.id)
+    const eye = { x: r.x + 1.25 * Math.sin(r.yaw), z: r.z + 1.25 * Math.cos(r.yaw), yaw: r.yaw }
+    const epoch = Date.UTC(2026, 11, 12, 19, 37) + start * 1000
+    const toHead = new T.Matrix4(),
+      toDial = new T.Matrix4()
+    const bones = Array.from({ length: 16 }, () => new T.Matrix4())
+    const p = new T.Vector3(),
+      q = new T.Vector3()
+    let samples = 0
+    for (let tick = 1; tick < 300; tick++) {
+      const t = tick / 30
+      c.animate(eye, roomAt(r.x, r.z), 1 / 30, t, false, false, true, epoch + t * 1000, null, r.yaw)
+      if (!f.duty?.reach) continue
+      toHead.fromArray(f.bone.packed, 32).invert()
+      const winding = cut === 1 && f.duty.reach === 1
+      if (winding) toDial.fromArray(f.bone.packed, 240).premultiply(toHead).invert()
+      let nearest = Infinity
+      for (const i of [12, 14]) bones[i].fromArray(f.bone.packed, i * 16).premultiply(toHead)
+      const bend = new T.Quaternion().setFromRotationMatrix(bones[12])
+      const turn = new T.Quaternion().setFromRotationMatrix(bones[14])
+      assert.ok(bend.angleTo(turn) < 2.03, 'wrist collapses at frame ' + tick)
+      const { position, seam } = f.body.geometry.attributes
+      for (let j = 0; j < position.count; j++) {
+        if ((seam.getX(j) !== 12 && seam.getX(j) !== 14) || (seam.getW(j) & 15) !== 6) continue
+        p.fromBufferAttribute(position, j)
+        q.copy(p).applyMatrix4(bones[14])
+        p.applyMatrix4(bones[seam.getX(j)]).lerp(q, seam.getZ(j) / 255)
+        if (winding) {
+          q.copy(p).applyMatrix4(toDial)
+          // The winding button is a 12 mm sphere scaled to an ellipsoid.
+          nearest = Math.min(nearest, Math.hypot(q.x, (q.y - 0.121) / 1.35, q.z / 0.79))
+        }
+        if (Math.abs(p.x) > 0.022 || p.y < 1.53 || p.y > 1.68) continue
+        samples++
+        assert.ok(p.z > 0.197, r.name + ' touches the mask at frame ' + tick)
+      }
+      if (winding)
+        assert.ok(nearest > 0.01 && nearest < 0.015, 'glove misses the crown by ' + (nearest - 0.012))
+    }
+    assert.ok(samples > 20, r.name + ' should pass in front of the nose')
+  }
+})
