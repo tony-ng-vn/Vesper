@@ -1,3 +1,4 @@
+import { stickInput, strideGoal, followPath, seatBlend } from './locomotion.js'
 import { loadProbes, probe as sampleRoomLight, probeDirection } from './probes.js'
 import { viewpoints } from './lens.js'
 import { guestStyles } from './wardrobe.js'
@@ -3581,6 +3582,10 @@ let company,
   castSeconds = 0
 export const me = { x: 0, z: 7.32, yaw: 0, pitch: 0.039 },
   keys = new Set()
+let stick = { right: 0, forward: 0 }
+export function steer(x, y) {
+  stick = stickInput(x, y)
+}
 let path = [],
   target,
   then,
@@ -3609,6 +3614,7 @@ export function setSeat(id) {
     !reduced.matches && cam && distance(me, next || old) < 2.7
       ? {
           at: performance.now(),
+          seat: next || old,
           x: cam.position.x,
           y: cam.position.y,
           z: cam.position.z,
@@ -3624,7 +3630,6 @@ export function setSeat(id) {
 function leaveSeat() {
   if (!resting) return
   setSeat(null)
-  shift = null
   offSeat?.()
 }
 export function headFor(guest) {
@@ -3647,6 +3652,7 @@ export const look = (dx, dy) => {
 export function stop() {
   path = []
   keys.clear()
+  steer(0, 0)
   then = null
   target = null
 }
@@ -3799,47 +3805,23 @@ function step(dt, free, open) {
     const tilt = +keys.has('PageDown') - keys.has('PageUp')
     if (turn || tilt) look(turn * dt * 380, tilt * dt * 290)
   }
-  let f = +keys.has('KeyW') - keys.has('KeyS'),
-    s = +keys.has('KeyD') - keys.has('KeyA'),
-    dx = 0,
-    dz = 0
-  if (free && (f || s)) {
+  const priorX = me.x,
+    priorZ = me.z
+  const input = free && strideGoal(me, keys, stick, dt, open)
+  if (input) {
     leaveSeat()
     path = []
-    target = null
-    let speed = ((keys.has('ShiftLeft') ? 8 : 4.68) * dt) / Math.hypot(f, s)
-    dx = (s * Math.cos(me.yaw) - f * Math.sin(me.yaw)) * speed
-    dz = (-f * Math.cos(me.yaw) - s * Math.sin(me.yaw)) * speed
+    target = then = null
+    me.x = input.x
+    me.z = input.z
   } else if (free && path.length) {
-    let p = path[0],
-      d = distance(me, p),
-      speed = Math.min(8.8 * dt, d) / Math.max(0.0001, d)
-    dx = (p.x - me.x) * speed
-    dz = (p.z - me.z) * speed
-    let end = path.length === 1 && target.radius ? target : p
-    let a = Math.atan2(me.x - end.x, me.z - end.z) - me.yaw
-    me.yaw += Math.atan2(Math.sin(a), Math.cos(a)) * Math.min(1, dt * 7)
-    me.pitch += (0 - me.pitch) * Math.min(1, dt * 5)
-    if (d <= 8.8 * dt + 0.001) path.shift()
-    if (!path.length) {
-      let cb = then
-      then = null
-      if (target.radius) {
-        me.yaw = Math.atan2(p.x - target.x, p.z - target.z)
-        me.pitch = -0.226
-      }
-      target = null
+    if (!followPath(me, path, target, dt, open)) stop()
+    else if (!path.length) {
+      const cb = then
+      target = then = null
       if (cb) queueMicrotask(cb)
     }
   }
-  const priorX = me.x,
-    priorZ = me.z
-  if ((!dx && !dz) || traversable(me, { x: me.x + dx, z: me.z + dz }, open)) {
-    me.x += dx
-    me.z += dz
-  } else if (dx && traversable(me, { x: me.x + dx, z: me.z }, open)) me.x += dx
-  else if (dz && traversable(me, { x: me.x, z: me.z + dz }, open)) me.z += dz
-  else stop()
   // Walk phase follows accepted displacement. Sliding along a pier, stopping
   // against it and releasing the keys should all settle the same way.
   const stride = Math.hypot(me.x - priorX, me.z - priorZ)
@@ -3847,7 +3829,8 @@ function step(dt, free, open) {
     weight = 0
   } else {
     walking += Math.min(stride / 0.835, dt * 3.53) * Math.PI
-    weight += ((stride > 0.00001 ? 1 : 0) - weight) * (1 - Math.exp(-dt * 15))
+    const pace = dt > 0 ? Math.min(1, stride / (dt * 3)) : 0
+    weight += (pace - weight) * (1 - Math.exp(-dt * 15))
     if (weight < 0.004) weight = 0
   }
   const sway = 0.012 * Math.sin(walking) * weight
@@ -3888,7 +3871,7 @@ function step(dt, free, open) {
     1.81 +
       level(me.x, me.z) +
       Math.sin(walking * 2) * 0.017 * weight +
-      (r.id === 'arena' && Math.hypot(me.x, me.z) < 4 ? 0.1 : 0),
+      (r.id === 'arena' ? 0.1 * (1 - T.MathUtils.smoothstep(Math.hypot(me.x, me.z), 3.78, 4.24)) : 0),
     me.z - sway * Math.sin(me.yaw),
   )
   let tilt = me.pitch + 0.00145 * weight * Math.cos(walking * 2),
@@ -3901,15 +3884,17 @@ function step(dt, free, open) {
     cam.position.set(p.x, level(p.x, p.z) + p.height + 0.837, p.z)
   }
   if (shift) {
-    const elapsed = (performance.now() - shift.at) / 480
+    const elapsed = (performance.now() - shift.at) / (resting ? 480 : 310)
     if (elapsed >= 1 || reduced.matches) shift = null
     else {
       const f = T.MathUtils.smoothstep(elapsed, 0, 1),
         angle = heading - shift.yaw
       heading = shift.yaw + f * Math.atan2(Math.sin(angle), Math.cos(angle))
       tilt = shift.pitch + f * (tilt - shift.pitch)
-      cam.position.lerp(shift, 1 - f)
-      cam.position.y += 0.09 * Math.sin(Math.PI * f)
+      const blend = seatBlend(shift.seat, elapsed, !!resting)
+      const endY = cam.position.y
+      cam.position.lerp(shift, 1 - blend.horizontal)
+      cam.position.y = shift.y + (endY - shift.y) * blend.vertical + blend.lift
     }
   }
   if (vantage) {

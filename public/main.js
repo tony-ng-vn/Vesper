@@ -21,6 +21,7 @@ import {
   preferences,
   init,
   keys,
+  steer,
   look,
   me,
   walk,
@@ -1168,6 +1169,7 @@ function showChat(id = '') {
   renderChat()
   $('#send input').focus()
   keys.clear()
+  steer(0, 0)
 }
 function renderChat() {
   if (talk.hidden) return
@@ -2756,7 +2758,7 @@ window.onkeydown = (e) => {
       return
     }
   }
-  if (['KeyS', 'KeyW', 'KeyA', 'KeyD', 'ShiftLeft'].includes(k)) {
+  if (['KeyS', 'KeyW', 'KeyA', 'KeyD', 'ShiftLeft', 'ShiftRight'].includes(k)) {
     if (!mode && !roomsOnly) {
       keys.add(k)
       if (!ac) tone('walk')
@@ -2788,7 +2790,7 @@ canvas.onpointerdown = (e) => {
     return
   }
   if (!isFree()) return
-  stop()
+  if (walkingTo()) stop()
   startX = e.clientX
   startY = e.clientY
   drag = e.pointerId
@@ -2807,23 +2809,24 @@ canvas.onpointerup = (e) => {
 }
 canvas.onlostpointercapture = () => (drag = null)
 const stick = $('#joystick')
-stick.onpointerdown = (e) => {
-  stop()
-  stick.setPointerCapture(e.pointerId)
-}
-stick.onpointermove = (e) => {
+function moveStick(e) {
   if (!stick.hasPointerCapture(e.pointerId)) return
-  let b = stick.getBoundingClientRect(),
+  const b = stick.getBoundingClientRect(),
     x = e.clientX - b.left - b.width / 2,
     y = e.clientY - b.top - b.height / 2
-  let k = Math.max(1, Math.hypot(x, y) / 34)
+  const k = Math.max(1, Math.hypot(x, y) / 34)
   stick.firstChild.style.transform = 'translate(' + x / k + 'px,' + y / k + 'px)'
-  keys.clear()
-  if (Math.abs(x) > 12) keys.add(x > 0 ? 'KeyD' : 'KeyA')
-  if (Math.abs(y) > 12) keys.add(y > 0 ? 'KeyS' : 'KeyW')
+  steer(x, y)
 }
+stick.onpointerdown = (e) => {
+  if (!isFree()) return
+  if (walkingTo()) stop()
+  stick.setPointerCapture(e.pointerId)
+  moveStick(e)
+}
+stick.onpointermove = moveStick
 stick.onlostpointercapture = () => {
-  keys.clear()
+  steer(0, 0)
   stick.firstChild.style.transform = ''
 }
 // Fonts and optional 3D models load independently of the live table.

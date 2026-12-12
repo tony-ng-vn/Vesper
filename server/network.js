@@ -14,7 +14,7 @@ import { attachDatabase } from './postgres.js'
 import { sharedLife } from './life.js'
 import { catalog, games, view, start, bot, active, clock, finish } from './games.js'
 import { roster, configure, createSeason, stage, resolveStage, stageGame } from './survival.js'
-import { residents, table, roomAt, distance, clear } from '../public/plan.js'
+import { residents, table, tableArrival, roomAt, distance, clear } from '../public/plan.js'
 const code = () => randomBytes(4).toString('hex').toUpperCase()
 // JSONB rejects embedded NUL and unpaired UTF-16 surrogates. Clean text at
 // the edge so a nickname split at an emoji cannot abort a whole DB batch.
@@ -863,6 +863,14 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
         offers: [],
         open: false,
       }
+    }
+    // Older saves could stand inside a chair back. Recover on the same
+    // table's aisle without granting access to a locked room.
+    if (!clear(p.x, p.z, p.open)) {
+      const r = roomAt(p.x, p.z)
+      const near = r?.games.map(table).find((t) => distance(p, t) < t.radius + 1.4)
+      const landing = near && (p.open || r.id !== 'vault') && tableArrival(near.id)
+      Object.assign(p, landing || { x: 0, z: 7.32, yaw: 0 })
     }
     let previous = sockets.get(p.id)
     sock.user = p.id
