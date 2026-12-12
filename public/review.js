@@ -1,4 +1,3 @@
-import { coach } from './coach.js'
 import { signal, lesson } from './patterns.js'
 import { crownWinner, leader } from './scoring.js'
 // The no-database preview keeps only the current guest's filtered reviews.
@@ -235,6 +234,39 @@ export function reviews({
     drill = false,
     attempt = null
   let awaiting, historyOwner, candidates
+
+  // Load analysis only for moves without a built-in lesson. History lists,
+  // reveals and simple answers stay local. A slow load never blocks play,
+  // a saved score or the quiz answer. Fill the current lesson in place
+  // so a late download cannot reset a scrub, a retry or the active seat.
+  let coach, loading
+  function prepareCoach() {
+    if (loading) return
+    loading = import('./coach.js').then(
+      (module) => {
+        coach = module.coach
+        if (!current || drill || mode() !== 'history' || historyOwner !== getData()?.me?.id) return
+        const node = document.querySelector('.chronicle .record-turn [data-await-coach]')
+        if (!node) return
+        const tip = coach(current, moves[index], index)
+        if (tip) {
+          node.textContent = tip
+          node.className = 'lesson-tip'
+          node.hidden = false
+        }
+      },
+      () => {
+        loading = null
+      },
+    )
+  }
+  function advice(e) {
+    const text = (e.after.answer !== undefined && lesson(current.game, e)) || coach?.(current, e, index)
+    if (text) return '<div class="lesson-tip">' + esc(text) + '</div>'
+    if (coach || current.game === 'crown') return ''
+    prepareCoach()
+    return '<div hidden data-await-coach></div>'
+  }
   const unsaved = new Map()
   socket.on('reviewSaved', ({ owner, review }) => {
     const id = owner + '/' + review.id
@@ -588,7 +620,6 @@ export function reviews({
         if (drill) {
           detail += button('Show solution', 'practiceAnswer', 'show')
         } else {
-          const tip = lesson(current.game, e) || coach(current, e, index)
           detail +=
             '<p><strong>' +
             (attempt == null
@@ -599,7 +630,7 @@ export function reviews({
                 ? 'Correct on retry'
                 : 'You tried ' + esc(attempt) + ' · Answer ' + esc(answer)) +
             '</strong></p>' +
-            (tip ? '<div class="lesson-tip">' + esc(tip) + '</div>' : '') +
+            advice(e) +
             button('Try again', 'rehearse')
         }
       } else if (reveal) {
@@ -619,10 +650,7 @@ export function reviews({
           '<p>' +
           esc(e.after?.note || (e.after ? 'Move resolved' : 'Match ended before the reveal.')) +
           '</p>'
-      if (!incomplete && !drill && !reveal && answer === undefined && e.after) {
-        const tip = coach(current, e, index)
-        if (tip) detail += '<div class="lesson-tip">' + esc(tip) + '</div>'
-      }
+      if (!incomplete && !drill && !reveal && answer === undefined && e.after) detail += advice(e)
       if (!drill && e.after)
         detail +=
           '<div class="record-score">Score &nbsp;' +
