@@ -1,6 +1,6 @@
 // Everyone can read the text immediately. Only an explicit request loads
 // a voice, and a slow request must not speak over the next conversation.
-export function residentVoice(level, createAudio = () => new Audio()) {
+export function residentVoice(level, createAudio = () => new Audio(), speaking) {
   let current
   const stop = () => current?.('Listen again', 'Voice stopped.')
   function attach(npc, panel) {
@@ -19,12 +19,20 @@ export function residentVoice(level, createAudio = () => new Audio()) {
       if (current) return stop()
       const volume = level()
       if (!(volume > 0)) return show('Listen', 'Game sounds are off.')
-      let clip
+      let clip,
+        active = false
+      // A cancelled or buffering line must never leave the house quiet.
+      function focus(on) {
+        if (current !== finish || on === active) return
+        active = on
+        speaking?.(on)
+      }
       function finish(action, message) {
         if (current !== finish) return
+        focus(false)
         current = null
         if (clip) {
-          clip.onplaying = clip.onerror = clip.onended = null
+          clip.onplaying = clip.onwaiting = clip.onpause = clip.onerror = clip.onended = null
           clip.pause()
           clip.removeAttribute('src')
           clip.load()
@@ -37,8 +45,10 @@ export function residentVoice(level, createAudio = () => new Audio()) {
         clip = createAudio()
         clip.volume = Math.min(1, volume)
         clip.onplaying = () => {
+          focus(true)
           if (current === finish) show('Stop', npc.name + ' is speaking.')
         }
+        clip.onwaiting = clip.onpause = () => focus(false)
         clip.onended = () => finish('Replay', 'End of hint.')
         clip.onerror = failed
         show('Cancel', 'Loading ' + npc.name + '’s voice.')

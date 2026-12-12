@@ -80,6 +80,13 @@ try {
     )
   await page.goto(base)
   await ready()
+  // Simulate an older browser. A network update or script-generated
+  // event must not open the device before the first real gesture.
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'userActivation', { value: undefined, configurable: true })
+    document.dispatchEvent(new Event('pointerdown'))
+  })
+  await page.waitForTimeout(110)
   assert.equal(await page.evaluate(() => readPeak()), -1)
   assert.deepEqual(fetched, [])
   await page.locator('#tools [data-do=settings]').first().tap()
@@ -87,6 +94,30 @@ try {
   await waitBank('objects-short')
   await waitBank('spaces-hall')
   assert.deepEqual(fetched.map(([name]) => name).sort(), ['objects-short.mp3', 'spaces-hall.mp3'])
+  assert.equal(await page.locator('[data-mix=guests]').inputValue(), '100')
+  for (const [width, height] of [
+    [320, 568],
+    [844, 390],
+    [390, 844],
+  ]) {
+    await page.setViewportSize({ width, height })
+    const sliders = await page.locator('[data-mix]').evaluateAll((inputs) =>
+      inputs.map((input) => {
+        const field = input.getBoundingClientRect()
+        const name = input.previousElementSibling.getBoundingClientRect()
+        const value = input.nextElementSibling.getBoundingClientRect()
+        return (
+          name.left >= 0 &&
+          name.right <= field.left &&
+          field.width >= 52 &&
+          field.right <= value.left &&
+          value.right <= innerWidth + 1
+        )
+      }),
+    )
+    assert.deepEqual(sliders, [true, true, true, true], 'mix at ' + width)
+  }
+  await set('guests', 0)
   await set('ambience', 0)
   await set('effects', 0)
   await page.waitForTimeout(1200)
@@ -126,7 +157,7 @@ try {
   await page.reload()
   await ready()
   await click('#tools [data-do=settings]')
-  for (const [id, value] of Object.entries({ effects: 58, ambience: 54, music: 62 })) {
+  for (const [id, value] of Object.entries({ effects: 58, ambience: 54, guests: 0, music: 62 })) {
     const input = page.locator('[data-mix="' + id + '"]')
     assert.equal(await input.inputValue(), String(value))
     assert.ok(await input.getAttribute('aria-label'))
