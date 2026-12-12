@@ -42,6 +42,21 @@ await page.route('**/main.js', async (route) => {
      const panel=modal.querySelector('.seating')
      if(!panel?.querySelector('.players') || !panel?.querySelector('.learn'))problems.push('details')
      check('.seating,.players,.seating p,.seating button,.stack','entry')
+     const roles=practiceRoles(m.id)
+     if (roles) {
+       const control=panel.querySelector('#practiceSeat')
+       if(control?.value!=='0' || control.options[0].text!==roles[1])
+         problems.push('missing first role')
+       seat(m.id, 1)
+       const second=modal.querySelector('#practiceSeat')
+       if(second?.value!=='1' || second.options[1].text!==roles[2])
+         problems.push('missing second role')
+       for(const select of modal.querySelectorAll('.practice-order select')){
+         if(!select.labels.length || select.getBoundingClientRect().height<44)
+           problems.push('practice control '+select.id)
+       }
+       check('.practice-order,.practice-order label,.practice-order select','practice')
+     } else if(panel.querySelector('#practiceSeat')) problems.push('unexpected seat selector')
      data.match=m
      matchView()
      check('.tabletop,.felt,.hand,.grid,.matchTitle,.hint,.row,.move,.strip,.cell,.card','match')

@@ -1,3 +1,4 @@
+import { practiceRoles } from '../public/practice.js'
 import { attachLocal } from './store.js'
 import { guestStyles } from '../public/wardrobe.js'
 import {
@@ -37,6 +38,11 @@ const lobbyCommands = new Set(['leaveLobby', 'launch', 'invite', 'withdraw'])
 const matchCommands = new Set(['resign', 'autoplay', 'dismiss', 'rematch'])
 const seasonCommands = new Set(['ready', 'end', 'accord'])
 const timed = (m) => m.human || m.timed
+function practicePartner(m, seat) {
+  if (m.season || m.ids.length !== 2) return null
+  const rival = m.ids[1 - seat]
+  return rival?.startsWith('bot') ? rival : null
+}
 export const emptyHouse = () => ({ users: {}, matches: {}, lobbies: {}, seasons: {} })
 export function house(db, sockets, vault, batch = false, requestPublish) {
   const { users, matches, lobbies, seasons } = db
@@ -261,7 +267,7 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
             // Seat order survives both perspectives and repeat names. Existing
             // public wardrobe colours only. Never expose the other seat IDs.
             ...(m.human ? { portraits: m.ids.map((id) => users[id]?.color ?? null) } : {}),
-            partnerId: !s && m.ids.length === 2 && m.ids[1]?.startsWith('bot') ? m.ids[1] : null,
+            partnerId: practicePartner(m, m.ids.indexOf(p.id)),
             auto: m.auto?.includes(p.id),
             key: p.match,
             deadline: timed(m) ? m.deadline : null,
@@ -396,9 +402,11 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
         life.changeTable(id, game)
         users[id].match = key
       }
-    if (!season && users[ids[0]] && ids[1].startsWith('bot')) {
-      let prior = users[ids[0]].history?.[ids[1]]
-      if (game === 'pact' && prior?.pact != null) s.history = [prior.pact, 0]
+    if (game === 'pact') {
+      const seat = ids.findIndex((id) => users[id])
+      const partner = practicePartner(m, seat)
+      const prior = partner && users[ids[seat]].history?.[partner]
+      if (prior?.pact != null) s.history = seat ? [0, prior.pact] : [prior.pact, 0]
     }
     if (ids.every((id) => !users[id])) {
       for (let j = 0; j < 750 && !s.over; j++) moveBot(m)
@@ -463,13 +471,14 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
         p.wins++
         if (!t) p.pieces++
       }
-      if (!t && !games[s.id].solo && m.ids[1].startsWith('bot')) {
+      const partner = practicePartner(m, i)
+      if (partner && !games[s.id].solo) {
         p.history ??= {}
-        let h = (p.history[m.ids[1]] ??= { played: 0, wins: 0 })
+        let h = (p.history[partner] ??= { played: 0, wins: 0 })
         h.played++
         h.wins += +won
         h.last = s.id
-        if (s.id === 'pact' && s.history) h.pact = s.history[0]
+        if (s.id === 'pact' && s.history) h.pact = s.history[i]
       }
       if (p.match !== key) continue
       if (t && !sockets.has(id)) p.match = null
@@ -799,12 +808,9 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
       const from = clearInvitations(p)
       life.changeTable(id, g.id)
       if (!d.config && (d.mode === 'practice' || g.solo)) {
-        match(
-          g.id,
-          [id, p.partner || 'bot' + Math.floor(Math.random() * roster.length)],
-          undefined,
-          d.skill,
-        )
+        const partner = p.partner || 'bot' + Math.floor(Math.random() * roster.length)
+        const second = d.mode === 'practice' && d.practiceSeat === 1 && practiceRoles(g.id)
+        match(g.id, second ? [partner, id] : [id, partner], undefined, d.skill)
       } else {
         let key = code()
         while (lobbies[key] || seasons[key]) key = code()
