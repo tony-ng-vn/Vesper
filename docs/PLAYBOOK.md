@@ -2,7 +2,7 @@
 
 **Frozen baseline · 12 December 2026 · Vesper `1c9282a`**
 
-This is a record of one ruleset. Read the [current register](GAMES.md) for a table you can join today. A revised table or resident can change which decisions matter.
+For changed tables, start with [the replay companion](PLAYBOOK-NOTES.md) or read the [current register](GAMES.md). A revised table or resident can change which decisions matter.
 
 In a Crown & Ash replay, the score is 7–3 before round six. Your two remaining ranks are 2 and 3. Playing 2 finishes 7–4. Trying 3 against the same rival finishes 7–6. Checking **both** orders of the rival’s cards shows that you win either way. To find the decision that earned the win, go back another round.
 
