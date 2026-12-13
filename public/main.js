@@ -1723,7 +1723,7 @@ function programmeFor(show) {
   preparing.then(() => {
     if (!current()) return
     if (twelveUI) show(twelveUI)
-    else toast('The programme could not load. Try opening it again.')
+    else toast('Programme unavailable. Reload after play for the latest version.')
   })
 }
 socket.on('seasonBook', (book) => {
@@ -2088,7 +2088,7 @@ function studyFor(show) {
     },
     () => {
       fetchingStudy = null
-      if (here()) toast('The masterclass could not load. Try again.')
+      if (here()) toast('Masterclass unavailable. Reload after play for the latest version.')
     },
   )
 }

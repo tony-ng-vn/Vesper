@@ -10,7 +10,14 @@ import { attach } from './network.js'
 const app = express()
 const http = createServer(app)
 const dir = fileURLToPath(new URL('../', import.meta.url))
-app.use(encoding(dir))
+// A packed host takes one immutable client snapshot at boot. Keep the
+// normal development host live and free of build-tool dependencies.
+let packed
+if (process.argv.includes('--packed') || process.env.VESPER_PACKED === '1') {
+  const { browserFiles } = await import('../scripts/browser-build.js')
+  packed = (await browserFiles(dir + 'public')).files
+}
+app.use(encoding(dir, packed))
 app.use(graphics(dir))
 app.use('/lib', express.static(dir + 'node_modules/three/build'))
 app.use('/fonts', express.static(dir + 'node_modules/@fontsource'))

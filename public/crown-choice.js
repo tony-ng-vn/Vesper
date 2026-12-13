@@ -136,7 +136,7 @@ export function exercise({ button, group, txt, hint, split, show, toast }) {
           present(settle, next, changed)
         } catch {
           waiting = false
-          toast('Could not open the result. Choose a card to retry.')
+          toast('Result unavailable. Reload to try the decision again.')
         }
       },
     })

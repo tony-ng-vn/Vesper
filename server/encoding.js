@@ -1,6 +1,6 @@
 // The local host has no CDN. Keep the compressed representation of each
 // shipped text module in memory and collapse simultaneous misses for a file.
-// Dynamic replies, authenticated data, recordings and ranges stay untouched.
+// Only public assets enter this cache. Raw byte ranges stay uncompressed.
 import { lstat, readFile } from 'node:fs/promises'
 import { extname, join } from 'node:path'
 import { promisify } from 'node:util'
@@ -23,32 +23,65 @@ function source(path) {
     return 'node_modules/three/build/' + path.slice(5)
 }
 
-export function encoding(root) {
+const fingerprint = (bytes) => '"' + createHash('sha256').update(bytes).digest('base64url') + '"'
+
+// Match express.static for negotiated partial reads of in-memory assets.
+// A stale validator or multiple non-contiguous ranges get the whole file.
+function original(req, res, name, bytes, tag) {
+  res.type(extname(name)).set({
+    ETag: tag,
+    'Cache-Control': 'public, max-age=0',
+    'Accept-Ranges': 'bytes',
+  })
+  if (req.fresh) return res.status(304).end()
+  const validator = req.headers['if-range']
+  if (req.headers.range && (!validator || validator === tag)) {
+    const part = req.range(bytes.length, { combine: true })
+    if (part === -1 && /^bytes=/i.test(req.headers.range))
+      return res
+        .status(416)
+        .set('Content-Range', 'bytes */' + bytes.length)
+        .end()
+    if (part.type === 'bytes' && part.length === 1) {
+      const { start, end } = part[0]
+      res.status(206).set('Content-Range', 'bytes ' + start + '-' + end + '/' + bytes.length)
+      return res.send(bytes.subarray(start, end + 1))
+    }
+  }
+  return res.send(bytes)
+}
+
+export function encoding(root, packed) {
   const cache = new Map()
+  const tags = new Map()
+  packed?.forEach((bytes, name) => tags.set(name, fingerprint(bytes)))
   return async (req, res, next) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return next()
-    const relative = source(req.path)
+    const name = req.path === '/' ? 'index.html' : req.path.slice(1)
+    const bundle = packed?.get(name)
+    const relative = bundle ? 'public/' + name : source(req.path)
     if (!relative) return next()
     res.vary('Accept-Encoding')
     const encoding = req.acceptsEncodings('br', 'gzip', 'identity')
     if (!encoding) return res.status(406).end()
+    const sendOriginal = () => (bundle ? original(req, res, name, bundle, tags.get(name)) : next())
     if (encoding === 'identity' || (req.headers.range && req.acceptsEncodings('identity')))
-      return next()
+      return sendOriginal()
     const path = join(root, relative)
     const key = encoding + ':' + relative
     try {
-      const info = await lstat(path)
-      if (!info.isFile()) return next()
-      const version = info.ino + ':' + info.ctimeMs + ':' + info.size
+      const info = bundle ? null : await lstat(path)
+      if (info && !info.isFile()) return next()
+      const version = bundle ? 'packed' : info.ino + ':' + info.ctimeMs + ':' + info.size
       let item = cache.get(key)
       if (item?.version !== version) {
         item = {
           version,
-          pending: readFile(path)
+          pending: (bundle ? Promise.resolve(bundle) : readFile(path))
             .then(compress[encoding])
             .then((bytes) => ({
               bytes,
-              etag: '"' + createHash('sha256').update(bytes).digest('base64url') + '"',
+              etag: fingerprint(bytes),
             })),
         }
         cache.set(key, item)
@@ -62,7 +95,7 @@ export function encoding(root) {
       // Missing file or failed compression. Let express.static handle the
       // original resource and try the encoded representation next request.
       cache.delete(key)
-      return next()
+      return sendOriginal()
     }
   }
 }

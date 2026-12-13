@@ -66,3 +66,16 @@ process ticks for the server, including packing threads. Use `getconf CLK_TCK`
 for the number of ticks per second. Compare wall and CPU separately.
 These are local server and transport timings. Browser readiness is measured
 by the separate visit suite.
+
+## Compare five ways to enter the house
+
+Install with `npm ci`. The normal server serves live source modules for development. `npm run start:packed` builds a fixed snapshot in memory once at startup. Restart that host after source changes. Set `VESPER_PACKED=1` for the same path in a disposable benchmark. The Vercel staging build always packs its browser modules. Both paths need the pinned esbuild development dependency at build time.
+
+```sh
+RESULTS=captures/entry REPEAT=5 RTT=55 MBPS=10 node bench/client-lab.mjs
+node bench/compare.mjs captures/entry/native captures/entry/shared
+```
+
+The lab rotates native modules, split code alone, a hint for the entry file, hints for shared entry imports, and both kinds of hint. Each policy takes each position once every five rounds. Use the same machine and keep the CPU load stable. These are Chromium phone visits with WebGL disabled, a controlled connection, and a second load in each browser. They stop after arrival and measure from navigation, excluding server boot. The lab places a disposable copy of the server in a temporary directory and removes it on completion.
+
+For a complete match and review, run `RESULTS=captures/full VESPER_PACKED=1 node bench/visit.mjs desktop`. Keep instrumentation that imports the original scene modules directly on the source server. In a packed game the live world is in a separate, lazily requested file. After a rollout an old tab can refer to retired file names. Reload when play is saved. The server never forces a reload mid-turn.
