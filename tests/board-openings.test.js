@@ -47,10 +47,50 @@ test('A forced legal reply can be repeated against the same continuation streams
   for (const [id, prefix] of [
     ['goats', [2, 0, 5]],
     ['mill', [0, 3]],
+    ['blind', [40, 38, 12]],
   ]) {
     const before = Math.random
     const run = () => continueBoard(id, prefix, 'expert', 7073, 6)
     assert.equal(run(), run())
     assert.equal(Math.random, before)
+  }
+})
+
+test('Veiled Five defends the B5 opening in every orientation from the public mark alone', () => {
+  for (let d = 0; d < 8; d++) {
+    const [opening, response] = transform('blind', [37, 39], d)
+    const s = start('blind')
+    assert(play(s, 0, String(opening)))
+    delete s.recalled
+    const restored = JSON.parse(JSON.stringify(s))
+    const answer = bot(restored, 1, 'expert')
+    assert.equal(+answer, response)
+    assert(play(restored, 1, answer))
+  }
+})
+
+test('An opening at E5 leaves four equivalent defences at a distance of two', () => {
+  const s = start('blind')
+  assert(play(s, 0, '40'))
+  const replies = [0, 0.25, 0.5, 0.75].map((r) => +atRoll(r, () => bot(s, 1, 'expert')))
+  assert.deepEqual(new Set(replies), new Set([22, 38, 42, 58]))
+  for (const k of replies) assert(play(structuredClone(s), 1, String(k)))
+})
+
+test('The crossing reply uses only remembered public placements after a save', () => {
+  for (const line of [
+    [40, 38, 12, 42],
+    [40, 38, 13, 49],
+    [40, 38, 28, 42],
+  ]) {
+    for (let d = 0; d < 8; d++) {
+      const [first, second, third, reply] = transform('blind', line, d)
+      const s = start('blind')
+      for (const k of [first, second, third]) assert(play(s, s.turn, String(k)))
+      const restored = JSON.parse(JSON.stringify(s))
+      const answer = bot(restored, 1, 'expert')
+      assert.equal(+answer, reply)
+      assert(play(restored, 1, answer))
+    }
   }
 })
