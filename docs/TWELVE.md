@@ -72,4 +72,6 @@ This edition III example uses a synthetic season. At revision `dcfe38c`, run `no
 
 Open **Try a season decision → Crown**. Sol has three points. Nobody else has scored. Your five and seven must cover the one-point crown and then the four-point crown. Try to take second place. Once you choose, you can reverse either your cards or Sol’s. **All seven rounds** shows how each place was won.
 
+After playing either card against Sol’s 3, expand **Where three pieces led**. In a separate simulated draw Mara held your cards. The next two matches finished the same way, but the extra pieces changed her placement, her next opponent and how far she went. [Follow the season and inspect all 1,200 paired draws](CROWN-COALITION.md).
+
 This is a constructed day-one table. The cards left in every hand follow from the five public reveals. Iris and Mara keep their choices when you change yours. The game uses the same prize and placement rules as the season. Run `node --test tests/crown-choice.test.js` to check all sixteen possible endings against the dealer.
