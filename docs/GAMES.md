@@ -350,7 +350,7 @@ Alternate drawing one edge. Complete a square to claim it and move again. A doub
 
 Cooperative pair · Cooperative · `constellation`
 
-Connect both pairs of stars without crossing paths. The first player traces the suns, then the second links the moons. Move orthogonally. Covering every space is optional. A trapped star ends the attempt.
+The stars can start in different places. The first player joins the suns, then the second joins the moons. Starting at the highlighted star, move one square up, down, left or right. Paths cannot cross or share a square. Empty spaces are allowed. A trapped star ends the attempt.
 
 
 ## XVIII · The Orangery · Vesper · Season 1 · The Invitation

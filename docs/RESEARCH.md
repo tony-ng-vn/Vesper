@@ -74,7 +74,7 @@ The executable registry has a different denominator. It includes original games,
 | [Gradation](https://www.puzzlthink.com/en/survival-games/devils-plan-3/gradation) | A private ordered setup constrains successive head-to-head reveals. | — The Procession spends unique ranks but has no hidden ordered cups or winner-stays rotation. |
 | [Point Omok](https://www.puzzlthink.com/en/survival-games/devils-plan-3/point-omok) | Players allocate points secretly to compete for stones and form exact fives. | Gomoku uses alternating free placements and allows overlines. No point allocation. |
 | [Card Janggi](https://www.puzzlthink.com/en/survival-games/devils-plan-3/card-janggi) | Players plan movement cards before a sequence of tactical turns. | — No programmed movement or general-capture engine. |
-| [Color Link](https://www.puzzlthink.com/en/survival-games/devils-plan-3/color-link) | Placement must preserve possible disjoint connections. A challenge can demand proof. | Constellation is a cooperative two-pair construction on a fixed board. No proof challenge. |
+| [Color Link](https://www.puzzlthink.com/en/survival-games/devils-plan-3/color-link) | Placement must preserve possible disjoint connections. A challenge can demand proof. | Constellation is a cooperative two-pair construction on [208 house layouts](CONSTELLATION.md). No proof challenge. |
 | [Equation Traffic Light](https://www.puzzlthink.com/en/survival-games/devils-plan-3/equation-traffic-light) | Guess a hidden equation with position and membership feedback. | Cryptogram offers digit deduction with aggregate matches. It has no equation grammar or timed opposing guesses. |
 
 ## Other mentions and duplicates

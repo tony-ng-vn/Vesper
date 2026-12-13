@@ -468,11 +468,11 @@ export const films = {
     'Connect the suns, then the moons',
     tile(
       5,
-      { 0: 'G☀', 19: 'G☀', 5: 'T☽', 24: 'T☽' },
-      [0, 1, 2, 3, 4, 9, 14, 19, 5, 10, 15, 20, 21, 22, 23, 24],
-      { stars: true },
+      { 2: 'G☀', 10: 'G☀', 0: 'T☽', 18: 'T☽' },
+      [2, 3, 4, 9, 14, 19, 24, 23, 22, 17, 12, 11, 10, 0, 1, 6, 7, 8, 13, 18],
+      { stars: true, sunStops: 13 },
     ),
-    'Leave space for the second path',
+    'Four steps would cut off a moon',
     'Two paths without a crossing',
   ],
 }
