@@ -56,7 +56,7 @@ Head to head, the new Expert earns **51.3905%** of the points against the earlie
 
 When two new Experts meet, a seat has at least two choices with a probability of 5% or more on **4.48 of the seven turns** on average. This counts decisions on the paths those policies actually reach. It gives players a reason to reconsider a familiar opening even when both know how the game works.
 
-These figures describe the specified policies with independent sampling. They cannot predict the habits of a human opponent. Loadstone also opens the third edition’s final in The Twelve. A tied series favours the higher qualifier. The solver values a drawn game at half and does not try to forecast the rest of that series.
+These figures describe the specified policies with independent sampling. They cannot predict the habits of a human opponent. Loadstone also opens the third edition’s final in The Twelve. A tied series favours the higher qualifier. The solver values a drawn game at half. In a [separate study of series play](LOADSTONE-SERIES.md), a player who would normally mix 6 and 7 has reason to play 6 every time under one forecast of the remaining legs.
 
 ## How to check the calculation
 
