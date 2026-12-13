@@ -64,7 +64,7 @@ Visit [http://localhost:3000](http://localhost:3000). The browser needs the runn
 
 **Find a partner.** Walk close to one of the masked residents until their name appears. They give clues, remember your results and can sit opposite you in practice. In The Covenant, the bot usually reciprocates your last choice. A previous betrayal can follow you to another match with that resident. These are rule-driven characters with limited memories.
 
-**Try the other side.** At a turn-based practice table choose First or Second next to Bot level. At Bagh-Chal, choose the goats or the tigers. False Witness and The Masquerade let you choose your opening role. Play again keeps your selection so you can repeat a matchup or switch sides. A fresh visit starts you in the first seat.
+**Try the other side.** At a turn-based practice table choose First or Second next to Bot level. At Bagh-Chal, choose the goats or the tigers. False Witness and The Masquerade let you choose your opening role. In Constellation, choose Suns to plan the first path or Moons to finish the chart your partner starts. The numbers count steps on each path. You win or lose together. Play again keeps your selection so you can repeat a matchup or switch sides. A fresh visit starts you in the first seat.
 
 **Watch a lesson.** Choose Watch how to play at a table, in the journal or under Rules. The three chapters let you jump to the example or outcome. Every lesson has narration, open captions and a transcript. Use the [film library](public/lessons/index.html) for the full collection. The live turn clock continues while a film is open.
 

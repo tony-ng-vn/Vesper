@@ -438,7 +438,8 @@ export function openFolio(ctx, initial = 'tables') {
                 '</button></td><td>' +
                 [row.wins, row.draws, row.losses].join(' · ') +
                 '</td><td>' +
-                (row.finished ? row.best : '–') +
+                // Constellation counts steps on two paths. A longer trail earns no points.
+                (row.finished && id !== 'constellation' ? row.best : '–') +
                 '</td><td>' +
                 esc(row.skill || '–') +
                 '</td></tr>'

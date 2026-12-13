@@ -9,7 +9,8 @@ export function crownWinner(ranks, ash) {
 }
 
 // The sound cue and the training record describe the same table outcome.
-// Cooperative games use score slot zero for both participants.
+// Cooperative games use winner 0 for a shared success. Constellation
+// still counts the steps taken by each partner separately.
 export function seatResult(winner, seat, coop) {
   if (winner === -1) return 'draw'
   return winner === (coop ? 0 : seat) ? 'win' : 'loss'
