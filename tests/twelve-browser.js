@@ -57,6 +57,24 @@ const fit = async () => {
   )
   assert.deepEqual(clipped, [], 'Keep the heading clear of the panel edge and close control')
 }
+const checkNarrowRanks = async () => {
+  const viewport = p.viewportSize()
+  await p.setViewportSize({ width: 320, height: 568 })
+  await fit()
+  const ranks = await p.locator('.xii-ranks tbody td:first-child').evaluateAll((cells) =>
+    cells.map((cell) => {
+      const text = document.createRange()
+      text.selectNodeContents(cell)
+      return text.getClientRects().length === 1 ? cell.textContent : null
+    }),
+  )
+  assert.deepEqual(
+    ranks,
+    Array.from({ length: 12 }, (_, i) => String(i + 1)),
+    'Each rank from 1 to 12 must fit on one line at 320px',
+  )
+  await p.setViewportSize(viewport)
+}
 try {
   const requests = []
   p.on('request', (r) => {
@@ -240,6 +258,7 @@ try {
         await press('.xii-tabs [data-v=' + tab + ']')
         await fit()
         await shot(tab)
+        if (tab === 'standings') await checkNarrowRanks()
       }
     }
     if (await p.locator('.xii-tabs [data-v=offers]').count()) {
