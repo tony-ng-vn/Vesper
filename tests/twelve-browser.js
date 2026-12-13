@@ -61,7 +61,7 @@ try {
   const requests = []
   p.on('request', (r) => {
     if (
-      /\/(twelve\.(css|js)|programme\.js|study-books\.js|report-(hand|noor|silas)\.js|juno-(bid|replay)\.js|final-table\.js)$/.test(
+      /\/(twelve\.(css|js)|programme\.js|study-books\.js|report-(hand|noor|silas)\.js|juno-(bid|replay)\.js|crown-(choice|ending)\.js|final-table\.js)$/.test(
         r.url(),
       )
     )
@@ -137,6 +137,53 @@ try {
   await fit()
   await press('.xii-foot [data-v="switch"]')
   assert.match(await p.locator('.xii-page').innerText(), /8–9 · Iona advances/)
+  assert(!requests.some((r) => r.endsWith('/crown-choice.js') || r.endsWith('/crown-ending.js')))
+  await press('[data-do=twelveTry][data-v="4"]')
+  await p.waitForSelector('.xc-hand')
+  assert(requests.some((r) => r.endsWith('/crown-choice.js')))
+  assert(!requests.some((r) => r.endsWith('/crown-ending.js')))
+  assert.doesNotMatch(await p.locator('.xii-page').innerText(), /Sol played|Sol can guarantee/)
+  const checkCards = async () => {
+    await fit()
+    if (p.viewportSize().height < 568) return
+    const visible = await p.locator('.xii-page').evaluate((area) => {
+      const pane = area.getBoundingClientRect()
+      const cards = [...area.querySelectorAll('.xc-hand button')]
+      return (
+        cards.length === 2 &&
+        cards.every((card) => {
+          const box = card.getBoundingClientRect()
+          return box.width >= 44 && box.height >= 44 && box.top >= pane.top && box.bottom <= pane.bottom
+        })
+      )
+    })
+    assert(visible, 'Both Crown choices should fit without a scroll')
+  }
+  await checkCards()
+  await shot('small-crown')
+  await press('.xc summary')
+  assert.equal(await p.locator('.xc details tbody tr').count(), 5)
+  await fit()
+  await press('.xc summary')
+  await p.locator('[data-v="rank-7"]').focus()
+  await p.keyboard.press('Enter')
+  await p.waitForSelector('[data-crown-result]')
+  assert(requests.some((r) => r.endsWith('/crown-ending.js')))
+  assert.equal(await p.locator('[data-crown-result]:focus').count(), 1)
+  assert.match(await p.locator('.xii-page').innerText(), /Second · 4 pieces/)
+  await checkCards()
+  await shot('small-crown-after')
+  await press('.xc summary')
+  assert.equal(await p.locator('.xc details tbody tr').count(), 7)
+  await fit()
+  await press('.xc summary')
+  await press('.xii-foot [data-v="swap"]')
+  assert.match(await p.locator('.xii-page').innerText(), /Joint second · 2 pieces/)
+  await press('.xc-hand [data-v="rank-5"]')
+  assert.match(await p.locator('.xii-page').innerText(), /Joint first · 5 pieces/)
+  await fit()
+  await press('.xii-foot [data-v="swap"]')
+  assert.match(await p.locator('.xii-page').innerText(), /Joint third · 1 piece/)
   await press('[data-do=twelveTry][data-v="0"]')
   await p.waitForSelector('[data-do=twelveDecide][data-v=alone]')
   for (const [name, choice, result, other] of [
