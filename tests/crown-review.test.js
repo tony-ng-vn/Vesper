@@ -4,11 +4,11 @@ import { start } from '../server/games.js'
 import { beginRecord, completeRecord, playerRecord, recordMove } from '../server/records.js'
 import { crownLesson } from '../public/review.js'
 
-function replay(rows) {
-  const ids = ['left', 'right', 'third'].slice(0, rows[0].length)
+function replay(rows, pots = [3, 2, 4, -2, 1, 5, -4]) {
+  const ids = ['left', 'right', 'third', 'fourth'].slice(0, rows[0].length)
   const users = { left: {} }
   const m = { s: start('crown', ids), season: 'trial', ids }
-  m.s.pots = [3, 2, 4, -2, 1, 5, -4]
+  m.s.pots = pots
   m.record = beginRecord(m, users)
   for (const row of rows)
     row.forEach((card, seat) => assert(recordMove(m, seat, String(card), seat ? 'bot' : 'human')))
@@ -61,4 +61,23 @@ test('A guaranteed Crown finish uses only this guest’s earlier public reveals'
     assert(brief)
     assert.doesNotMatch(brief, /lock in|possible rival orders/)
   }
+})
+
+test('A shared Crown lead guarantees rank, while the season determines its payout', () => {
+  const r = replay(
+    [
+      [5, 2, 4, 3],
+      [3, 5, 7, 2],
+      [6, 4, 2, 6],
+      [1, 1, 1, 4],
+      [4, 7, 5, 7],
+      [2, 3, 3, 1],
+      [7, 6, 6, 5],
+    ],
+    [3, 1, -2, 4, 2, 5, -4],
+  )
+  const { tip } = crownLesson(r.events[5], r)
+  assert.match(tip, /Seal 7 first .*share of first place/)
+  assert.match(tip, /outright in 4 of 8/)
+  assert.doesNotMatch(tip, /piece|bonus/)
 })
