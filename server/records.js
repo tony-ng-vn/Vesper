@@ -131,6 +131,7 @@ function recordAction(m, seat, source, requested) {
       (clues && s.id !== 'oracle' && (s.round !== before.round || s.over))
     const effect = {
       score: [...s.score],
+      ...(s.ruling?.round === before.round ? { ruling: structuredClone(s.ruling) } : {}),
       answer,
       note: changed ? (clues ? log[0] : anonymize(log[0], s.names)) : undefined,
       reveal:

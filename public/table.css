@@ -886,6 +886,46 @@ body:not(.still):has(#modal .regalia:not(.from-chair)) #view {
     400 14px VesperUI,
     sans-serif;
 }
+.score-question {
+  max-width: 440px;
+  scroll-margin-block: 12px;
+  margin: 12px auto;
+  padding: 0 14px;
+  border: 1px solid #edc5805c;
+  border-radius: 10px;
+  background: #100d0a70;
+  text-align: left;
+  font: 400 15px/1.43 VesperUI, sans-serif;
+  color: #f8eedc;
+}
+.score-question summary {
+  padding: 11px 0;
+  font: inherit;
+  color: #ffe0a8;
+}
+.score-question summary b {
+  font-weight: 600;
+  margin-right: 7px;
+  white-space: nowrap;
+}
+.score-question summary:focus-visible {
+  outline: 2px solid #f5d795;
+  outline-offset: 2px;
+  border-radius: 5px;
+}
+.score-question .awarded {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 6px;
+  border-top: 1px solid #edc58040;
+  padding-top: 9px;
+  font-size: 14px;
+  color: #ffe0a8;
+}
+.score-question div:last-child {
+  padding-bottom: 13px;
+}
 .record-board {
   position: relative;
   max-width: 315px;
@@ -5790,6 +5830,27 @@ body.still #modal > .panel {
   }
   #modal .inlaid[data-game='weights'] .hand:has(:nth-child(5)):not(:has(:nth-child(7))) {
     width: calc(3 * var(--load) + 16px);
+  }
+}
+
+@media (max-height: 705px) {
+  /* A rule or a dealer answer can grow after the score is drawn. Keep
+     the coins in their own row, outside the text they would cover. */
+  #modal .inlaid .felt:has(.rules) > .score:not(.group) {
+    position: relative;
+    inset: auto;
+  }
+  #modal .inlaid .felt:has(.rules) .score:not(.group) .rival {
+    display: flex;
+    gap: 6px;
+    max-width: 47%;
+  }
+  #modal .inlaid .felt:has(.rules) .score:not(.group) .rival strong {
+    width: auto;
+    white-space: nowrap;
+  }
+  #modal .inlaid .felt .rules {
+    padding-top: 0;
   }
 }
 

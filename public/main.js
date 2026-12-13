@@ -13,7 +13,8 @@ import { dressTable, tableImage } from './tabletop.js'
 import { cellName, signal } from './patterns.js'
 import { seatResult } from './scoring.js'
 import { houseAudio } from './acoustics.js'
-import { reviews } from './review.js'
+import { reviews, scores } from './review.js'
+import { guildQuestion, scoreQuestion } from './ruling.js'
 import { cardHand } from './card-hand.js'
 import { crownTable } from './crown.js'
 import {
@@ -2078,7 +2079,9 @@ function matchView() {
   const sealed =
     m.id === 'dice' && m.sealedLabel ? 'Die ' + ('⚀⚁⚂⚃⚄⚅'.indexOf(m.sealedLabel) + 1) : m.sealedLabel
   let turn = m.over
-    ? m.summary
+    ? m.summary === m.score.join(' – ')
+      ? scores(m, m.score)
+      : m.summary
     : m.play
       ? m.turn === -1
         ? 'Seal your move'
@@ -2127,7 +2130,10 @@ function matchView() {
     center +=
       '<div class="rules"><h3>' +
       g.name +
-      '</h3><p>' +
+      '</h3>' +
+      guildQuestion(m, esc) +
+      (m.previousRules ? '' : scoreQuestion(m.id, i, m.over ? m.round : m.round - 1, m.ruling, esc)) +
+      '<p>' +
       (m.previousRules ? esc(m.previousRules) : g.rules) +
       '</p>' +
       (twelveUI?.scout(m) || '') +
@@ -2287,6 +2293,15 @@ function matchView() {
     '</div>'
   present(m, markup)
 }
+// On a short phone, a ruling near the bottom of a long review can open
+// below the fold. Move only as far as needed to read the answer.
+modal.addEventListener(
+  'toggle',
+  ({ target }) => {
+    if (target.matches('.score-question[open]')) target.scrollIntoView({ block: 'nearest' })
+  },
+  true,
+)
 function present(m, markup) {
   const previous = modal.querySelector('.tabletop')
   // A heartbeat or a move hidden from this seat can repeat the same view.
