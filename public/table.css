@@ -5872,6 +5872,21 @@ body.still #modal > .panel {
   #modal .inlaid[data-game=doubt] .rival span {max-width:100%}
   #modal .inlaid[data-game=seven] .hand .move {min-height:30px;padding-block:4px}
 }
+
+@media (max-height:374px) and (1/1 < aspect-ratio < 6/5) {
+  .regalia .royal-felt {height:calc(100dvh - var(--rail))}
+  .regalia .royal-bar {padding-bottom:0}
+  #modal .inlaid {padding-block:0;min-width:min(100vw,360px)}
+  #modal .inlaid .matchTitle > span {font-size:11px}
+  #modal .inlaid:is([data-game=five],[data-game=blind],[data-game=seven],[data-game=cube],[data-game=mirror],[data-game=recall]) .felt {padding-block:4px;gap:2px}
+  #modal .inlaid[data-game=doubt] .felt {padding-block:10px}
+  #modal .inlaid[data-game=five] .score:not(.group) .rival {width:clamp(26px,50% - 137px,38px);font-size:11px;grid-template-columns:100%}
+  #modal .inlaid[data-game=five] .rival strong {max-width:100%}
+  @media (max-width:370px) {
+    .inlaid .grid {--sz:clamp(24px,min(38dvh / var(--rows),78vw / var(--n)),56px)}
+  }
+}
+
 @media (max-width:520px) and (min-aspect-ratio:6/5) {
   .regalia .royal-result {max-width:98%;width:98%;gap:3cqh}
   .regalia .royal-result .row {gap:6px}
