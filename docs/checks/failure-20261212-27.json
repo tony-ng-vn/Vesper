@@ -1,0 +1,81 @@
+{
+  "seed": 20261212,
+  "index": 27,
+  "caseSeed": 2970550239,
+  "game": "memory",
+  "stage": "independent",
+  "message": "move did not produce exactly one decision",
+  "trail": [
+    [
+      0,
+      "sit",
+      "bed-1"
+    ],
+    [
+      0,
+      "rise",
+      ""
+    ],
+    [
+      0,
+      "returnCup",
+      ""
+    ],
+    [
+      0,
+      "sip",
+      ""
+    ],
+    [
+      0,
+      "gift",
+      ""
+    ],
+    [
+      1,
+      "gift",
+      ""
+    ],
+    [
+      0,
+      "create",
+      "memory"
+    ],
+    [
+      0,
+      "invite",
+      ""
+    ],
+    [
+      1,
+      "join",
+      ""
+    ],
+    [
+      0,
+      "sit",
+      "memory-3"
+    ],
+    [
+      1,
+      "sit",
+      "memory-3"
+    ],
+    [
+      0,
+      "act",
+      "turn"
+    ],
+    [
+      0,
+      "act",
+      "not-a-choice"
+    ],
+    [
+      0,
+      "act",
+      "turn"
+    ]
+  ],
+  "replay": "node tests/swarm.js --seed=20261212 --case=27"
+}
