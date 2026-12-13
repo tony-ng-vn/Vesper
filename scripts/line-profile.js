@@ -3,12 +3,16 @@
 // git archive be7b2e2 package.json 'public/*.js' 'server/*.js' | tar -x -C "$baseline"
 // node scripts/line-profile.js --before="$baseline" --seed=295181 --deals=24
 // node scripts/line-profile.js --before="$baseline" --seed=1098115 --deals=54
+// For Bagh-Chal and Morris, archive the revision with the terminal
+// capture fix immediately before the two boards changed projection.
+// node scripts/line-profile.js --before="$baseline" --tables=pieces --seed=1697409 --deals=24
 import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
 import { resolve } from 'node:path'
 import { keyed, options } from './bot-tools.js'
 
 const args = options()
+const pieces = args.tables === 'pieces'
 const seed = Number(args.seed ?? 295181)
 const deals = Number(args.deals ?? 24)
 assert(args.before && Number.isSafeInteger(seed) && Number.isSafeInteger(deals) && deals > 0)
@@ -29,11 +33,11 @@ const users = { north: {}, south: {} }
 const random = Math.random
 try {
   for (let t = 0; t < deals; t++) {
-    const id = ['five', 'blind', 'stack'][t % 3]
+    const id = pieces ? ['goats', 'mill'][t % 2] : ['five', 'blind', 'stack'][t % 3]
     Math.random = keyed([seed, id, t, -1])
     const s = before.start(id)
     // One in four is an earlier save without the current rule marker.
-    if (t % 4 === 0) {
+    if (!pieces && t % 4 === 0) {
       delete s.earlyDraw
       delete s.stackGuard
     }
@@ -42,10 +46,11 @@ try {
     while (!s.over) {
       positions.push(structuredClone(s))
       Math.random = keyed([seed, id, t, s.rev])
-      const move = decide(before.view(s, s.turn), t % 2 ? 'house' : 'expert', s.recalled)
+      const house = pieces ? t % 4 < 2 : t % 2 === 1
+      const move = decide(before.view(s, s.turn), house ? 'house' : 'expert', s.recalled)
       assert(before.play(s, s.turn, move))
       moves.push(move)
-      assert(moves.length < 200)
+      assert(moves.length < (pieces ? 500 : 200))
     }
     positions.push(s)
     games.push({ init, moves })
@@ -78,6 +83,7 @@ const timer = process.threadCpuUsage ?? process.cpuUsage
 console.log(
   JSON.stringify({
     seed,
+    tables: pieces ? 'pieces' : 'lines',
     deals,
     actions,
     views: positions.length * 2,
