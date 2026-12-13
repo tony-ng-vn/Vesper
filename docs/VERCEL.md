@@ -1,6 +1,18 @@
-# Hosting Vesper 2.4
+# Hosting Vesper
 
 The static build publishes only browser files, fonts, media and libraries through `scripts/vercel.js`. The Socket.IO endpoint is `/api/house`. Browser WebSockets reconnect after about 43 seconds on the short-lived preview. Every sealed action includes the match and revision so a duplicate submission cannot score twice. Turn timers continue while a guest is away.
+
+## Verify a release
+
+Use Node 24 and a full `npm ci` for the static build. The build uses esbuild to split the public module graph, so a runtime-only install cannot assemble it. In a production staging directory `node scripts/vercel.js` generates `dist`. Keep the private function source, keys, saves and database URL out of that directory.
+
+Check the actual host using a fresh guest. The guest plays a complete private practice match, watches the film counter advance, checks the seven saved decisions after reloading, tries a swap and tests four placements in the Crown lesson. The script checks both source and packed assets, including whether the exercise answer was fetched early. Each run creates a test guest and a practice record. Use a dedicated review deployment.
+
+```sh
+GAME_URL="$TEST_DEPLOYMENT" node tests/site-ready.mjs
+```
+
+Success requires the public WebSocket as well as ordinary HTTP. Browser tests use the Room view so they also work without a GPU. A visit to a live 3D room is a separate check. If the app was already open during a release, reload after the current game has saved so future lessons use the right chunk names.
 
 ## Choose a save policy
 
