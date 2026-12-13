@@ -27,8 +27,8 @@ export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 export LIGHT_OUT="$STUDIO/bounce"
 export TRANSPORT_OUT="$STUDIO/transport"
 node studio/geometry.js
-RAYS=1024 python studio/indirect.py arena promenade home orangery library kitchen
-RAYS=768 python studio/indirect.py garden dorm death prison sky bids workshop scribe mint council cards horology tunnel exile vault
+RAYS=1024 python studio/indirect.py arena promenade home orangery library kitchen horology
+RAYS=768 python studio/indirect.py garden dorm death prison sky bids workshop scribe mint council cards tunnel exile vault
 nice -n 7 python studio/transport.py --samples 240
 nice -n 7 node tests/transport.js --catalogue
 ```

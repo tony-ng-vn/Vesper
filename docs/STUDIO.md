@@ -93,8 +93,8 @@ For the shipping bake, complete the World steps above, then run the following fr
 ```sh
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 node studio/geometry.js
-RAYS=1024 python studio/indirect.py arena promenade home orangery library kitchen
-RAYS=768 python studio/indirect.py garden dorm death prison sky bids workshop scribe mint council cards horology tunnel exile vault
+RAYS=1024 python studio/indirect.py arena promenade home orangery library kitchen horology
+RAYS=768 python studio/indirect.py garden dorm death prison sky bids workshop scribe mint council cards tunnel exile vault
 python studio/vistas.py
 LIGHT_REPORT=docs/checks/lighting.json node tests/light.js
 ```

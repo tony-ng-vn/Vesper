@@ -1,11 +1,12 @@
 // Compare production geometry, the optional RGB field and the scalar
 // fallback. At release, run with STUDIO set to an extracted production room
-// directory. Omit STUDIO for a fast packaged-asset test.
+// directory. Even without the studio cache, check every live receiver count.
 import { gunzipSync } from 'node:zlib'
 import { createHash } from 'node:crypto'
 import { strict as assert } from 'node:assert'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { litMeshes } from '../studio/lit-meshes.js'
 import { rooms } from '../public/plan.js'
 const root = 'public/materials',
   home = process.env.STUDIO
@@ -27,12 +28,20 @@ assert.equal(offset, vista.length)
 assert.equal(counts.size, rooms.length)
 let bytes = 0,
   total = 0
-for (const { id } of rooms) {
+for (const room of rooms) {
+  const { id } = room
   const mono = readFileSync(join(root, id + '.ao'))
   const file = readFileSync(join(root, 'bounce', id + '.vgi'))
   const rgb = gunzipSync(file)
   const count = rgb.readUInt32LE(4)
   assert.equal(rgb.toString('ascii', 0, 4), 'VGI1')
+  // A pair of identically stale bakes can agree with each other but fail
+  // both branches of illuminate(). Use the actual room and table models.
+  const receivers = litMeshes(room).reduce(
+    (sum, mesh) => sum + (mesh.userData.chairs ? 0 : mesh.geometry.attributes.position.count),
+    0,
+  )
+  assert.equal(count, receivers, id + ': regenerate lighting for the current room mesh')
   assert.equal(mono.length, count, id + ': scalar fallback is stale')
   assert.equal(rgb.length, 3 * count + 8)
   assert.ok(counts.has(id))
