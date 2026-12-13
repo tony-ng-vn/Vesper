@@ -33,7 +33,9 @@ export async function withHouse(run) {
         DATABASE_URL: count ? process.env.TEST_DATABASE_URL : '',
       }
       for (const name of ['TEST_DATABASE_URL', 'VESPER_SAVE_KEY', 'VERCEL']) delete env[name]
-      const args = process.env.STORAGE_NO_PROBE === '1' ? [] : ['--import', resolve('bench/storage-probe.mjs')]
+      const probe =
+        count === 2 && process.env.STORAGE_METER === '1' ? 'storage-pg.mjs' : 'storage-probe.mjs'
+      const args = process.env.STORAGE_NO_PROBE === '1' ? [] : ['--import', resolve('bench', probe)]
       const p = spawn(process.execPath, [...args, 'server/index.js'], {
         cwd: root,
         env,
