@@ -1,0 +1,119 @@
+{
+  "wire": 6,
+  "frames": 4887,
+  "verified": true,
+  "rows": [
+    {
+      "index": 0,
+      "alternate": false,
+      "messages": 4875,
+      "bytes": 1694758,
+      "cpu": 136
+    },
+    {
+      "index": 0,
+      "alternate": true,
+      "messages": 4875,
+      "bytes": 10803275,
+      "cpu": 155
+    },
+    {
+      "index": 1,
+      "alternate": true,
+      "messages": 4875,
+      "bytes": 1694758,
+      "cpu": 393
+    },
+    {
+      "index": 1,
+      "alternate": false,
+      "messages": 4875,
+      "bytes": 1694758,
+      "cpu": 109
+    },
+    {
+      "index": 1,
+      "alternate": false,
+      "messages": 4875,
+      "bytes": 1694758,
+      "cpu": 114
+    },
+    {
+      "index": 1,
+      "alternate": true,
+      "messages": 4875,
+      "bytes": 1694758,
+      "cpu": 384
+    },
+    {
+      "index": 0,
+      "alternate": true,
+      "messages": 4875,
+      "bytes": 10803275,
+      "cpu": 138
+    },
+    {
+      "index": 0,
+      "alternate": false,
+      "messages": 4875,
+      "bytes": 1694758,
+      "cpu": 90
+    },
+    {
+      "index": 0,
+      "alternate": false,
+      "messages": 4875,
+      "bytes": 1694758,
+      "cpu": 90
+    },
+    {
+      "index": 0,
+      "alternate": true,
+      "messages": 4875,
+      "bytes": 10803275,
+      "cpu": 142
+    },
+    {
+      "index": 1,
+      "alternate": true,
+      "messages": 4875,
+      "bytes": 1694758,
+      "cpu": 353
+    },
+    {
+      "index": 1,
+      "alternate": false,
+      "messages": 4875,
+      "bytes": 1694758,
+      "cpu": 103
+    },
+    {
+      "index": 1,
+      "alternate": false,
+      "messages": 4875,
+      "bytes": 1694758,
+      "cpu": 101
+    },
+    {
+      "index": 1,
+      "alternate": true,
+      "messages": 4875,
+      "bytes": 1694758,
+      "cpu": 318
+    },
+    {
+      "index": 0,
+      "alternate": true,
+      "messages": 4875,
+      "bytes": 10803275,
+      "cpu": 208
+    },
+    {
+      "index": 0,
+      "alternate": false,
+      "messages": 4875,
+      "bytes": 1694758,
+      "cpu": 91
+    }
+  ]
+}

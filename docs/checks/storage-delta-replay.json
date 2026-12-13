@@ -1,0 +1,279 @@
+{
+  "dateUTC": "2026-12-12",
+  "base": "1c5ad45",
+  "platform": "Node.js 24.22.3, SQLite 3.54.1, PostgreSQL 19.0",
+  "fixture": "one shared logical CPU, nice 16, loopback clients and transient stores",
+  "fingerprints": {
+    "current/bench/season-party.mjs": "7f84c0084a47b44ae533a9e0d3bfeffe20285da088349f5572cd185256520469",
+    "selected-order/server/postgres.js": "58a174b327ca2dddca1a645a62dff939842cc70536e4742988f9cf143431ee13",
+    "designs/pg-delta/server/postgres.js": "dabfa3c38b60dd078f8cd3981901fc2f36553f8bd101ef06190fb829585b4bc2",
+    "designs/field-equalpg/server/stream.js": "7ebae48dd67f8c25f914f15c50f5aa927ea4af0d3b13a2343eace756be595dc7",
+    "current/server/postgres.js": "7ad9f5fdd9baa6153047c3e0578c029f9beadd4ed40d4a5420a6d4a3576e39bb",
+    "current/server/store.js": "68910a38e6ffa113f7d08e98a463cae6dd0885a5d93690e2e08f0f9532db2f1f",
+    "selected/server/postgres.js": "277d08a6fa4a28400ad4599fff545ac64c2cc1a39baf00f9e8dbe6123826aab2",
+    "selected/server/store.js": "d112b59d1ef719779f82c70b9178d5e4d77bfe6d554b55f61ee0f522061090ad",
+    "current/public/stream.js": "d2a92de039b4ba0a5da01aa0507499111c4a8fd5161c97af9c26fdb7d6899614",
+    "current/server/stream.js": "da7dc05a283cf2dec4f95bff5e43e2ae09eeda478b1e9b8ffa3fd52c5fdbd00a",
+    "designs/field/public/stream.js": "24642326a314712dd1754cafb5717b009d0326f0225ca5f0f9c5bf0614288cf4",
+    "designs/field/server/stream.js": "6c1a75902c47d24a4d128409649923762999e5b3fb4697a05d4a680c3c1802b8",
+    "designs/counters/public/stream.js": "b3ca9e603d6d3ea815aa8a4407465462c755a4d62ed006b49083dbfedebbc1bd",
+    "designs/counters/server/stream.js": "ed28c797cae00f6fc1f498bc76006b8eb98fe8081bc38afd5e51e43aa1eca617"
+  },
+  "inputs": [
+    "original",
+    "projected",
+    "JSON roundtrip",
+    "projected + JSON roundtrip"
+  ],
+  "protocols": {
+    "original": {
+      "frames": [
+        4640,
+        4795,
+        4750
+      ],
+      "wire": 5,
+      "identical": true,
+      "samples": [
+        [
+          {
+            "deliveries": 14149,
+            "bytes": 8957162,
+            "scores": 3340,
+            "collapsible": 2187,
+            "cpuMs": 2055,
+            "wallMs": 4987
+          },
+          {
+            "deliveries": 14149,
+            "bytes": 8957162,
+            "scores": 3340,
+            "collapsible": 2187,
+            "cpuMs": 2096,
+            "wallMs": 6012
+          }
+        ],
+        [
+          {
+            "deliveries": 14149,
+            "bytes": 8957162,
+            "scores": 3340,
+            "collapsible": 2187,
+            "cpuMs": 1093,
+            "wallMs": 9076
+          },
+          {
+            "deliveries": 14149,
+            "bytes": 8957162,
+            "scores": 3340,
+            "collapsible": 2187,
+            "cpuMs": 792,
+            "wallMs": 2168
+          }
+        ],
+        [
+          {
+            "deliveries": 14149,
+            "bytes": 8957162,
+            "scores": 3340,
+            "collapsible": 2187,
+            "cpuMs": 1467,
+            "wallMs": 5543
+          },
+          {
+            "deliveries": 14149,
+            "bytes": 8957162,
+            "scores": 3340,
+            "collapsible": 2187,
+            "cpuMs": 887,
+            "wallMs": 2405
+          }
+        ],
+        [
+          {
+            "deliveries": 14149,
+            "bytes": 8957162,
+            "scores": 3340,
+            "collapsible": 2187,
+            "cpuMs": 1141,
+            "wallMs": 2935
+          },
+          {
+            "deliveries": 14149,
+            "bytes": 8957162,
+            "scores": 3340,
+            "collapsible": 2187,
+            "cpuMs": 602,
+            "wallMs": 1675
+          }
+        ]
+      ]
+    },
+    "counters": {
+      "frames": [
+        4640,
+        5106,
+        4750
+      ],
+      "wire": 6,
+      "identical": true,
+      "samples": [
+        [
+          {
+            "deliveries": 14460,
+            "bytes": 6293748,
+            "scores": 420,
+            "collapsible": 316,
+            "cpuMs": 1165,
+            "wallMs": 4672
+          },
+          {
+            "deliveries": 14460,
+            "bytes": 6293748,
+            "scores": 420,
+            "collapsible": 316,
+            "cpuMs": 1257,
+            "wallMs": 5330
+          }
+        ],
+        [
+          {
+            "deliveries": 14460,
+            "bytes": 6293748,
+            "scores": 420,
+            "collapsible": 316,
+            "cpuMs": 586,
+            "wallMs": 1977
+          },
+          {
+            "deliveries": 14460,
+            "bytes": 6293748,
+            "scores": 420,
+            "collapsible": 316,
+            "cpuMs": 505,
+            "wallMs": 2144
+          }
+        ],
+        [
+          {
+            "deliveries": 14460,
+            "bytes": 6293748,
+            "scores": 420,
+            "collapsible": 316,
+            "cpuMs": 881,
+            "wallMs": 3359
+          },
+          {
+            "deliveries": 14460,
+            "bytes": 6293748,
+            "scores": 420,
+            "collapsible": 316,
+            "cpuMs": 718,
+            "wallMs": 3040
+          }
+        ],
+        [
+          {
+            "deliveries": 14460,
+            "bytes": 6293748,
+            "scores": 420,
+            "collapsible": 316,
+            "cpuMs": 478,
+            "wallMs": 1954
+          },
+          {
+            "deliveries": 14460,
+            "bytes": 6293748,
+            "scores": 420,
+            "collapsible": 316,
+            "cpuMs": 393,
+            "wallMs": 1732
+          }
+        ]
+      ]
+    },
+    "field": {
+      "frames": [
+        4640,
+        4782,
+        4750
+      ],
+      "wire": 6,
+      "identical": true,
+      "samples": [
+        [
+          {
+            "deliveries": 14136,
+            "bytes": 4980179,
+            "scores": 450,
+            "collapsible": 338,
+            "cpuMs": 2234,
+            "wallMs": 9434
+          },
+          {
+            "deliveries": 14136,
+            "bytes": 4980179,
+            "scores": 450,
+            "collapsible": 338,
+            "cpuMs": 1516,
+            "wallMs": 8242
+          }
+        ],
+        [
+          {
+            "deliveries": 14136,
+            "bytes": 4980179,
+            "scores": 450,
+            "collapsible": 338,
+            "cpuMs": 771,
+            "wallMs": 3652
+          },
+          {
+            "deliveries": 14136,
+            "bytes": 4980179,
+            "scores": 450,
+            "collapsible": 338,
+            "cpuMs": 756,
+            "wallMs": 3289
+          }
+        ],
+        [
+          {
+            "deliveries": 14136,
+            "bytes": 4980179,
+            "scores": 450,
+            "collapsible": 338,
+            "cpuMs": 1448,
+            "wallMs": 7307
+          },
+          {
+            "deliveries": 14136,
+            "bytes": 4980179,
+            "scores": 450,
+            "collapsible": 338,
+            "cpuMs": 1267,
+            "wallMs": 5250
+          }
+        ],
+        [
+          {
+            "deliveries": 14136,
+            "bytes": 4980179,
+            "scores": 450,
+            "collapsible": 338,
+            "cpuMs": 831,
+            "wallMs": 3453
+          },
+          {
+            "deliveries": 14136,
+            "bytes": 4980179,
+            "scores": 450,
+            "collapsible": 338,
+            "cpuMs": 650,
+            "wallMs": 3215
+          }
+        ]
+      ]
+    }
+  }
+}
