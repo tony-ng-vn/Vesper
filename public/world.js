@@ -1949,12 +1949,15 @@ function wingTable(id, y) {
         b = Math.floor(i / n)
       const x = (a - (n - 1) * 0.5) * step,
         z = (b - (n - 1) * 0.5) * step
-      const lit = id === 'ledger' && (a === 2 || b === 1)
+      const lit =
+        (id === 'ledger' && (a === 2 || b === 1)) || (id === 'cube' && (i === 9 || i === 22))
       box(x, y + 0.091, z, step * 0.966, 0.072, step * 0.966, lit ? 0xd7a052 : 0x764a32, lit ? 1 : 2)
       const j = (i * 7 + b * 3) % 4
       if (id === 'cubes' || id === 'cube') {
         if (id === 'cube') {
-          if (i === 6) displayDie(x, y + 0.127, z, step * 0.83, [3, 1, 2])
+          // In the lesson, both dice roll right. Split on the next roll.
+          if (i === 6) displayDie(x, y + 0.127, z, step * 0.83, [2, 3, 1])
+          if (i === 2) displayDie(x, y + 0.127, z, step * 0.83, [5, 1, 3], true)
           if (i === 24) cyl(x, y + 0.141, z, step * 0.33, 0.028, gold, 1, 8)
           continue
         }
@@ -2052,7 +2055,7 @@ function wingTable(id, y) {
 }
 // Display props sit on a common plane. These are illustrative public setups,
 // never a copy of a private deal. A single mesh batch is kept per table.
-function displayDie(x, y, z, size, faces) {
+function displayDie(x, y, z, size, faces, dark = false) {
   // Reuse the chamfer mesh for each die, including The Rolling Die.
   if (!geoCache.resinDie) {
     const g = new T.BoxGeometry(1, 1, 1, 3, 3, 3)
@@ -2076,7 +2079,7 @@ function displayDie(x, y, z, size, faces) {
   }
   const mid = y + size * 0.5,
     cream = 0xffedce
-  add(geoCache.resinDie, x, mid, z, size, size, size, cream, 4)
+  add(geoCache.resinDie, x, mid, z, size, size, size, dark ? 0x203349 : cream, 4)
   const [up, north, east] = faces
   const patterns = [[4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]]
   for (const [face, side] of [up, north, east, 7 - north, 7 - east].entries()) {
@@ -2093,7 +2096,7 @@ function displayDie(x, y, z, size, faces) {
         z + pz,
         size * (side === 1 ? 0.082 : 0.063),
         0.005,
-        side === 1 ? red : 0x1c1310,
+        dark ? cream : side === 1 ? red : 0x1c1310,
         4,
         8,
         1,
