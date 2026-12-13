@@ -210,15 +210,27 @@ for (const r of plan.rooms.filter(regular))
     }
     const piers = profile.filter((b) => near(Math.abs(b[0]), 7.23) && near(b[3], 9.5) && b[4] > 5)
     assert.equal(piers.length, 2, id)
+    const roof = r.id === 'arena' ? 14 : domestic(r) ? 5.6 : 8
     for (const b of piers) {
+      assert.ok(near(b[1] * 2, roof) && near(b[4], roof), id + ' full-height pier')
+      assert.ok(near(b[6], 0) && near(b[7], 0), id + ' rotated pier')
       assert.ok(near(skin(b), -11.76), id + ' interior face')
       assert.ok(near(edge(b), shared ? -12 : -12.24), id + ' outer face')
     }
-    const headers = profile.filter((b) => near(b[0], 0) && near(b[3], 5) && near(b[1] - b[4] / 2, 4.78))
+    // Locate the central lintel by its span at the roofline. A 5 m slab
+    // overlaps each pier by 20 mm and used to pass this check.
+    const headers = profile.filter(([x, y, , w, h]) => Math.abs(x) < w / 2 && near(y + h / 2, roof))
     if (r.v === -2 && s === 2) assert.equal(headers.length, 0, id + ' lower landing must be open')
     else {
       assert.equal(headers.length, 1, id + ' header count')
       const header = headers[0]
+      const [left, right] = piers.sort((a, b) => a[0] - b[0])
+      const [cx, cy, , width, height, , rz, ry] = header
+      assert.ok(near(rz, 0) && near(ry, 0), id + ' rotated header')
+      assert.ok(near(cy - height / 2, 4.78), id + ' header clearance')
+      assert.ok(near(width, 4.96), id + ' header width')
+      assert.ok(near(cx - width / 2, left[0] + left[3] / 2), id + ' left header joint')
+      assert.ok(near(cx + width / 2, right[0] - right[3] / 2), id + ' right header joint')
       assert.ok(near(skin(header), -11.76), id + ' header front')
       if (shared && r.v === -1 && adjacent.v === -2) {
         assert.ok(near(edge(header), -12.24), id + ' exposed upper landing')
