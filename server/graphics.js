@@ -1,46 +1,78 @@
-// Pack the immutable GPU input once, before the first guest enters. No
-// request does a synchronous compression job. A read-only checkout can
-// still serve the original files. Source assets stay usable by the bakers.
-import { readFileSync, statSync, writeFileSync, mkdirSync, renameSync } from 'node:fs'
-import { join, dirname } from 'node:path'
+import { statSync } from 'node:fs'
+import { join } from 'node:path'
+import { Worker } from 'node:worker_threads'
 import express from 'express'
 import { rooms } from '../public/plan.js'
-import { packAsset, roomFiles, roomPath, wireFiles } from '../scripts/asset-wire.js'
+import { roomPath, wireFiles } from '../scripts/asset-wire.js'
 
+// A cache hit needs no worker, even on a read-only deployment. On first
+// boot the lobby and sockets are usable while lighting files are packed.
+// A request waits only for the file it needs. A failure falls through to
+// the original asset and the same decoder fallback as a read-only host.
 export function graphics(root) {
   const source = join(root, 'public')
   const dir = join(root, '.vesper-wire')
   const recipe = statSync(join(root, 'scripts/asset-wire.js')).mtimeMs
-  const active = new Set()
-  function publish(path, data) {
-    mkdirSync(dirname(path), { recursive: true })
-    const temp = path + '.' + process.pid + '.tmp'
-    writeFileSync(temp, data)
-    renameSync(temp, path)
-  }
-  for (const file of wireFiles(source)) {
-    const input = join(source, file)
-    const target = join(dir, file)
+  const active = new Set(),
+    pending = new Map(),
+    files = []
+  function current(name, revision) {
     try {
-      const parts = rooms.map((r) => roomPath(file, r.id)).filter(Boolean)
-      const revision = Math.max(recipe, statSync(input).mtimeMs)
-      if (
-        [file, ...parts].some(
-          (name) => !(statSync(join(dir, name), { throwIfNoEntry: false })?.mtimeMs >= revision),
-        )
-      ) {
-        const raw = readFileSync(input)
-        const packed = packAsset(file, raw, { gzipBins: true })
-        for (const [name, bytes] of roomFiles(file, raw)) publish(join(dir, name), bytes)
-        publish(target, packed.length < raw.length ? packed : raw)
-      }
-      for (const part of parts) active.add('/' + part)
-      active.add('/' + file)
-    } catch (error) {
-      if (error.code === 'EROFS' || error.code === 'EACCES') break
-      console.warn('Using original asset', file, error.message)
+      return statSync(join(dir, name), { throwIfNoEntry: false })?.mtimeMs >= revision
+    } catch {
+      return false
     }
   }
+  for (const file of wireFiles(source)) {
+    const names = [file, ...rooms.map((r) => roomPath(file, r.id)).filter(Boolean)]
+    const input = statSync(join(source, file), { throwIfNoEntry: false })
+    if (!input) continue
+    const revision = Math.max(recipe, input.mtimeMs)
+    if (names.every((name) => current(name, revision))) {
+      for (const name of names) active.add('/' + name)
+    } else {
+      files.push(file)
+      for (const name of names) pending.set('/' + name, { ...Promise.withResolvers(), file })
+    }
+  }
+  let worker
+  if (files.length) {
+    try {
+      worker = new Worker(new URL('./pack-worker.js', import.meta.url), {
+        workerData: { source, dir, files },
+        execArgv: [],
+      })
+    } catch (err) {
+      console.warn('Using original assets', err.message)
+      pending.clear()
+    }
+  }
+  if (worker) {
+    worker.on('message', (name) => {
+      const key = '/' + name
+      active.add(key)
+      pending.get(key)?.resolve()
+      pending.delete(key)
+    })
+    worker.on('error', (err) => console.warn('Using original assets', err.message))
+    worker.on('exit', () => {
+      for (const item of pending.values()) item.resolve()
+      pending.clear()
+      worker = undefined
+    })
+  }
   const serve = express.static(dir)
-  return (req, res, next) => (active.has(req.path) ? serve(req, res, next) : next())
+  return (req, res, next) => {
+    const key = req.path
+    if (active.has(key)) return serve(req, res, next)
+    const item = pending.get(key)
+    if (!item) return next()
+    if (!item.asked) {
+      worker.postMessage([item.file, key.slice(1)])
+      item.asked = true
+    }
+    return item.promise.then(() => {
+      if (!res.destroyed) return active.has(key) ? serve(req, res, next) : next()
+    })
+  }
 }
