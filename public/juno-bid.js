@@ -83,10 +83,10 @@ export function exercise(ui) {
       '</div>',
   )
   const right = group(
-    'Bid on Jade · Lot 6 of 8',
+    'Sealed bid · Jade · Lot 6 of 8',
     txt('A third Jade adds 5 for you. Iona can gain 5 on Amber next.') +
       bids() +
-      hint('Bid in secret. High bid wins and pays. Ties discard the lot.') +
+      hint('High bid wins and pays. Ties discard the lot.') +
       ledger(prior),
   )
   function present(replay, mine, changed = false) {
