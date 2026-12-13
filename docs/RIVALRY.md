@@ -108,6 +108,8 @@ Each digit is the card reserved for one prize in the order −4, −2, +1, +2, +
 
 The last challenger commits only a three to the largest prize. It spends a seven on +4 and saves a five and six for +1 and +2. Its advantage over the revised field is a reproducible weakness. A search over fixed schedules cannot establish a best response among adaptive plans.
 
+[A second player copying 2156473](CROWN-POPULATION.md) took its average down to 1.308 pieces. The follow-up tested two adaptive challengers, found an exact cycle with fixed bystanders and measured what a single public reveal can be worth.
+
 ## Recheck after Gold Standard changed
 
 The same 2,400 pairs on `e97ffd2` played 160,849 tables and 2,401,196 moves in 292.2 seconds of thread CPU. Results in editions one and two were unchanged. In edition three, the historical group won 762 titles and the revised group won 838 out of 9,600 entries per group.
