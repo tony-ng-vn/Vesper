@@ -14,6 +14,7 @@ export function steer(x, y) {
 let path = [],
   target,
   then,
+  following = false,
   direct = false,
   sensitivity = 1,
   events = {}
@@ -54,6 +55,7 @@ export const look = (dx, dy) => {
 }
 export function stop() {
   path = []
+  following = false
   keys.clear()
   steer(0, 0)
   then = null
@@ -124,7 +126,11 @@ function prepareNext(room) {
   if (next) events.prepare(roomAt(next.x, next.z))
 }
 
-export function advance(dt, free, open) {
+export function advance(elapsed, free, open) {
+  // A slow renderer may owe the guide more time than it is safe to give
+  // manual input. Don't charge a new walk for a frame spent inside a menu.
+  const dt = Math.min(0.16, Math.max(0, elapsed))
+  if (!free) following = false
   if (free && !target) {
     const turn = +keys.has('KeyR') - keys.has('KeyQ')
     const tilt = +keys.has('PageDown') - keys.has('PageUp')
@@ -140,7 +146,9 @@ export function advance(dt, free, open) {
     me.x = input.x
     me.z = input.z
   } else if (free && path.length) {
-    if (!followPath(me, path, target, dt, open)) stop()
+    const travel = following ? Math.min(0.4, Math.max(0, elapsed)) : dt
+    following = true
+    if (!followPath(me, path, target, travel, open)) stop()
     else if (!path.length) {
       const cb = then
       target = then = null

@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { tables, roomAt, distance, clear, sight, table } from '../public/plan.js'
+import {
+  tables,
+  roomAt,
+  distance,
+  clear,
+  sight,
+  table,
+  rooms,
+  tableArrival,
+  traversable,
+} from '../public/plan.js'
 import {
   advance,
   arrive,
@@ -105,7 +115,7 @@ test('losing vault access rejects both a shortcut and the next invalid stride', 
   assert.equal(arrive(false), false)
   assert.deepEqual(me, start)
   for (let i = 0; i < 256 && walkingTo(); i++) {
-    advance(0.16, true, false)
+    advance(0.65, true, false)
     assert.ok(clear(me.x, me.z, false))
   }
   assert.equal(walkingTo(), null)
@@ -134,6 +144,53 @@ test('changing view preserves a chair and the standing anchor until real input',
   assert.ok(walk(table('mill'), () => assert.fail('interrupted walk arrived')))
   steer(0, -34)
   advance(0.05, true, true)
+  assert.equal(walkingTo(), null)
+  stop()
+})
+
+test('a slow guide keeps every stride legal on every ordered pair of rooms', async () => {
+  configure({})
+  bindNavigation({})
+  const crossing = [0.6, 0.03, 0.38, 0.16, 1.5]
+  for (const from of rooms) {
+    const start = tableArrival(from.games[0]) || { x: from.x, z: from.z + 4 }
+    for (const to of rooms) {
+      if (from === to) continue
+      const name = from.id + ' to ' + to.id
+      const destination = { x: to.x, z: to.z + (to.style === 'wing' ? 9 : 4) }
+      let arrivals = 0
+      placeMe(start.x, start.z)
+      assert.ok(
+        walk(destination, () => arrivals++, true),
+        name,
+      )
+      for (let n = 0; walkingTo(); n++) {
+        assert.ok(n < 240, name)
+        const old = { ...me }
+        const stride = advance(crossing[n % crossing.length], true, true)
+        assert.ok(stride <= 3.52 + 1e-9 && traversable(old, me, true), name)
+      }
+      await Promise.resolve()
+      assert.equal(arrivals, 1, name)
+      assert.equal(roomAt(me.x, me.z), to, name)
+      assert.ok(distance(me, destination) <= 1.75 + 1e-8, name)
+    }
+  }
+})
+
+test('a hitch can move the guide along a clear aisle, never pay for time in a menu or speed up a hand on the controls', () => {
+  configure({})
+  bindNavigation({})
+  const start = tableArrival('crown')
+  placeMe(start.x, start.z, Math.PI)
+  assert.ok(walk({ x: 0, z: 76 }, null, true))
+  assert.ok(advance(5, true, true) <= 1.408001)
+  assert.ok(advance(0.5, true, true) > 2)
+  assert.equal(advance(20, false, true), 0)
+  assert.ok(advance(5, true, true) <= 1.408001)
+  keys.add('KeyW')
+  keys.add('ShiftLeft')
+  assert.ok(advance(5, true, true) <= 1.280001)
   assert.equal(walkingTo(), null)
   stop()
 })
