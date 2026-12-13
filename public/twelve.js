@@ -79,6 +79,7 @@ export function programme({
     round,
     sheet,
     serial = 0,
+    attempt = 0,
     book,
     bookOwner,
     returnTo,
@@ -303,21 +304,55 @@ export function programme({
   // The only book behind a practice decision is a fixed synthetic season.
   // It never goes to the server or replaces a guest’s own saved chronicle.
   async function practice(ordinal) {
-    if (ordinal !== 0 && ordinal !== 1) return
-    const current = sheet
+    if (![0, 1, 2].includes(ordinal)) return
+    const request = ++attempt
+    let current = sheet
     const owner = getState().me.id
-    const stillHere = () => current === sheet && current.root.isConnected && owner === getState().me.id
+    const stillHere = () =>
+      request === attempt && current === sheet && current.root.isConnected && owner === getState().me.id
     try {
       const { books, problem } = await import('./study-books.js')
       if (!stillHere()) return
+      const tabs =
+        books
+          .map((b, i) =>
+            pressed(esc(b.members.find((m) => m.seed === b.seed).name), 'twelveTry', i, ordinal),
+          )
+          .join('') + pressed('Read a report', 'twelveTry', 2, ordinal)
+      if (ordinal === 2) {
+        const { exercise } = await import('./report-hand.js')
+        if (!stillHere()) return
+        return exercise({
+          button,
+          group,
+          txt,
+          hint,
+          split,
+          toast,
+          show: ({ title, body, step, foot, choose }) => {
+            if (!stillHere()) return
+            draw(
+              'twelveSetup',
+              'practice',
+              'Season practice · Simulation',
+              title,
+              'xii-practice',
+              step,
+              tabs,
+              body,
+              button('Back', 'twelveSetup') + foot,
+            )
+            current = sheet
+            sheet.choose = (value) => {
+              if (stillHere()) return choose(value)
+            }
+            sheet.page.querySelector('[data-report-result]')?.focus({ preventScroll: true })
+          },
+        })
+      }
       const sample = books[ordinal]
       const c = people(sample.members, sample.seed)
       const { cut, row, before, peer, prompt, decide } = problem(sample, c.who)
-      const tabs = books
-        .map((b, i) =>
-          pressed(esc(b.members.find((m) => m.seed === b.seed).name), 'twelveTry', i, ordinal),
-        )
-        .join('')
       const question =
         group('Day ' + row.day + ' · ' + game(row.game), txt(prompt) + txt(cost(row))) +
         group(

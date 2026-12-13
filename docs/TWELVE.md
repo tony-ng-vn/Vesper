@@ -49,3 +49,13 @@ These are synthetic fixtures exported from the December league experiment with i
 * Iona faced Edda, her previous partner, on day five. Cover paid for by Juno raised Iona from seventh to sixth. The two met again in the semi-final.
 
 The other results stay fixed while you change the contract. A different bracket would need another set of games.
+
+### Play a reported opening
+
+Go to **Try a season decision → Read a report**. You can open with any rank from one to eight. The only hand shown before you choose is the one your source saw yesterday. Both players start today with all eight ranks. You can switch between Noor and Silas without seeing either result first.
+
+The two duels come from the same day in [one synthetic season](REPORTS.md). Only the selected card changes. Both residents play on from there, with their original reports and decision streams. Every other table keeps its recorded result. A rank of four or better skips the play-in. The exercise stops at that cut.
+
+**Try a six in each seat.** In one duel it ties the opening. In the other it scores three points and the player jumps from fifth to first after a 9–8 win. Open **All eight rounds** to see what the move costs later. Winning the opening exchange alone does not settle the match.
+
+Run `node scripts/report-trial.js` at this revision to reconstruct all sixteen lines from edition I, seed 31. It verifies that choosing seven in these two fixtures gives exactly the same eight rounds as muting the recipient’s report. Other openings and other opponents can change how the report is used later. `node --test tests/report-hand.test.js` checks the recorded hands and every intermediate score through the live dealer even if resident policies change.

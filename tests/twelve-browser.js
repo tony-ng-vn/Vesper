@@ -60,7 +60,11 @@ const fit = async () => {
 try {
   const requests = []
   p.on('request', (r) => {
-    if (/\/(twelve\.(css|js)|programme\.js|study-books\.js|final-table\.js)$/.test(r.url()))
+    if (
+      /\/(twelve\.(css|js)|programme\.js|study-books\.js|report-(hand|noor|silas)\.js|final-table\.js)$/.test(
+        r.url(),
+      )
+    )
       requests.push(r.url())
   })
   await p.goto(root)
@@ -79,6 +83,33 @@ try {
   await shot('invitation')
   assert.ok(!requests.some((r) => r.endsWith('/study-books.js')))
   await press('[data-do=twelveStudy]')
+  await p.waitForSelector('[data-do=twelveTry][data-v="2"]')
+  assert.ok(!requests.some((r) => r.endsWith('/report-hand.js')))
+  await press('[data-do=twelveTry][data-v="2"]')
+  await p.waitForSelector('.xr-hand')
+  assert.doesNotMatch(await p.locator('.xii-page').innerText(), /repeats|switches|11–5|6–13/)
+  assert.ok(!requests.some((r) => /report-(noor|silas)\.js$/.test(r)))
+  await fit()
+  await shot('report-before')
+  await press('.xr-hand [data-v="5"]')
+  await p.waitForSelector('[data-report-result]')
+  assert.match(await p.locator('.xii-page').innerText(), /Win 11–5 · Play-in/)
+  await press('.xr summary')
+  assert.equal(await p.locator('.xr tbody tr').count(), 8)
+  await fit()
+  await press('.xr-hand [data-v="7"]')
+  assert.match(await p.locator('.xii-page').innerText(), /Loss 6–13/)
+  await press('[data-do=twelveDecide][data-v="next"]')
+  assert.ok(!requests.some((r) => r.endsWith('/report-silas.js')))
+  assert.doesNotMatch(await p.locator('.xii-page').innerText(), /Iris|switches|9–8/)
+  await p.locator('.xr-hand [data-v="6"]').focus()
+  await p.keyboard.press('Enter')
+  await p.waitForSelector('[data-report-result]')
+  assert.match(await p.locator('.xii-page').innerText(), /Win 9–8 · Through to day 4/)
+  await fit()
+  await shot('report-after')
+  await press('[data-do=twelveTry][data-v="0"]')
+  await p.waitForSelector('[data-do=twelveDecide][data-v=alone]')
   for (const [name, choice, result, other] of [
     ['Mercer', 'alone', '13 pieces · Through to Day 4', '11 pieces · Rank 5 · Play-in'],
     ['Iona', 'sign', '14 pieces · Play-off', '12 pieces · Rank 7 · Out'],

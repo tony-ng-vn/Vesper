@@ -9,6 +9,24 @@ Two guests in the same synthetic season traded for reports. Each learned that to
 
 Noor took three points immediately. Her seven would have handed those three to Iris. Silas gave up two where he could have tied the opening. The scores include the rest of each match, with both players free to respond to the changed position.
 
+## Would you bet on a repeat?
+
+Try **The Twelve → Try a season decision → Read a report** before reading the numbers. Choose your own opening. The [reconstruction](../scripts/report-trial.js) verifies each of the eight cards at both tables. It also checks an unusual coincidence. In these two duels, forcing seven while keeping the report gives the same eight rounds as muting the report entirely.
+
+Suppose you have an independent reason to think a rival will play either six or seven. Call the probability of six *p*. Here is what your choice adds to your lead in the **opening round alone**.
+
+| You play | They play six | They play seven | Expected change in your lead |
+| --- | ---: | ---: | ---: |
+| 1–4 | −2 | −2 | −2 |
+| 5 | +3 | −2 | 5p − 2 |
+| 6 | 0 | +3 | 3 − 3p |
+| 7 | −3 | 0 | −3p |
+| 8 | +2 | −3 | 5p − 3 |
+
+The best immediate choice changes at **five chances in eight**. Above that threshold, play five. Below it, play six. Exactly there they tie. Seeing one six yesterday tells you little about where *p* lies. The two-card assumption is a thought experiment. Both opponents could legally open with any rank.
+
+Now try **one** as Silas. It loses the first exchange by two, just like five. Both lines reach 4–4 after four rounds. In the fifth round Silas plays three in both. After the opening one, Perrin plays four and hands Silas three points. After the opening five, Perrin plays three and nobody scores. The final three rounds cost Silas two points of margin either way. The resulting 9–8 win lifts Silas from fifth to first and skips the play-in. The 6–8 loss leaves him eleventh. The two lines differ in several plays, but the fifth reveal accounts for the entire difference in margin.
+
 ## The experiment
 
 A full season runs to completion. At each table with exchanged reports, the test replays the same match once for each recipient. It removes that recipient’s report alone. The rival keeps any report they had. The fixture, agreements, resident styles, published stakes and initial hands stay in place. Each resident can still remember the current match.
