@@ -2153,7 +2153,12 @@ function matchView() {
       '</div>'
   else if (card)
     center +=
-      '<div class="hint">Remember these positions in order.</div><div class="hand memorize">' +
+      (flip || m.overlapLow
+        ? '<h3 class="hint">Remember each position</h3>' +
+          '<div class="row wrap strip" role="img" aria-label="Three shared cards, face down">' +
+          '<span class="chip shared-card covered"></span>'.repeat(3) +
+          '</div><div class="hand memorize position-study">'
+        : '<div class="hint">Remember these positions in order.</div><div class="hand memorize">') +
       m.memorize
         .map(
           (v, k) =>
@@ -2359,7 +2364,9 @@ function showProposal() {
   if (!root) return
   const prompt = root.querySelector('.royal-prompt, .matchTitle [role=status]')
   if (!proposed) {
-    root.querySelector('[data-do=act][aria-busy]')?.removeAttribute('aria-busy')
+    const busy = root.querySelector('[data-do=act][aria-busy]')
+    busy?.removeAttribute('aria-busy')
+    if (busy?.dataset.v === 'turn') root.querySelector('.position-study')?.removeAttribute('inert')
     if (prompt?.hasAttribute('data-before')) {
       prompt.firstChild.data = prompt.dataset.before
       delete prompt.dataset.before
@@ -2369,6 +2376,7 @@ function showProposal() {
   const action = root.querySelector('[data-do=act][data-v="' + CSS.escape(proposed.id) + '"]')
   if (!action) return
   action.setAttribute('aria-busy', 'true')
+  if (proposed.id === 'turn') root.querySelector('.position-study')?.setAttribute('inert', '')
   // Avoid flashing a second prompt for ordinary round trips. Keep the
   // authoritative countdown visible even while reconnecting.
   proposalTimer = setTimeout(() => {
