@@ -11,6 +11,7 @@ export SOURCE_DIR=/path/to/before RESULTS=captures/before REPEAT=3
 node bench/visit.mjs desktop phone rooms fallback gardens
 node bench/party.mjs 2 8 20
 WALK_STEPS=4 node bench/party.mjs 100
+PARTY_GAME=memory WALK_STEPS=4 WALK_MS=140 node bench/party.mjs 100
 # After the second set
 node bench/compare.mjs captures/before captures/after
 ```
@@ -30,7 +31,9 @@ Desktop and touch-emulated phone visitors use WebGL in Chromium with SwiftShader
 
 Use even group sizes from 2 through 200. Each guest opens its own WebSocket. Everyone moves together at `WALK_MS=100` intervals for `WALK_STEPS=24` unless overridden. The test checks every final position and direction on every client. For intermediate observations a neighbor times the newest matching update. The count is shown because a congested connection or server coalescing can skip intermediate states.
 
-Half the guests then host private tables, whisper and invite their partners. Everyone plays seven rounds with a reconnect during the first sealed choice. Assertions cover invitation isolation, hidden responses, rejoining, scores, progression, owner-specific decision history and a cross-table access denial. `LEGACY=1` forces the original client protocol. No simulated player communicates with a deployed game.
+Half the guests then host private tables, whisper and invite their partners. The default Crown & Ash run plays seven rounds with a reconnect during the first sealed choice. Assertions cover invitation isolation, hidden responses, rejoining, scores, progression, owner-specific decision history and a cross-table access denial. `LEGACY=1` forces the original client protocol. No simulated player communicates with a deployed game.
+
+Set `PARTY_GAME=memory` to approach Afterimage in the Card Salon. Each pair plays five rounds covering disjoint, overlapping and identical choices. The run reconnects one guest after sealing and verifies that the 100 guests at 50 tables produce 500 decisions in their private reviews. Check `privateTurns` separately from `responses`. Only builds where the dealer handles turnover have that extra round trip. Files use the prefix `party-memory-`. Compare `phases.play` to isolate gameplay from differences in how the server batches movement.
 
 The first 100-guest reference at a63314a used four movements each to bound the total cost. It transferred 1,137,181,077 bytes through the relay. The walking phase alone was 753,049,930 bytes, followed by private table formation at 208,865,556 bytes. The same workload included all 700 decisions and the rejoin. Keep that step count identical when comparing. Smaller 24-step reference runs had median totals over three runs of 186,195 bytes at two guests, 3,367,134 at eight and 44,981,091 at twenty.
 

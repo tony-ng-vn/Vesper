@@ -1,6 +1,8 @@
+import { memoryPairs } from './scoring.js'
+
 // Socket.IO preserves order within a connection. Every new connection gets
 // full snapshots first, including after an interrupted turn or a deployment.
-export const wire = 6
+export const wire = 7
 
 // The hint lives only for the page that installed this exact catalogue.
 // Clearing stale entries also handles a deployment that removed a game.
@@ -56,7 +58,10 @@ export function onStream(socket, dispatch) {
         if (patch[name]?.length)
           season[name] = patch[name].map((id) => (typeof id === 'number' ? season.members[id].id : id))
     }
-    if (deal) fields.match = { ...state.match, ...deal }
+    if (deal) {
+      fields.match = { ...state.match, ...deal }
+      if (deal.actions === 'pairs') fields.match.actions = memoryPairs()
+    }
     if (profile) fields.me = { ...state.me, ...profile }
     dispatch('state', (state = { ...state, ...fields }))
   })

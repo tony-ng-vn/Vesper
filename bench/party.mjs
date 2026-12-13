@@ -5,6 +5,20 @@ import { resolve } from 'node:path'
 import { existsSync } from 'node:fs'
 import { root, repeat, delay, save, withHouse } from './local.mjs'
 const sizes = process.argv.length > 2 ? process.argv.slice(2).map(Number) : [2, 8]
+const game = process.env.PARTY_GAME || 'crown'
+assert.ok(game === 'crown' || game === 'memory', 'choose crown or memory')
+const memory = game === 'memory'
+const arrival = memory ? (await import(resolve(root, 'public/plan.js'))).tableArrival(game) : null
+// Shared, disjoint and identical picks. Keep the same two hands across builds.
+const plays = memory
+  ? [
+      ['1', '13', '24', '35', '5'],
+      ['3', '24', '25', '35', '45'],
+    ]
+  : [
+      ['7', '6', '5', '4', '3', '2', '1'],
+      ['1', '2', '3', '4', '5', '6', '7'],
+    ]
 const steps = Number(process.env.WALK_STEPS || 24)
 const interval = Number(process.env.WALK_MS || 100)
 assert.ok(Number.isInteger(steps) && steps > 0 && Number.isFinite(interval) && interval >= 0)
@@ -25,6 +39,7 @@ async function play(conn, n, id) {
     counts = {},
     lag = [],
     replies = [],
+    flips = [],
     moves = new Map(),
     players = new Map()
   let phase = now()
@@ -106,7 +121,8 @@ async function play(conn, n, id) {
       const t = now()
       g.send('act', { id: rank, key, rev, seat: i % 2 })
       await g.until(check, 'action ' + rank)
-      replies.push(now() - t)
+      const samples = rank === 'turn' ? flips : replies
+      samples.push(now() - t)
     }
     g.close = () => {
       g.closed = true
@@ -123,8 +139,10 @@ async function play(conn, n, id) {
     mark('enter')
     const joins = stats(guests.map((g) => g.joinMs))
     const position = (i, step) => ({
-      x: 0.54 * Math.sin((i + step) * 0.17),
-      z: Math.max(4.2, 7.32 - (3.12 * (step + 1)) / steps),
+      x: (arrival?.x || 0) + 0.54 * Math.sin((i + step) * 0.17),
+      z: arrival
+        ? arrival.z + 3 * (1 - (step + 1) / steps)
+        : Math.max(4.2, 7.32 - (3.12 * (step + 1)) / steps),
       yaw: 0.166 * Math.cos((i + step) * 0.37) + step * 0.002,
     })
     const walk = now()
@@ -155,7 +173,7 @@ async function play(conn, n, id) {
     mark('walk')
     const hosts = guests.filter((g) => g.i % 2 === 0)
     const visitors = guests.filter((g) => g.i % 2 === 1)
-    for (const host of hosts) host.send('create', { game: 'crown', mode: 'private' })
+    for (const host of hosts) host.send('create', { game, mode: 'private' })
     await Promise.all(hosts.map((p) => p.until((g) => g.state.lobby, 'table')))
     for (const host of hosts) {
       const to = guests[host.i + 1].state.me.id
@@ -180,9 +198,27 @@ async function play(conn, n, id) {
     assert.equal(new Set(hosts.map((g) => g.state.match.key)).size, n / 2)
     await conn.quiet()
     mark('invite')
-    for (let turn = 1; turn <= 7; turn++) {
+    // Previous editions turned locally. Exercise both through the advertised menu.
+    const gated = memory && hosts[0].state.match.actions[0].id === 'turn'
+    async function turnOver(seats) {
+      await Promise.all(
+        seats.map(async (g) => {
+          const { memorize, strip, rev, deadline } = g.state.match
+          assert.equal(memorize.length, 6)
+          assert.equal(strip, null)
+          await g.act('turn', (p) => p.state.match.actions.length === 15)
+          const deal = g.state.match
+          assert.equal(deal.rev, rev)
+          assert.equal(deal.deadline, deadline)
+          assert.equal(deal.memorize, null)
+          assert.equal(deal.strip.length, 3)
+        }),
+      )
+    }
+    for (let turn = 1; turn <= plays[0].length; turn++) {
       const before = visitors.map((g) => JSON.stringify(g.state.match))
-      await Promise.all(hosts.map((g) => g.act(String(8 - turn), (p) => !p.state.match.play)))
+      if (gated) await turnOver(hosts)
+      await Promise.all(hosts.map((g) => g.act(plays[0][turn - 1], (p) => !p.state.match.play)))
       assert.deepEqual(
         visitors.map((g) => JSON.stringify(g.state.match)),
         before,
@@ -201,14 +237,15 @@ async function play(conn, n, id) {
         assert.equal(fresh.state.match.round, turn)
       }
       const resolved = (p) => p.state.match.over || p.state.match.round > turn
-      await Promise.all(visitors.map((g) => g.act(String(turn), resolved)))
+      if (gated) await turnOver(visitors)
+      await Promise.all(visitors.map((g) => g.act(plays[1][turn - 1], resolved)))
       await Promise.all(hosts.map((g) => g.until(resolved, 'reveal')))
       for (const g of visitors) assert.deepEqual(g.state.match.score, guests[g.i - 1].state.match.score)
     }
     for (const g of guests) {
       assert.equal(g.state.match.over, true)
-      assert.equal(g.state.me.ledger.crown.finished, 1)
-      assert.equal(g.state.me.ledger.crown.moves, 7)
+      assert.equal(g.state.me.ledger[game].finished, 1)
+      assert.equal(g.state.me.ledger[game].moves, plays[0].length)
     }
     await conn.quiet()
     mark('play')
@@ -219,7 +256,7 @@ async function play(conn, n, id) {
       assert.equal(seat, g.i % 2)
       assert.deepEqual(
         events.map((e) => e.id),
-        [1, 2, 3, 4, 5, 6, 7].map((i) => String(seat ? i : 8 - i)),
+        plays[seat],
       )
     }
     if (n > 2) {
@@ -240,6 +277,7 @@ async function play(conn, n, id) {
       walkMs,
       seenByNext: stats(lag),
       responses: stats(replies),
+      ...(memory ? { game, privateTurns: stats(flips) } : {}),
       wire: protocol?.wire || 1,
       counts,
       timings,
@@ -259,7 +297,7 @@ for (const n of sizes) {
   )
   for (let id = 0; id < repeat; id++) {
     const report = await withHouse((c) => play(c, n, id))
-    await save('party-' + n + '-' + id, report)
+    await save((memory ? 'party-memory-' : 'party-') + n + '-' + id, report)
     console.log(
       n,
       id,

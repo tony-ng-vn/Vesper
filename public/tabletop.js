@@ -1092,7 +1092,7 @@ const guidance = {
 function dealer(root, felt, m, actionFace) {
   const ledger = root.querySelector('.seatBottom .logs')
   if (!ledger) return
-  if (m.overlapLow && m.ruling?.overlapLow && ledger.firstElementChild) {
+  if (m.ruling?.overlapLow && ledger.firstElementChild) {
     const { gain, shown, round } = m.ruling
     const shared = sharedPick(...shown)
     const winner = gain[m.seat] ? 'You +1' : gain[1 - m.seat] ? 'Rival +1' : 'Tie'
@@ -1151,7 +1151,8 @@ function dealer(root, felt, m, actionFace) {
   if (m.play) {
     if (!ledger.childElementCount && guidance[id]) {
       let tip = guidance[id]
-      if (m.overlapLow) tip = 'Same position? Weaker hand wins.'
+      if (m.overlapLow || (m.id === 'memory' && m.actions[0]?.id === 'turn'))
+        tip = 'Same position? Weaker hand wins.'
       if (m.market) tip = 'A warrant on 2 takes all 11 against 9.'
       if (m.course) tip = 'Roll high alone. A dark dot marks a possible meeting. Low takes both.'
       if (id === 'bound' && m.splitLots)
