@@ -374,26 +374,36 @@ const difficulty = [
   ['house', 'House', 'Reads the table and plans ahead.'],
   ['expert', 'Expert', 'Plays for the endgame and learns from reveals.'],
 ]
-function skillSelector(id, practiceSeat) {
+function practiceSelector(id, practiceSeat, coop) {
   const roles = practiceRoles(id)
   if (roles) {
     const [label, first, second] = roles
+    const order = select(
+      'practiceSeat',
+      [
+        [0, first],
+        [1, second],
+      ],
+      practiceSeat,
+    )
+    if (coop)
+      return (
+        '<div class="bot-level practice-order"><label for="practiceSeat">' +
+        label +
+        '</label>' +
+        order +
+        '</div>'
+      )
     return (
       '<div class="bot-level practice-order"><label for="skill">Bot level' +
       select('skill', difficulty, settings.skill) +
       '</label><label for="practiceSeat">' +
       label +
-      select(
-        'practiceSeat',
-        [
-          [0, first],
-          [1, second],
-        ],
-        practiceSeat,
-      ) +
+      order +
       '</label><span id="description"></span></div>'
     )
   }
+  if (coop) return ''
   return (
     '<div class="bot-level"><label for="skill">Bot level</label>' +
     select('skill', difficulty, settings.skill) +
@@ -1050,7 +1060,7 @@ function seat(id, practiceSeat) {
     '</p>' +
     learn(id) +
     (id === 'doubt' ? button(icon('eye') + ' Masterclass · The masked rival', 'study') : '') +
-    (g.solo || g.coop ? '' : skillSelector(id, practiceSeat)) +
+    (g.solo ? '' : practiceSelector(id, practiceSeat, g.coop)) +
     '<div class="stack">' +
     button(
       (partner ? cameo(partner) : icon('diamond')) +

@@ -201,7 +201,6 @@ export function creditGame(p, row, seat, record) {
   const finished =
     !record.partial && reason === 'completed' && manual > 0 && !record.assisted && !mine.some(assisted)
   const clean = finished && won && !events.some(assisted)
-  const points = score[coop ? 0 : seat]
   const next = {
     wins: (previous.wins || 0) + Number(won),
     draws: (previous.draws || 0) + Number(draw),
@@ -210,11 +209,15 @@ export function creditGame(p, row, seat, record) {
     last: ended,
     finished: (previous.finished || 0) + Number(finished),
     clean: (previous.clean || 0) + Number(clean),
-    best: finished
+  }
+  // A long route is not a high score. Older charts only tracked the sun path.
+  if (game !== 'constellation') {
+    const points = score[coop ? 0 : seat]
+    next.best = finished
       ? previous.finished
         ? Math.max(previous.best, points)
         : points
-      : (previous.best ?? 0),
+      : (previous.best ?? 0)
   }
   if (previous.skill) next.skill = previous.skill
   if (mode === 'practice' && clean && levels.indexOf(skill) > levels.indexOf(next.skill))
@@ -247,7 +250,8 @@ export function* decisions({ header: h, body }) {
   for (const e of body.events) {
     if (e.type !== 'move' || !e.after || body.training?.[e.seat] !== true) continue
     const { seat, source, seq, id, before, after } = e
-    const scoreIndex = h.coop ? 0 : seat
+    // The Circuit has one shared counter. Each Constellation path has its own.
+    const scoreIndex = h.coop && h.game !== 'constellation' ? 0 : seat
     yield {
       schema: h.schema,
       game: h.game,

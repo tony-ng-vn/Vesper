@@ -108,6 +108,8 @@ const result = (r) => (r.winner < 0 ? 'Draw' : r.winner === (r.coop ? 0 : r.seat
 // groups and never reorder a record used by export, swaps or coaching.
 export function scores(r, score) {
   if (!Array.isArray(score) || !score.length) return '—'
+  if (r.game === 'constellation')
+    return score.length === 2 ? 'Suns ' + score[0] + ' · Moons ' + score[1] : '—'
   if (r.mode === 'solo' || r.coop) return score[0]
   if (score.length === 2 && r.seat === 1) return score[1] + ' – ' + score[0]
   return score.join(' – ')
@@ -737,7 +739,8 @@ export function reviews({
       if (!incomplete && !drill && !reveal && answer === undefined && e.after) detail += advice(e)
       if (!drill && e.after)
         detail +=
-          '<div class="record-score">Score &nbsp;' +
+          '<div class="record-score">' +
+          (r.game === 'constellation' ? 'Steps ' : 'Score &nbsp;') +
           esc(scores(r, b.score)) +
           ' &nbsp; → &nbsp; ' +
           esc(scores(r, e.after.score)) +

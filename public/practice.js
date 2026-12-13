@@ -1,4 +1,4 @@
-// Only alternating games and duels with distinct roles have a second
+// Alternating games and games with distinct roles offer a second
 // opening to practise. Both the seat dialog and the house use this list.
 const alternating = new Set([
   'five',
@@ -26,6 +26,7 @@ const alternating = new Set([
 ])
 
 export function practiceRoles(id) {
+  if (id === 'constellation') return ['Your path', 'Suns', 'Moons']
   if (id === 'goats') return ['Practice side', 'Goats', 'Tigers']
   if (id === 'claim') return ['Opening role', 'Witness', 'Challenger']
   if (id === 'veil') return ['Opening role', 'Keeper', 'Spy']

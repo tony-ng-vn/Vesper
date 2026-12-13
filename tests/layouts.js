@@ -49,6 +49,8 @@ await page.route('**/main.js', async (route) => {
          problems.push('missing first role')
        seat(m.id, 1)
        const second=modal.querySelector('#practiceSeat')
+       if(!!modal.querySelector('#skill')===(m.id==='constellation'))
+         problems.push('practice level')
        if(second?.value!=='1' || second.options[1].text!==roles[2])
          problems.push('missing second role')
        for(const select of modal.querySelectorAll('.practice-order select')){
