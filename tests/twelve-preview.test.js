@@ -76,6 +76,12 @@ test('Solo programmes recover after every deal and keep the last completed chron
     const book = guest.book
     assert.equal(book.edition, edition)
     assert.ok(book.winner)
+    for (const row of book.rows) {
+      if (row.stage === 'final') {
+        assert.ok(row.gallery?.length, row.game)
+        assert.deepEqual(row.gallery.at(-1).slice(0, 2), row.tables[0].score)
+      } else assert.equal(row.gallery, undefined)
+    }
     send('end')
     resume()
     send('seasonBook')

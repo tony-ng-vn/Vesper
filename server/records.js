@@ -266,3 +266,41 @@ export function* decisions({ header: h, body }) {
     }
   }
 }
+
+// A gallery receives the scores at each reveal and only the public faces.
+// Never send an event, a hand, an unplayed discard or a record identifier
+// to an observer. A partial final still has its official result.
+export function finalReveals({ s, record, reason }) {
+  if (!s.over || s.score.length !== 2 || reason || record?.base || !record?.events) return
+  const rounds = []
+  for (const e of record.events) {
+    if (e.type !== 'move' || !e.after || e.round <= rounds.length) continue
+    if (e.round !== rounds.length + 1) return
+    const { ruling: r, reveal, score } = e.after
+    const row = [score[0], score[1]]
+    if (s.id === 'claim') {
+      // The declaration also advances the revision. Only the response
+      // changes the score. Even the response itself can remain ambiguous.
+      const previous = rounds.at(-1)
+      if (row.every((v, i) => v === (previous?.[i] ?? 0))) continue
+      const call = s.recalled?.[e.round - 1]
+      if (!call) return
+      row.push(call[0], call[1], call[2])
+    } else if (s.id === 'crown') {
+      if (reveal?.round !== e.round) return
+      row.push(reveal.ranks[0], reveal.ranks[1], reveal.ash ? -reveal.points : reveal.points)
+    } else {
+      if (r?.v !== 1 || r.round !== e.round) return
+      const [left, right] = r.shown
+      if (s.id === 'river')
+        row.push(left[0], left[1], right[0], right[1], r.flop[0], r.flop[1], r.flop[2])
+      else if (s.id === 'weights') row.push(left, right, r.limit)
+      else if (['bid', 'bells', 'bingo', 'gems'].includes(s.id)) row.push(left, right, r.lot)
+      else return
+    }
+    if (!row.every(Number.isSafeInteger)) return
+    rounds.push(row)
+  }
+  if (rounds.length === s.round && rounds.length > 0 && s.score.every((v, i) => v === rounds.at(-1)[i]))
+    return rounds
+}
