@@ -20,7 +20,7 @@ The question targets are probabilities per question. The solver derives an answe
 - **The Masquerade.** A resident Keeper announces a seal before anyone commits. The claim can be false. Humans speak for themselves. The bot can remember a pattern in revealed guesses, and never reads chat.
 - **The Well, The Last Draw and Crosswind.** There is a difference between building a safe lead and needing to catch up on the last turn. A small chance of a winning draw can be worth taking if banking would lose for certain.
 
-In a finished review, the explanation comes from your own decision record. Board tips identify concrete threats, covers or immediate scores. The Rolling Die compares the best attainable remaining path. Card and dice comparisons use the same scoring functions as the engine. Risk tips show the odds from the cards or stones exposed at the time. Some positions deliberately have no tip. A pending seal without a resolved result cannot be reviewed as a scored decision. A suggested alternative does not predict the rest of the match.
+In a finished review, the explanation comes from your own decision record. Board tips identify concrete threats, covers or immediate scores. [The Rolling Die](ROLLING.md) compares both directions against every possible reply. An older solo course still shows the best attainable remaining path. Card and dice comparisons use the same scoring functions as the engine. Risk tips show the odds from the cards or stones exposed at the time. Some positions deliberately have no tip. A pending seal without a resolved result cannot be reviewed as a scored decision. A suggested alternative does not predict the rest of the match.
 
 ## Information boundaries
 

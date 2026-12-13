@@ -208,6 +208,21 @@ for (const id of ['river', 'memory']) {
   s.deck = [...front, ...s.deck.filter((n) => !front.includes(n))]
   add(s, 'ten')
 }
+{
+  const s = start('cube', ['Alexandra', 'Montgomery'])
+  s.course = { at: [0, 0], dice: [263, 541], gold: [1, 9] }
+  add(s, 'double')
+  for (const [a, b] of [[1, 1], [6, 2], [7, 7], [8, 8], [9, 13], [14, 18], [19, 19], [24, 24]]) {
+    assert.ok(play(s, 0, String(a)) && play(s, 1, String(b)))
+    if (a === 6) add(s, 'separated', 1)
+    if (a === 19) add(s, 'reunited', 1)
+  }
+  add(s, 'final', 1)
+  const old = start('cube')
+  delete old.course
+  Object.assign(old, { pos: 0, turn: 0, faces: [1, 2, 3] })
+  add(old, 'legacy')
+}
 if (process.env.NO_MATERIALS) await page.route('**/materials/**', (r) => r.abort())
 page.on('pageerror', (e) => errors.push(e.message))
 page.setDefaultTimeout(90000)
@@ -337,6 +352,24 @@ await page.route('**/main.js', async (route) => {
       const safe=root.querySelector('.cell.guarded')
       if(!safe?.disabled || !safe.getAttribute('aria-label')?.includes('C1 Ivory stack of 2, protected'))record('guard')
       if(all('[data-height="3"]:disabled').length!==2)record('anchors')
+    }
+    if(m.id==='cube' && m.course){
+      const {at,dice,gold}=m.course
+      const squares=all('.grid .cell')
+      const values=all('.bearings b').map(el=>el.textContent).join('')
+      if(!m.over&&values!==dice.join(''))record('bearings',values)
+      for(const i of [0,1]){
+        const die=squares[at[i]].querySelector(i?'.dark-die':'.light-die')
+        if(!die||die.querySelectorAll('.diceFace i').length!==Math.floor(dice[i]/100))record('top face',i)
+      }
+      if(gold.some(k=>!squares[k].classList.contains('double')))record('gold')
+      for(const a of m.actions){
+        const k=Number(a.id), cell=squares[k]
+        const canMeet=(k===at[1]+1&&at[1]%5<4)||k===at[1]+5
+        if(!cell.dataset.direction||!!cell.querySelector('.meeting-dot')!==canMeet)record('approach',k)
+        if(!cell.getAttribute('aria-label')?.includes('Roll '))record('roll label',k)
+      }
+      if(all('.grid [data-direction]').length!==m.actions.length)record('stale arrows')
     }
     if(m.id==='cube' && m.faces && all('.grid .diceFace i').length!==m.faces[0])record('orientation')
     if(m.id==='seven' && !m.over && all('.sum-mark,.diagonal').length!==16)record('totals')

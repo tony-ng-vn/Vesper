@@ -17,6 +17,8 @@ export function sequence(id) {
   const scene = films[id]
   if (!scene) throw Error('Missing film for ' + id)
   const [first, setup, move, result] = scene
+  if (setup.dice)
+    return [first, move, result].map((summary) => ({ type: 'roll', board: setup, summary, crop: 1050 }))
   if (setup.pits)
     return [first, move, result].map((summary) => ({
       type: 'harvest',

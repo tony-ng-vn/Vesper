@@ -404,7 +404,7 @@ Race to uncover a hidden lantern. Take turns searching. Every miss reveals the d
 
 Duel · Spatial · `cube`
 
-Roll a cube from the top left to the opposite corner. Each face is numbered and opposite faces sum to seven. Score the upward face after each roll. You can only roll right or down. Both players take the same course. Higher sum wins.
+Roll right or down from the top left to the opposite corner in eight steps. Both players choose in secret. Your die is light. The dark die belongs to your rival. Each die shows its top, north and east faces. Roll right to lift the opposite of east. Roll down to lift north. Opposite faces add to seven. Each roll scores the new top face. Gold squares double it. A dark dot marks a possible meeting. On the same square, the lower face takes both scores. On equal faces, each keeps their own. You always meet at the finish. Highest total wins.
 
 
 ## XX · The Mint · Vesper · Season 3 · The Reliquary

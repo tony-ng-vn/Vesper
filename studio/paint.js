@@ -3,6 +3,7 @@
 import { createCanvas, loadImage, GlobalFonts } from '@napi-rs/canvas'
 import { readFileSync } from 'node:fs'
 import { curve } from './timeline.js'
+import { rollScene } from './roll-scene.js'
 import { sowing } from './sowing.js'
 export { curve, cue } from './timeline.js'
 export const W = 1516,
@@ -303,7 +304,8 @@ function diagram(a, stage, count) {
 export function stage(game, shot, part, j) {
   const still = title(game, shot, part)
   const { type, items, spacing, prize } = shot
-  const harvest = type === 'harvest' && sowing(shot, j)
+  const demonstration =
+    type === 'roll' ? rollScene(shot, j, text) : type === 'harvest' && sowing(shot, j)
   const sprites =
     type === 'cards' &&
     items.map((item, i) => {
@@ -327,8 +329,8 @@ export function stage(game, shot, part, j) {
     const t = step
     g = ctx
     g.drawImage(still, 0, 0)
-    if (harvest) {
-      harvest(g, step)
+    if (demonstration) {
+      demonstration(g, step)
     } else if (type === 'board') {
       g.save()
       g.translate(W / 2 - 960, 405 - 496)

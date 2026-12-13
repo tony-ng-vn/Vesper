@@ -1,6 +1,8 @@
 // Only a completed public reveal belongs here. The same versioned facts
 // travel with that round in a player's review. No names or log parsing.
 import { card, guildMark, poker, pokerEdge, pokerNames } from './scoring.js'
+import { cellName } from './patterns.js'
+import { rollGain } from './rolling.js'
 import { seals } from './seals.js'
 
 const count = (n, unit, plural = unit + 's') => n + ' ' + (n === 1 ? unit : plural)
@@ -92,6 +94,64 @@ function decision(id, i, r) {
   const play = `You played ${shown[i]} against ${shown[j]}.`
   const tied = shown[i] === shown[j]
   switch (id) {
+    case 'cube': {
+      const { at, gold } = r
+      if (!pair(at, 24) || !pair(gold, 23) || !pair(shown, 6) || shown.includes(0)) return
+      if (
+        !r.round ||
+        r.round > 8 ||
+        at.some((k) => (k % 5) + Math.floor(k / 5) !== r.round) ||
+        gold[0] < 1 ||
+        gold[0] >= gold[1]
+      )
+        return
+      if (!rollGain(at, shown, gold).every((x, k) => x === gain[k])) return
+      const place = (k) => cellName(at[k], 5)
+      const worth = (k) => shown[k] + (gold.includes(at[k]) ? ' × 2' : '')
+      if (at[0] !== at[1])
+        return [
+          'What did each roll earn?',
+          'You reached ' +
+            place(i) +
+            ' for ' +
+            worth(i) +
+            '. Your rival reached ' +
+            place(j) +
+            ' for ' +
+            worth(j) +
+            '. Only a meeting changes who scores.',
+        ]
+      if (tied)
+        return [
+          'Who scores on equal faces?',
+          'Both dice landed at ' +
+            place(i) +
+            ' with ' +
+            shown[i] +
+            ' up. Each keeps ' +
+            worth(i) +
+            (gain[i] === 1 ? ' point.' : ' points.'),
+        ]
+      const total = gold.includes(at[i])
+        ? '(' + shown[i] + ' + ' + shown[j] + ') × 2'
+        : shown[i] + ' + ' + shown[j]
+      return [
+        'Why did the lower face win?',
+        'Both dice reached ' +
+          place(i) +
+          '. You rolled ' +
+          shown[i] +
+          ' and your rival rolled ' +
+          shown[j] +
+          '. ' +
+          (gain[i] ? 'Your' : 'Your rival’s') +
+          ' lower face took both scores. ' +
+          total +
+          ' = ' +
+          (gain[i] || gain[j]) +
+          ' points.',
+      ]
+    }
     case 'veil': {
       if (!integer(r.spy, 1) || !integer(r.seal, 2) || !pair(shown, 2)) return
       const spy = shown[r.spy],

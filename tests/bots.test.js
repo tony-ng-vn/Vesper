@@ -281,7 +281,7 @@ test('Tactical replies finish a line, jump a goat and reset the quiet-turn clock
   assert.equal(t.over, false)
   assert.deepEqual(t.score, [0, 1])
 })
-test('Rolling Die keeps the visible face upright and reaches an independently enumerated best sum', () => {
+test('A saved Rolling Die course keeps the visible face upright and reaches an independently enumerated best sum', () => {
   function visit(x, y, up, north, east) {
     if (!x && !y) return 0
     return Math.max(
@@ -291,6 +291,10 @@ test('Rolling Die keeps the visible face upright and reaches an independently en
   }
   const expected = visit(4, 4, 1, 2, 3)
   const s = start('cube')
+  delete s.course
+  s.turn = 0
+  s.pos = 0
+  s.faces = [1, 2, 3]
   while (!s.over) {
     const v = view(s, s.turn)
     assert.deepEqual(v.faces, s.faces)
