@@ -1,5 +1,17 @@
 import { cellName } from '../public/patterns.js'
-import { register, seq, pick, shuffle, sum, act, grid, finish, note, seatLabel } from './engine.js'
+import {
+  register,
+  seq,
+  pick,
+  shuffle,
+  sum,
+  act,
+  grid,
+  finish,
+  note,
+  seatLabel,
+  active,
+} from './engine.js'
 import { openFive } from '../public/deduction.js'
 const tokens = ['○', '●']
 const pos = (i, n) => [i % n, Math.floor(i / n)]
@@ -60,8 +72,16 @@ function lineGame(n, goal, kind = 'five') {
       s.tint = seq(n * n, () => pick(['◆', '✦', '✤', '✧']))
     },
     view(s, i) {
-      const legal = []
-      for (let k = 0; k < n * n; k++) if (available(s, i, k)) legal.push(k)
+      const actions = []
+      const playing = active(s, i)
+      const hidden = kind === 'blind' && !s.over
+      const cells = s.b.map((p, j) => {
+        if (playing && available(s, i, j)) actions.push(act(j, j + 1, 'cell'))
+        const text =
+          p < 0 ? '' : hidden ? s.tint[j] : tokens[p] + (kind === 'stack' ? s.stack[j].length : '')
+        return { text, id: String(j) }
+      })
+      if (s.last >= 0) cells[s.last].lit = true
       return {
         ...(!s.stackGuard && !s.earlyDraw ? { previousRules: earlierLines[kind] } : {}),
         ...(s.stackGuard ? { stackGuard: s.stackGuard } : {}),
@@ -73,18 +93,9 @@ function lineGame(n, goal, kind = 'five') {
               (protectedTop(s, s.last) && !s.over
                 ? '  ·  ' + cellName(s.last, n) + ' protected'
                 : '  ·  Connect ' + goal + ' in a line'),
-        ...grid(
-          n,
-          s.b.map((p, j) =>
-            p < 0
-              ? ''
-              : kind === 'blind' && !s.over
-                ? s.tint[j]
-                : tokens[p] + (kind === 'stack' ? s.stack[j].length : ''),
-          ),
-          legal,
-          { [s.last]: { lit: true } },
-        ),
+        cols: n,
+        cells,
+        actions,
       }
     },
     move(s, i, id) {
