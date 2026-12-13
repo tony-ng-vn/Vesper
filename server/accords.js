@@ -1,5 +1,6 @@
 import { shuffle } from './games.js'
-import { clinched, rankSeats } from '../public/programme.js'
+import { prospects } from './prospects.js'
+import { clinched, editions, rankSeats } from '../public/programme.js'
 import { appetite } from './rivals.js'
 
 // The information desk can certify only a pattern of *revealed* play.
@@ -130,19 +131,36 @@ export function deskView(t, n) {
   }
 }
 
-function rating(t, n, to, kind) {
-  const self = seat(t, n)
-  const history = t.draw.rows.map(({ accounts }) => accounts[n]?.signed)
+function ratings(t, policy) {
   const standings = t.members
     .filter((p) => p.alive)
     .sort(rankSeats)
     .map(({ seed, pieces, wins }) => ({ seed, pieces, wins }))
-  return appetite(self.name, n, to, kind, standings, history, t.day, t.draw.pairs)
+  const game = editions[t.config.edition - 1].heats[t.day - 1]
+  const forecast = prospects(standings, t.day, t.draw.pairs, game)
+  return (n, to, kind, asking = false) => {
+    const history = t.draw.rows.map(({ accounts }) => accounts[n]?.signed)
+    return policy(
+      seat(t, n).name,
+      n,
+      to,
+      kind,
+      standings,
+      history,
+      t.day,
+      t.draw.pairs,
+      forecast,
+      asking,
+    )
+  }
 }
 
 // Return the seats whose private inboxes changed. No table action or
 // roster broadcast is needed when two people agree on a term.
 export function negotiate(t, n, request) {
+  return answer(t, n, request)
+}
+function answer(t, n, request, rating) {
   const d = t.draw?.desk
   if (!d || d.closed || !available(t, n)) return 'The terms for this heat are closed.'
   const { op, target, offer } = request
@@ -170,7 +188,7 @@ export function negotiate(t, n, request) {
   const person = seat(t, target)
   const changed = new Set([n, target])
   const committed = other(op === 'swap' ? d.swaps : d.signed, target)
-  if (committed || (person.resident && rating(t, target, n, op) < 0)) {
+  if (committed || (person.resident && (rating ?? ratings(t, appetite))(target, n, op) < 0)) {
     // The offer may never have reached the guest. Attribute a refusal
     // only after an explicit reply and keep the other contract private.
     note(t, n, 'The ' + label(op) + ' offer to ' + person.name + ' could not be completed.')
@@ -185,7 +203,8 @@ export function negotiate(t, n, request) {
   return changed
 }
 
-export function openDesk(t) {
+export function openDesk(t, policy = appetite) {
+  const rating = ratings(t, policy)
   const d = (t.draw.desk = {
     kind: t.day === 4 ? 'partner' : 'cover',
     offers: [],
@@ -200,10 +219,13 @@ export function openDesk(t) {
   for (const kind of t.draw.samples ? ['swap', d.kind] : [d.kind]) {
     for (const p of shuffle(t.members)) {
       if (!p.resident || !p.alive) continue
-      const choices = eligible(t, p.seed, kind).map((n) => ({ n, value: rating(t, p.seed, n, kind) }))
+      const choices = eligible(t, p.seed, kind).map((n) => ({
+        n,
+        value: rating(p.seed, n, kind, true),
+      }))
       choices.sort((a, b) => b.value - a.value)
       const best = choices[0]
-      if (best && best.value > 0) negotiate(t, p.seed, { op: kind, target: best.n })
+      if (best && best.value > 0) answer(t, p.seed, { op: kind, target: best.n }, rating)
     }
   }
 }
@@ -236,11 +258,12 @@ export function prepareTable(t, m) {
   }
   const prepared = m.ids.map((id) => {
     const a = t.members.find((p) => p.id === id)
-    if (!a.resident || !t.draw.desk) return null
-    const report = reports(t, a.seed)
-    return report && report.game === m.s.id && m.ids.includes(seat(t, report.subject).id)
-      ? { name: a.name, game: report.game, facts: report.facts }
-      : null
+    if (!a.resident) return null
+    if (m.s.id === 'crown' && m.ids.length === 4) return { name: a.name, game: 'crown', facts: [] }
+    const report = t.draw.desk && reports(t, a.seed)
+    if (report && report.game === m.s.id && m.ids.includes(seat(t, report.subject).id))
+      return { name: a.name, game: report.game, facts: report.facts }
+    return m.s.id === 'small' ? { name: a.name, game: 'small', facts: [] } : null
   })
   if (prepared.some(Boolean)) m.s.prepared = prepared
 }
