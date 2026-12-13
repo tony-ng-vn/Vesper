@@ -810,6 +810,11 @@ body:not(.still):has(#modal .regalia:not(.from-chair)) #view {
     400 13px VesperUI,
     sans-serif;
 }
+.chronicle .your-score {
+  color: #ffe6a3;
+  font-weight: 700;
+  white-space: nowrap;
+}
 .record-total b {
   color: #ffe5ab;
   font-size: 16px;
@@ -898,6 +903,27 @@ body:not(.still):has(#modal .regalia:not(.from-chair)) #view {
   font:
     400 14px VesperUI,
     sans-serif;
+}
+.seat-scores {
+  border-spacing: 0 2px;
+  width: min(100%, 370px);
+  font-variant-numeric: tabular-nums;
+}
+.seat-scores th,
+.seat-scores td {
+  text-align: center;
+  padding: 1px;
+  font-weight: 400;
+}
+.seat-scores th {
+  color: #d7c29d;
+  font-size: 12px;
+}
+.seat-scores th:first-child {
+  text-align: left;
+}
+.seat-scores tr:nth-child(2) td {
+  opacity: 0.8;
 }
 .score-question {
   max-width: 440px;

@@ -216,6 +216,7 @@ try {
       const verb = await live.getAttribute('data-do')
       if (verb === 'ready' || verb === 'end') break
       if (verb === 'dismiss') {
+        if (stages === 1) assert.match(await p.locator('.royal-world').innerText(), /day 1/i)
         await shot('settled-' + stages)
         await live.click()
         meets++
@@ -294,6 +295,17 @@ try {
   await p.selectOption('.xii-jump', '0')
   await press('[data-do=twelveRecord]')
   await p.waitForSelector('.review-nav')
+  const history = p.locator('.chronicle')
+  const roman = ['I', 'II', 'III'][Number(edition) - 1]
+  assert.ok((await history.textContent()).includes('The Twelve · ' + roman + ' · Day 1'))
+  const mine = history.locator('.record-total .your-score')
+  assert.match(await mine.innerText(), /^-?\d+ \(you\)$/i)
+  assert.ok(await mine.isVisible())
+  const points = history.getByRole('table', { name: 'Score by seat' })
+  assert.equal(await points.getByRole('columnheader').count(), 4)
+  assert.equal(await points.getByRole('columnheader', { name: 'You' }).count(), 1)
+  assert.equal(await points.locator('td.your-score').count(), 2)
+  assert.ok(await points.evaluate((el) => el.scrollWidth <= el.parentElement.clientWidth))
   await shot('review')
   assert.deepEqual(problems, [])
   console.log(JSON.stringify({ stages, meets, turns, edition }))

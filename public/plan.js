@@ -145,6 +145,19 @@ export function tableArrival(id, from) {
 // Seasons are places in the fiction. A survival tournament is a separate
 // run, and can visit games from more than one of these chapters.
 export const chapters = ['The Invitation', 'The Council', 'The Reliquary']
+export function seasonTitle(config) {
+  return config?.edition ? 'The Twelve · ' + ['I', 'II', 'III'][config.edition - 1] : 'Survival'
+}
+export const stageName = (s, short = false) =>
+  ({
+    heat: 'Day ' + Number(s.day),
+    playin: 'Play-in',
+    playoff: 'Play-off',
+    semi: 'Semi-final',
+    final: (short ? 'Final ' : 'Final · Game ') + Number(s.leg),
+    complete: 'Champion',
+  })[s.stage]
+
 export function setting(id) {
   const r = room(id) || room(table(id)?.room)
   if (!r) return null

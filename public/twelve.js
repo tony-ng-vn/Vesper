@@ -1,4 +1,4 @@
-import { chapters, residents } from './plan.js'
+import { chapters, residents, stageName } from './plan.js'
 import { editions, rankSeats, settleHeat } from './programme.js'
 import { tableImage } from './tabletop.js'
 
@@ -23,15 +23,6 @@ const stakes = {
 const opalCut =
   'In the Opal Exchange play-off, a draw sends the first buyer through. If no jewel sells, the higher qualifier advances.'
 const tiebreak = 'Most pieces first. Ties go to more individual heat wins, then the lower seed.'
-const stageName = (s) =>
-  ({
-    heat: 'Day ' + Number(s.day),
-    playin: 'Play-in',
-    playoff: 'Play-off',
-    semi: 'Semi-final',
-    final: 'Final · Game ' + Number(s.leg),
-    complete: 'Champion',
-  })[s.stage]
 const order = (members) => [...members].sort(rankSeats)
 const badge = (n) => String(n).padStart(2, '0')
 const inPair = (pairs, seed) => pairs.find((p) => p.includes(seed)) || []

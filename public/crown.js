@@ -1,3 +1,4 @@
+import { crownRank } from './scoring.js'
 import { tableImage } from './tabletop.js'
 
 // The game server owns legal actions and sealed state. This renderer only
@@ -88,10 +89,10 @@ export function crownTable(
         : '<button class="btn" data-do="confirmResign" aria-label="Resign" title="Resign"><img src="/materials/concede.svg" alt=""></button>') +
     '</div></div>'
   const title =
-    group && m.over ? (m.winner < 0 ? 'Draw' : m.winner === i ? 'Victory' : 'Defeat') : heading
+    group && m.over ? (m.winner < 0 ? crownRank(m.score, i)?.label || 'Draw' : m.winner === i ? 'Victory' : 'Defeat') : heading
   const rule = ash ? 'Lowest card wins' : 'Highest card wins'
   const shared = group && m.winner === -1 && m.score.some((points) => points > m.score[i])
-  const result = shared ? 'Rivals tied for first' : 'Final score'
+  const result = shared ? 'Rivals tied for first' : group && m.winner === -1 ? 'Table draw' : 'Final score'
   const hero =
     '<div class="royal-focus ' +
     (ash ? 'embers' : '') +

@@ -1,7 +1,8 @@
 import { signal, lesson } from './patterns.js'
-import { crownWinner, leader } from './scoring.js'
+import { crownRank, crownWinner, leader } from './scoring.js'
 import { crownPair } from './crown-pair.js'
 import { scoreQuestion } from './ruling.js'
+import { seasonTitle, stageName } from './plan.js'
 import { rollComparison } from './rolling-review.js'
 // The no-database preview keeps only the current guest's filtered reviews.
 // A normal house always reads its authoritative archive via the server.
@@ -103,8 +104,18 @@ async function readReviews(owner, key, offset, extra = 0) {
     }
   })
 }
-const edition = (r) => (r.setting ? r.setting.world + ' · S' + r.setting.season + ' · ' : '')
-const result = (r) => (r.winner < 0 ? 'Draw' : r.winner === (r.coop ? 0 : r.seat) ? 'Win' : 'Loss')
+const edition = (r) => {
+  const home = r.setting ? r.setting.world + ' · S' + r.setting.season + ' · ' : ''
+  const t = r.twelve
+  if (r.mode !== 'season' || ![1, 2, 3].includes(t?.edition)) return home
+  if (t.stage === 'heat' && !Number.isInteger(t.day)) return home
+  if (t.stage === 'final' && !Number.isInteger(t.leg)) return home
+  const part = stageName(t)
+  if (typeof part !== 'string') return home
+  return home + seasonTitle(t) + ' · ' + part + ' · '
+}
+const placing = (r) => r.game === 'crown' && crownRank(r.score, r.seat)
+const result = (r) => placing(r)?.label || (r.winner < 0 ? 'Draw' : r.winner === (r.coop ? 0 : r.seat) ? 'Win' : 'Loss')
 // Live duels put the current player on the left. Preserve seat order for
 // groups and never reorder a record used by export, swaps or coaching.
 export function scores(r, score) {
@@ -354,6 +365,38 @@ export function reviews({
   const back = () =>
     getData().match?.over ? button('Result', 'interact') : button('Profile', 'profile')
   const render = (title, body, tag = 'Match history') => panel('history', tag, title, body, 'chronicle')
+  function scoreLine(r, score) {
+    if (!Array.isArray(score) || score.length <= 2 || r.game !== 'crown')
+      return esc(scores(r, score))
+    return score
+      .map((n, i) =>
+        i === r.seat ? '<strong class="your-score">' + esc(n) + ' (you)</strong>' : esc(n),
+      )
+      .join(' – ')
+  }
+  function roundScores(r, before, after) {
+    if (r.game !== 'crown' || !crownRank(before, r.seat) || !crownRank(after, r.seat) ||
+        before.length !== after.length)
+      return (
+        '<div class="record-score">' +
+        (r.game === 'constellation' ? 'Steps ' : 'Score &nbsp;') +
+        esc(scores(r, before)) + ' &nbsp; → &nbsp; ' + esc(scores(r, after)) +
+        '</div>'
+      )
+    // Line up each seat's two scores so a narrow window never changes
+    // which player appears under a label. Never infer rival names.
+    const row = (name, values, tag = 'td') =>
+      '<tr><th scope="row">' + name + '</th>' +
+      values.map((value, i) =>
+        '<' + tag + (tag === 'th' ? ' scope="col"' : '') +
+        (i === r.seat ? ' class="your-score"' : '') + '>' + esc(value) + '</' + tag + '>',
+      ).join('') + '</tr>'
+    const seats = before.map((_, i) => i === r.seat ? 'You' : '#' + (i + 1))
+    return (
+      '<table class="record-score seat-scores" aria-label="Score by seat">' +
+      row('Seat', seats, 'th') + row('Before', before) + row('After', after) + '</table>'
+    )
+  }
   function showList(rows) {
     const links = rows
       .slice(0, pageSize)
@@ -369,7 +412,7 @@ export function reviews({
             '<span>' +
             result(r) +
             '<em>' +
-            esc(scores(r, r.score)) +
+            scoreLine(r, r.score) +
             '</em></span>',
           'review',
           r.id,
@@ -780,13 +823,7 @@ export function reviews({
       if (!incomplete && !drill && !reveal && answer === undefined && e.after)
         detail += advice(e) + rollComparison(r, e)
       if (!drill && e.after)
-        detail +=
-          '<div class="record-score">' +
-          (r.game === 'constellation' ? 'Steps ' : 'Score &nbsp;') +
-          esc(scores(r, b.score)) +
-          ' &nbsp; → &nbsp; ' +
-          esc(scores(r, e.after.score)) +
-          '</div>'
+        detail += roundScores(r, b.score, e.after.score)
       if (sale && !drill) detail += button('Test a bid', 'rehearse')
       // A replay scrub changes one decision. Retain the glass panel, slider,
       // current focus and live region instead of replaying the opening.
@@ -814,13 +851,14 @@ export function reviews({
         detail +
         '</div>'
     } else body += '<p>This match ended before your first move.</p>'
-    const tally = esc(scores(r, r.score))
+    const tally = scoreLine(r, r.score)
     let total =
       '<div class="record-total"><b>' +
       result(r) +
       ' · ' +
       tally +
       '</b><span>' +
+      (placing(r) && r.winner === -1 ? 'Table draw · ' : '') +
       esc(endings[r.reason] || when(r.ended)) +
       '</span></div>'
     if (r.partial) total += '<p>Only part of this match is available.</p>'

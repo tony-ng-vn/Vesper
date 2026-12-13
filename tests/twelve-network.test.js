@@ -76,6 +76,10 @@ function hotel(count, edition = 1, vault) {
       const m = s.state.match
       if (m) {
         assert.ok(m.over)
+        const row = s.state.season.sheet.last
+        assert.equal(m.twelve.stage, row.stage)
+        if (row.stage === 'heat') assert.equal(m.twelve.day, row.day)
+        if (row.stage === 'final') assert.equal(m.twelve.leg, row.leg)
         s.send('dismiss', { key: m.key })
       }
       assert.equal(s.state.season.seq, t.seq + 1)
@@ -111,6 +115,16 @@ test('A lone guest can recover a sealed opening, spectate after elimination and 
   const book = v.db.users[s.user].lastBook
   assert.equal(book.winner, v.t.members.find((a) => a.id === v.t.winner).seed)
   const owned = records.filter((x) => x.owners.includes(s.user)).map((x) => x.header.id)
+  // Read a specific edition and day even after the season has advanced.
+  for (const row of book.rows) {
+    if (!row.record) continue
+    const header = records.find((r) => r.header.id === row.record).header
+    assert.deepEqual(header.twelve, {
+      edition: 3,
+      stage: row.stage,
+      ...(row.stage === 'heat' ? { day: row.day } : row.stage === 'final' ? { leg: row.leg } : {}),
+    })
+  }
   // The opening was recorded after the server restart.
   assert.deepEqual(
     book.rows.flatMap((row) => row.record || []),
