@@ -2,21 +2,30 @@
 // ordinary dealer on both arms of every intervention.
 import assert from 'node:assert/strict'
 import { start, playBot, active, view, play } from '../server/games.js'
-import { studyChoice } from '../server/rivals.js'
+import { studyChoice } from './twelve-20261212.js'
 import { ids, margin } from '../server/bots-common.js'
 import { rankPayoffs } from '../server/bots-duels.js'
 import { mixture, sample } from '../server/bots-mix.js'
 import { prepareTable } from '../server/accords.js'
 
 // The two published day-three report exercises use the earlier
-// Procession Expert. Restore only that decision, after the usual report
-// consultation. No live guest, season, save or replay carries this flag.
+// Procession Expert and its contemporary report consultation. No live
+// guest, season, save or replay carries this flag.
 function previousRanks(s, i, capture, read) {
   if (s.id !== 'stairs') return playBot(s, i, capture, read)
   assert.equal(s.skill, 'expert')
   const v = view(s, i),
     prior = s.recalled || []
-  const tip = studyChoice(v, prior, s.prepared?.[i], read)
+  // The frozen policy uses Math.random. Temporarily supply a separate
+  // report stream for matched trials, keeping legacy draws in sequence.
+  const ordinary = Math.random
+  let tip
+  try {
+    if (read) Math.random = read
+    tip = studyChoice(v, prior, s.prepared?.[i])
+  } finally {
+    Math.random = ordinary
+  }
   if (tip != null) return play(s, i, tip, capture)
   if (v.actions.length === 1) return play(s, i, v.actions[0].id, capture)
   const mine = ids(v),

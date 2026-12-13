@@ -243,12 +243,14 @@ test('a malformed result cannot change an earlier table or issue a second award'
 })
 
 test('a stale exchanged report cannot override a new game or give an illegal rank', (t) => {
-  t.mock.method(Math, 'random', () => 0)
-  const v = { id: 'stairs', names: ['A', 'B'], seat: 0, round: 1, actions: [{ id: '1' }, { id: '3' }] }
+  t.mock.method(Math, 'random', () => 0.04)
+  const actions = Array.from({ length: 8 }, (_, i) => ({ id: String(i + 1) }))
+  const v = { id: 'stairs', names: ['A', 'B'], seat: 0, round: 1, actions }
   const plan = { name: 'Juno', game: 'stairs', facts: [4, 3, 2, 1] }
   assert.equal(studyChoice(v, [], plan), '3')
   assert.equal(studyChoice(v, [], { ...plan, game: 'small' }), undefined)
-  assert.equal(studyChoice(v, [], { ...plan, facts: [3] }), undefined)
+  assert.equal(studyChoice(v, [], { ...plan, facts: [9] }), undefined)
+  assert.equal(studyChoice({ ...v, actions: [actions[0], actions[2]] }, [], plan), undefined)
   assert.equal(studyChoice(v, [[1, 4]], plan), undefined)
 })
 

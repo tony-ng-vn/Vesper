@@ -1,3 +1,4 @@
+import { reportedProcession } from './procession.js'
 import { opalChoice } from './opal-policy.js'
 import { overUnder } from './over-under.js'
 import { opening } from './opening.js'
@@ -91,12 +92,25 @@ export function studyChoice(v, prior, plan, read = Math.random) {
   }
 
   const seen = prior.map((row) => row[rival])
+  if (v.id === 'stairs') {
+    if (prior.length !== v.round - 1 || v.actions.length !== 8 - prior.length) return
+    const advice = reportedProcession(
+      prior.map((row) => row[v.seat]),
+      seen,
+      facts,
+      weight,
+    )
+    if (!advice || advice.mine.some((x, i) => v.actions[i].id !== String(x))) return
+    const { chance, mine, policy } = advice
+    let u = read() / chance
+    if (u >= 1) return
+    for (let i = 0; i < policy.length; i++) if ((u -= policy[i]) < 0) return String(mine[i])
+    return String(mine.at(-1))
+  }
   const repeated = seen.filter((x, i) => x === facts[i]).length
   const evidence = Math.min(0.9, (weight * (1 + repeated)) / (1 + seen.length - repeated))
   const predicted = facts[v.round - 1]
   if (predicted == null || read() >= evidence) return
-  if (v.id === 'stairs' && v.round < 5 && !seen.includes(predicted) && legal(predicted - 1))
-    return String(predicted - 1)
   if (v.id === 'bid' && v.round < 5 && repeated >= 1) {
     const price = predicted + 1
     const [a, b] = numbers(v.prompt)

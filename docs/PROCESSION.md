@@ -49,7 +49,7 @@ The earlier policy scored almost perfectly against someone who always descended.
 
 Of the 40,320 possible rival orders, 38,880 give the new player exactly half in expectation. Their first two cards are neither 1, 2 nor 8, 7, so the player keeps shuffling. Of the remaining 1,440 orders, 1,224 give the resident less than half and 216 give it more. The new player earns 49.97% head to head against the earlier Expert. The gain here is resistance to targeted play. A match against House is still very close.
 
-This comparison covers ordinary Expert games with complete public history and a draw worth half. A player in The Twelve can act on an exchanged report before the ordinary policy runs. A knockout can give unequal value to a draw. Neither is modelled here. A saved table without the earlier public reveals keeps its previous fallback.
+This comparison covers ordinary Expert games with complete public history and a draw worth half. A player in The Twelve can act on [an exchanged report](PROCESSION-NOTE.md) before the ordinary policy runs. A knockout can give unequal value to a draw. Neither is modelled here. A saved table without the earlier public reveals keeps its previous fallback.
 
 ## How to put a limit on the risk
 
