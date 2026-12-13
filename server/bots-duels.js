@@ -12,6 +12,7 @@ import { auctionBids } from './bots-sale.js'
 import { bellPolicy } from './bots-bells.js'
 import { loadstone } from './loadstone.js'
 import { valueAt } from './loadstone-book.js'
+import { procession } from './procession.js'
 import { best, choose, ids, margin, numbers, range, sum } from './bots-common.js'
 import { cardNumber, poker, trio } from '../public/scoring.js'
 import { witness, reports } from '../public/witness.js'
@@ -404,21 +405,23 @@ function bound(v, { prior, expert }) {
 function ranks(v, { prior, expert }) {
   const mine = ids(v),
     stairs = v.id === 'stairs'
+  const history = spent(prior, 1 - v.seat)
   const other = range(stairs ? 8 : 7)
     .map((j) => j + 1)
-    .filter((k) => !spent(prior, 1 - v.seat).includes(k))
+    .filter((k) => !history.includes(k))
   const limit = numbers(v.hint)[0]
-  if (expert && !stairs && prior.length === v.round - 1 && mine.length === 8 - v.round) {
-    const policy = loadstone(mine, other, margin(v), limit, valueAt)
+  if (expert && prior.length === v.round - 1 && mine.length === (stairs ? 9 : 8) - v.round) {
+    const policy = stairs
+      ? procession(mine, other, margin(v), spent(prior, v.seat), history)
+      : loadstone(mine, other, margin(v), limit, valueAt)
     if (policy) return mine[sample(policy)]
   }
-  const history = stairs && expert ? spent(prior, 1 - v.seat) : []
   const table = rankPayoffs(mine, other, margin(v), limit, expert, stairs, history)
   return mine[sample(mixture(table).policy)]
 }
 
-// House and The Procession retain their previous mixtures. The offline
-// study also uses this function to replay the earlier Loadstone Expert.
+// House and incomplete older games retain their previous mixtures.
+// The offline studies also replay the earlier Experts through this path.
 export function rankPayoffs(mine, other, edge, limit, expert, stairs = false, history = []) {
   const payoff = (a, b, t) =>
     a === b

@@ -64,7 +64,7 @@ That difference cannot establish the benefit of learning someone’s play histor
 
 ## Reproduce a comparison
 
-Use the source revision that introduced this study, with higher qualifiers advancing on tied play-offs. The option `--noPriority=1` retains that tiebreak in later revisions with a first-purchase rule. Run each command in a fresh process. The replay is synthetic. Table and seat indices in the intervention examples start at zero. Action numbers start at one. In a matched replay, `deal` is a digest of the random values consumed by the dealer.
+For the full 300-season comparison, use `516d795`, the source revision that introduced this study. It uses the earlier residents and advances higher qualifiers on tied play-offs. The option `--noPriority=1` retains that tiebreak in later revisions with a first-purchase rule. Run each command in a fresh process. The replay is synthetic. Table and seat indices in the intervention examples start at zero. Action numbers start at one. In a matched replay, `deal` is a digest of the random values consumed by the dealer.
 
 ```sh
 node --test tests/twelve-streams.test.js
@@ -75,6 +75,8 @@ node scripts/report-counts.js /tmp/twelve-full.jsonl /tmp/twelve-muted.jsonl > /
 cmp /tmp/reports.json docs/checks/twelve-reports.json
 node scripts/twelve-swarm.js --streams=legacy --seed=31 --count=3 --replay=yes
 ```
+
+On the current code, `node scripts/report-trial.js` uses the earlier Procession decision rule to recover both published examples. To replay the underlying season add `--earlierRanks=1` to the single-season command above. The flag selects only the former rank player in offline measurements. Reports still use a separate stream in matched trials. Other games and residents can also change over time.
 
 The default `--streams=legacy` preserves the prior scheduling convention and transcript format. Reproducing an older run also requires its original policies. `--policy=no-study` removes the evidence from **all** exchanged reports, retaining ordinary decision profiles and draw incentives. `--policy=silent` suppresses voluntary agreements as well. Either can change the field and future table assignments. These full-season comparisons answer a different question from muting one report at one table.
 

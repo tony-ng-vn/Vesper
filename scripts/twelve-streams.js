@@ -1,12 +1,35 @@
-// Offline, synchronous fixtures only. Keep the live playBot decision and
-// the ordinary dealer on both arms of every intervention.
+// Offline, synchronous fixtures only. Keep the same policy and the
+// ordinary dealer on both arms of every intervention.
 import assert from 'node:assert/strict'
-import { start, playBot, active } from '../server/games.js'
+import { start, playBot, active, view, play } from '../server/games.js'
+import { studyChoice } from '../server/rivals.js'
+import { ids, margin } from '../server/bots-common.js'
+import { rankPayoffs } from '../server/bots-duels.js'
+import { mixture, sample } from '../server/bots-mix.js'
 import { prepareTable } from '../server/accords.js'
 
-export function fixtureStreams(stream, seq, index, mode) {
+// The two published day-three report exercises use the earlier
+// Procession Expert. Restore only that decision, after the usual report
+// consultation. No live guest, season, save or replay carries this flag.
+function previousRanks(s, i, capture, read) {
+  if (s.id !== 'stairs') return playBot(s, i, capture, read)
+  assert.equal(s.skill, 'expert')
+  const v = view(s, i),
+    prior = s.recalled || []
+  const tip = studyChoice(v, prior, s.prepared?.[i], read)
+  if (tip != null) return play(s, i, tip, capture)
+  if (v.actions.length === 1) return play(s, i, v.actions[0].id, capture)
+  const mine = ids(v),
+    history = prior.map((row) => row[1 - i])
+  const other = [1, 2, 3, 4, 5, 6, 7, 8].filter((rank) => !history.includes(rank))
+  const table = rankPayoffs(mine, other, margin(v), 0, true, true, history)
+  return play(s, i, String(mine[sample(mixture(table).policy)]), capture)
+}
+
+export function fixtureStreams(stream, seq, index, mode, earlierRanks = false) {
   const source = stream('table', seq, index)
-  if (mode === 'legacy') return { deal: source, turn: playBot }
+  const act = earlierRanks ? previousRanks : playBot
+  if (mode === 'legacy') return { deal: source, turn: act }
   assert.equal(mode, 'matched')
   const draws = []
   const counts = new Map()
@@ -26,7 +49,7 @@ export function fixtureStreams(stream, seq, index, mode) {
     const read = () => (report ??= stream('report', ...key))()
     try {
       Math.random = stream('turn', ...key)
-      return playBot(
+      return act(
         s,
         i,
         (v, a) => {
@@ -45,9 +68,12 @@ export function fixtureStreams(stream, seq, index, mode) {
   return { deal, turn, draws }
 }
 
-export function playFixture({ t, stream, streams, index, game, ids, names }, muted = null) {
+export function playFixture(
+  { t, stream, streams, index, game, ids, names, earlierRanks },
+  muted = null,
+) {
   const saved = Math.random
-  const { deal, turn, draws } = fixtureStreams(stream, t.seq, index, streams)
+  const { deal, turn, draws } = fixtureStreams(stream, t.seq, index, streams, earlierRanks)
   try {
     Math.random = deal
     const s = start(game, names)
