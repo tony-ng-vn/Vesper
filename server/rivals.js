@@ -1,3 +1,6 @@
+import { overUnder } from './over-under.js'
+import { opening } from './opening.js'
+import { prospects } from './prospects.js'
 import { auction } from '../public/auction.js'
 import { margin, numbers } from './bots-common.js'
 
@@ -20,55 +23,50 @@ const styles = {
 }
 const profile = (name) => (Object.hasOwn(styles, name) ? styles[name] : styles.Sol)
 
-// Compare signing and staying independent against the *same* two
-// possible results. Only the split outcomes transfer anything. Prefer
-// crossing a cut to simply having more wealth once safely above it.
-export function appetite(name, mine, target, kind, standings, together, day, pairs) {
+// Compare a contract to staying independent. The forecast is shared
+// arithmetic on the public field. Only this seat supplies its own priors
+// and its own history. A bidder can estimate whether the offer would
+// help the other party, without consulting that party's actual policy.
+export function appetite(name, mine, target, kind, standings, together, day, pairs, forecast, asking) {
   const [security, loyalty, curious, share] = profile(name)
-  const at = (n) => standings.findIndex((a) => a.seed === n)
-  const me = standings[at(mine)],
-    them = standings[at(target)]
   const meetings = together.filter((n) => n === target).length
-  const strength = (n) => {
-    const p = standings[at(n)]
-    return (p.wins + p.pieces / 6 + 2) / (2 * (day - 1) + 4)
+  const familiar = (loyalty * meetings) / (meetings + 1)
+  forecast ??= prospects(standings, day, pairs)
+  const estimate = forecast(mine, target, kind)
+  if (kind === 'swap') {
+    return (
+      estimate.own * (0.13 + 0.55 * curious) +
+      estimate.external * (1.6 - share) +
+      0.13 * (share - 0.44 + familiar)
+    )
   }
-  const tie = (loyalty * meetings) / (meetings + 1)
-  const close = 1 / (1 + Math.abs(me.pieces - them.pieces))
   if (kind === 'partner') {
-    // Today's teammate is tomorrow's rival. Some value the immediate
-    // joint result more than avoiding the strongest next opponent.
-    return (strength(target) - 0.5) * (1.34 + security) + 0.15 + tie - close * 0.09
+    const interest = forecast(target, mine, kind)
+    // These differences are fractions of a qualifying place. Half a
+    // percentage point of benefit predicts a very receptive partner.
+    const odds = asking ? 0.025 + 0.975 / (1 + Math.exp(-510 * interest)) : 1
+    return (estimate + 0.03 * familiar + 0.0025 * security) * odds
   }
-  if (kind === 'swap') return share + curious * 0.65 + tie - 0.52 * close
-  const opponent = (n) => pairs.find((p) => p.includes(n)).find((k) => k !== n)
-  const chances = (n) => 0.5 + 0.68 * (strength(n) - strength(opponent(n)))
-  const p = chances(mine),
-    b = chances(target)
-  const threshold = standings[day < 4 ? 3 : 1].pieces + (day === 2 ? 5 : 3)
-  const survival = day === 5 ? standings[5].pieces + 3 : null
-  function value(points, other) {
-    const odds = (cut) => 1 / (1 + Math.exp((cut - points) * (day === 2 ? 0.46 : 1.1)))
-    const place = odds(threshold) + (survival == null ? 0 : 2 * odds(survival))
-    return place + 0.044 * points + 0.14 * odds(other)
-  }
-  const better = (x, y, shift) =>
-    value(me.pieces + x + shift, them.pieces + y - shift) - value(me.pieces + x, them.pieces + y)
-  return (
-    p * (1 - b) * better(6, 0, -2) +
-    (1 - p) * b * better(0, 6, 2) +
-    0.092 * security +
-    0.14 * tie -
-    0.016
-  )
+  const { gain, cost } = estimate
+  if (gain <= 1e-9) return -1
+  const risk = 0.2 * security + 0.18 * familiar - (asking ? 0.06 : 0)
+  const benefit = gain * (1 + risk) - cost * (1 - risk)
+  if (!asking || benefit <= 0) return benefit
+  const peer = forecast(target, mine, kind)
+  const reception = (peer.gain - peer.cost) / (0.001 + peer.gain + peer.cost)
+  return benefit * (0.04 + 0.96 / (1 + Math.exp(-10 * reception)))
 }
 
 // An exchanged report can be obsolete. Discount it as the guest's actual
 // revealed plays diverge. Expert endgame solvers retain the last word.
 export function studyChoice(v, prior, plan) {
-  if (!plan || plan.game !== v.id || !plan.facts.length || v.names.length !== 2) return
-  const { facts, name } = plan
+  if (!plan || plan.game !== v.id) return
+  if (v.id === 'crown') return opening(v, prior, profile(plan.name))
+  if (v.names.length !== 2) return
+  const { facts = [], name } = plan
   const weight = profile(name)[2]
+  if (v.id === 'small') return overUnder(v, prior, facts, weight)
+  if (!facts.length) return
   const rival = 1 - v.seat
   const legal = (n) => v.actions.some((a) => a.id === String(n))
   if (v.id === 'claim') {
@@ -97,11 +95,6 @@ export function studyChoice(v, prior, plan) {
   if (predicted == null || Math.random() >= evidence) return
   if (v.id === 'stairs' && v.round < 5 && !seen.includes(predicted) && legal(predicted - 1))
     return String(predicted - 1)
-  if (v.id === 'small' && !seen.includes(predicted) && predicted !== v.dealer) {
-    // Lock the dealer when possible, adjusting the direction of the guess.
-    const id = 2 * v.dealer + Number(predicted > v.dealer)
-    if (legal(id)) return String(id)
-  }
   if (v.id === 'bid' && v.round < 5 && repeated >= 1) {
     const price = predicted + 1
     const [a, b] = numbers(v.prompt)
