@@ -281,6 +281,7 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
       match: m
         ? {
             ...seatView(m, m.ids.indexOf(p.id)),
+            ...(m.twelve ? { twelve: m.twelve } : {}),
             ...(m.study ? { study: studyView(m) } : {}),
             ...(scout?.game === m.s.id ? { scout } : {}),
             // Seat order survives both perspectives and repeat names. Existing
@@ -481,7 +482,18 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
       if (notify) refresh(m.ids)
       return
     }
+    const t = seasons[m.season]
     const row = completeRecord(key, m, users)
+    // Private history outlives the last season book. Bind the public
+    // stage before resolveStage advances it. No other seat or season ID.
+    if (t?.draw) {
+      const { stage, leg } = t.draw
+      m.twelve = row.header.twelve = {
+        edition: t.config.edition,
+        stage,
+        ...(stage === 'heat' ? { day: t.day } : stage === 'final' ? { leg } : {}),
+      }
+    }
     if (vault) {
       for (const id of row.owners)
         if (id) {
@@ -490,8 +502,7 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
           sendReview(id, review)
         }
     } else completed.push(row)
-    let t = seasons[m.season],
-      s = m.s
+    const s = m.s
     for (let [i, id] of m.ids.entries()) {
       let p = users[id]
       if (!p) continue

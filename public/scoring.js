@@ -8,6 +8,31 @@ export function crownWinner(ranks, ash) {
   return leader(ranks.map((n) => Number(n) * (ash ? -1 : 1)))
 }
 
+// A shared lead draws the table. Each guest still has a place, and
+// two guests sharing first leave the next guest in third.
+const places = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth']
+export function crownRank(score, seat) {
+  if (
+    !Array.isArray(score) ||
+    score.length < 3 ||
+    score.length > places.length ||
+    !Number.isInteger(seat) ||
+    seat < 0 ||
+    seat >= score.length
+  )
+    return
+  let rank = 1,
+    equal = 0
+  for (const points of score) {
+    if (!Number.isSafeInteger(points) || points < 0) return
+    if (points > score[seat]) rank++
+    if (points === score[seat]) equal++
+  }
+  const place = places[rank - 1]
+  const tied = equal > 1
+  return { rank, tied, label: tied ? 'Tied for ' + place.toLowerCase() : place + ' place' }
+}
+
 // The sound cue and the training record describe the same table outcome.
 // Cooperative games use winner 0 for a shared success. Constellation
 // still counts the steps taken by each partner separately.
