@@ -186,7 +186,7 @@ Alternate claiming numbered tiles for their value. Under the house rule the seco
 
 Duel · Strategy · `stack`
 
-Connect four visible stones on a 5 × 5 board. You can cover an enemy stone, up to a height of three. Numbers show stack height. Diagonals count. No moves left means a draw.
+Connect four visible stones in a row on a 5 × 5 board. Diagonals count. Place a stone on an empty square or cover a rival stone. A new second layer is protected for one reply. A third layer locks that square for good. Numbers show height. Scores show the longest line so far. With no legal move, the game draws.
 
 ### Pilgrim’s Path
 

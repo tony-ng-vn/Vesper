@@ -3148,6 +3148,14 @@ body:not(.still):has(#modal .regalia:not(.from-chair)) #view {
     0 5px #4d331b,
     0 7px 4px #3b1d0aad;
 }
+.inlaid .grid.lineGame .cell.guarded {
+  background: #1f514f;
+  box-shadow: inset 0 0 0 2px #173531;
+}
+.inlaid .grid.lineGame .cell.guarded .stone {
+  outline: 2px solid #ffe1a3;
+  outline-offset: 2px;
+}
 .inlaid .grid.lineGame .cell[data-height='3'] .stone {
   transform: translateY(-7%);
   box-shadow:

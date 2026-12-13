@@ -333,6 +333,11 @@ function board(grid, m, actionFace, previous) {
         el.replaceChildren(top)
         el.dataset.height = text[1]
         name = (text[0] === '○' ? 'Ivory' : 'Dark') + ' stack of ' + text[1]
+        if (text[1] === '3') name += ', locked'
+        if (!m.over && m.stackGuard && entry.lit && text[1] === '2') {
+          el.classList.add('guarded')
+          name += ', protected for one reply'
+        }
       }
       if (id === 'blind' && /[◆✦✤✧]/.test(text)) el.classList.add('sigil')
     }
@@ -966,6 +971,7 @@ function dealer(root, felt, m, actionFace) {
       if (id === 'walls' && m.wallCredit)
         tip = 'The highest free neighbour scores for your rival.'
       if (id === 'formula' && m.turn !== -1) tip = 'Work left to right. Bank after three digits.'
+      if (id === 'stack' && m.stackGuard) tip = 'A second layer is safe for one reply. A third locks it.'
       if (id === 'sow' && m.harvestPick)
         tip = 'Take the last pit. Lower score opens next round. Swap starters on ties.'
       const note = part('div', 'dealer-note', tip)

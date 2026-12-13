@@ -1,3 +1,4 @@
+import { stackOptions } from './high-ground.js'
 // Spatial tactics and route proofs. A board tip receives no future
 // state or opposing hand, even for a masked or cooperative position.
 import { cellName as square } from './patterns.js'
@@ -60,33 +61,42 @@ function lines(id, b, k, seat, history, complete) {
     return square(finish, n) + ' would have completed a line of ' + goal + ' immediately.'
 
   if (id === 'stack') {
-    // A block at height one or two may itself be covered to win. Rebuild
-    // the opponent's legal targets after each defence, including our tops.
-    const reply = (j) => {
-      const before = board[j]
-      board[j] = seat
-      const target = board.findIndex(
-        (p, t) => p !== 1 - seat && +(b.cells[t][1] || 0) + (j === t ? 1 : 0) < 3 && win(t, 1 - seat),
-      )
-      board[j] = before
-      return target
-    }
-    const q = reply(k)
-    if (q >= 0) {
-      const block = legal.find((j) => reply(j) < 0)
+    const options = stackOptions(b.cells, seat, legal, b.stackGuard)
+    const chosen = options.find((move) => move.k === k)
+    if (!chosen) return ''
+    const q = chosen.loss
+    if (q != null) {
+      const block = options.find((move) => move.loss == null)
       const way = (q === k || b.cells[q] ? 'covering ' : 'playing ') + square(q, n)
       return (
         'Your rival could win by ' +
         way +
         '. ' +
-        (block != null
-          ? square(block, n) + ' would have stopped every immediate win.'
+        (block
+          ? square(block.k, n) + ' would have stopped every immediate win.'
           : 'Every legal move left a winning reply.')
       )
     }
-    return b.cells[k]
-      ? 'Covering ' + square(k, n) + ' raises this stack to ' + (+b.cells[k][1] + 1) + ' of 3.'
-      : 'A new stack can still be covered twice.'
+    const forced = chosen.forced ? chosen : options.find((move) => move.forced)
+    if (forced) {
+      const cell = square(forced.k, n)
+      const guard = b.stackGuard && b.cells[forced.k][1] === '1'
+      const intro = guard
+        ? 'Covering ' + cell + ' protects it for one reply.'
+        : 'Consider ' + cell + '.'
+      return (
+        intro +
+        ' After any of the ' +
+        forced.forced +
+        ' replies, you could complete four on your next turn.'
+      )
+    }
+    if (!b.cells[k]) return 'A new stack can still be covered twice.'
+    if (!b.stackGuard)
+      return 'Covering ' + square(k, n) + ' raises this stack to ' + (+b.cells[k][1] + 1) + ' of 3.'
+    const status =
+      b.cells[k][1] === '1' ? '2. It is safe for one reply.' : '3. That square is yours for good.'
+    return 'Covering ' + square(k, n) + ' raises this stack to ' + status
   }
   const threats = legal.filter((j) => win(j, 1 - seat))
   if (threats.length > 1)
