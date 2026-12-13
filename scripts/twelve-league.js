@@ -28,7 +28,10 @@ const seed = Number(args.seed || 1)
 const mode = args.mode || 'mixed'
 const only = args.only || 'full'
 assert(['mixed', 'visitor', 'initiative'].includes(mode))
-assert(['desk', 'opening', 'full'].includes(only))
+assert(['desk', 'opening', 'full', 'opal'].includes(only))
+assert(!args.edition || [1, 2, 3].includes(+args.edition))
+assert(!args.noOpal || only !== 'opal')
+const opal = {}
 assert(seed > 0 && Number.isSafeInteger(seed) && Number.isSafeInteger(count) && count > 0)
 const digest = createHash('sha256')
 const seat = Number(args.book)
@@ -105,7 +108,7 @@ function volunteer(t, guest, record) {
   }
 }
 function season(k, variant) {
-  const edition = 1 + ((k - 1) % 3)
+  const edition = +args.edition || 1 + ((k - 1) % 3)
   const random = (...keys) => keyed(['twelve-league.2', k, edition, ...keys])
   Math.random = random('roster')
   const visitor = mode !== 'mixed'
@@ -149,7 +152,9 @@ function season(k, variant) {
       Math.random = random('desk', t.seq)
       const proposals = new Map()
       const evaluate = (name, n, ...rest) => {
-        const value = (only !== 'opening' && actor(n) ? appetite : before.appetite)(name, n, ...rest)
+        const value = (
+          only === 'opal' || (only !== 'opening' && actor(n)) ? appetite : before.appetite
+        )(name, n, ...rest)
         // A resident independently asks for the first highest positive
         // offer. Keep aggregate ranks even when the proposal fails.
         const [to, kind, board, history, , , , asking] = rest
@@ -208,6 +213,8 @@ function season(k, variant) {
         players.map((p) => p.name),
       )
       prepareTable(t, { s, ids })
+      if (args.noOpal && game === 'gems')
+        for (const plan of s.prepared || []) if (plan) delete plan.draw
       const moves = []
       for (let tick = 0; !s.over; tick++) {
         assert(tick < 700)
@@ -218,7 +225,16 @@ function season(k, variant) {
           let move
           if (p === guest && mode === 'visitor' && t.seq === 1 && args.probe !== 'expert')
             move = sorted(view(s, i))
-          else if (actor(p.seed) && only !== 'desk' && (t.seq === 1 || only !== 'opening'))
+          else if (only === 'opal' && game === 'gems' && p.resident && !actor(p.seed)) {
+            // Same resident, same delivered notes, pre-Opal table policy.
+            const prepared = s.prepared.map((plan, k) =>
+              k === i ? { ...plan, draw: undefined } : plan,
+            )
+            move = bot({ ...s, prepared }, i)
+          } else if (
+            only === 'opal' ||
+            (actor(p.seed) && only !== 'desk' && (t.seq === 1 || only !== 'opening'))
+          )
             move = bot(s, i)
           else {
             const v = view(s, i)
@@ -227,11 +243,57 @@ function season(k, variant) {
               (report && before.studyChoice(v, s.recalled || [], report)) ??
               decide(v, 'expert', s.recalled)
           }
+          if (only === 'opal' && game === 'gems' && s.round === 1 && actor(p.seed)) {
+            const plan = s.prepared[i]
+            const counter = {
+              ...s,
+              prepared: s.prepared.map((entry, k) => (k === i ? { ...entry, draw: 0 } : entry)),
+            }
+            Math.random = random('move', t.seq, j, p.seed)
+            const neutral = bot(counter, i)
+            const phase = t.phase === 'main' ? 'day' + t.day : t.phase
+            const info = (opal[phase + ':' + plan.draw] ??= {})
+            add(info, 'openings')
+            add(info, 'different', Number(move !== neutral))
+            add(info, 'bidTotal', +move)
+            log('forecast', t.seq, p.seed, plan.draw, move, neutral)
+          }
           const rev = s.rev
           Math.random = deal
           assert(play(s, i, move), game + ' rejected ' + move)
           moves.push([i, move])
           if (s.rev !== rev && s.turn === -1) break
+        }
+      }
+      if (only === 'opal' && game === 'gems') {
+        const picks = players.map((p) => actor(p.seed))
+        const group = visitor
+          ? players.includes(guest)
+            ? 'guest-' + variant
+            : 'eleven-' + variant
+          : picks[0] !== picks[1]
+            ? 'cross'
+            : picks[0]
+              ? 'new'
+              : 'historical'
+        const key = group + ':' + t.phase
+        const metric = (opal[key] ??= {})
+        add(metric, 'tables')
+        add(metric, 'draws', +(s.winner === -1))
+        add(metric, 'empty', +s.money.every((a) => a === 18))
+        const focal = visitor ? players.indexOf(guest) : picks.indexOf(1)
+        if (focal >= 0 && (group === 'cross' || players.includes(guest))) {
+          add(metric, 'wins', +(s.winner === focal))
+          if (t.phase !== 'main') {
+            const beneficiary =
+              s.prepared[focal]?.draw === 1 || (visitor && s.prepared[1 - focal]?.draw === -1)
+            add(metric, beneficiary ? 'protected' : 'needed')
+            add(
+              metric,
+              beneficiary ? 'protectedWin' : 'neededWin',
+              Number(s.winner === focal || (beneficiary && s.winner === -1)),
+            )
+          }
         }
       }
       if (t.seq === 1)
@@ -369,6 +431,7 @@ if (!args.book)
       mode,
       only,
       summary,
+      ...(only === 'opal' ? { opal } : {}),
       deltas,
       examples,
       partnerships,

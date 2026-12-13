@@ -116,7 +116,7 @@ Across all editions, 31.05% of historical entries and 35.62% of revised entries 
 
 ## Reproduction
 
-Use Node 24 and the named game revisions with this policy patch. Later rule or solver changes can alter outcomes. All data here come from synthetic entrants. `--trace=yes` prints the full synthetic decision log followed by the summary. `--book` emits exactly one participant's season book including their own desk notes and reports. The books contain no match handles. The initial three league runs and the table probes use `6f91f26`. The initiative comparison, search, partner audit and four books use `e97ffd2` with the same resident patch.
+Use Node 24 and the named game revisions with this policy patch. After the [Opal Exchange update](OPAL.md), add `--noOpal=1` to the league commands to reproduce these earlier choices. Later rule or solver changes can alter outcomes. All data here come from synthetic entrants. `--trace=yes` prints the full synthetic decision log followed by the summary. `--book` emits exactly one participant's season book including their own desk notes and reports. The books contain no match handles. The initial three league runs and the table probes use `6f91f26`. The initiative comparison, search, partner audit and four books use `e97ffd2` with the same resident patch.
 
 ```sh
 node scripts/twelve-league.js --mode=mixed --seed=817001 --count=2400
