@@ -25,6 +25,15 @@ export function crownTable(
     ash = m.strip[m.round - 1].text.startsWith('♨')
   const rival = 1 - i
   const who = (p) => (p === i ? 'You' : esc(m.names[p]))
+  const r = m.reveal
+  function lastCard(p) {
+    // A burnt prize still exposes every seal. Before the first reveal
+    // reserve a blank slot so the names and scores stay in place.
+    if (!r) return '<em class="last-card" aria-hidden="true"></em>'
+    const rank = esc(r.ranks[p])
+    const label = 'Round ' + r.round + ' · played ' + rank
+    return '<em class="last-card" role="img" aria-label="' + label + '" title="' + label + '">' + rank + '</em>'
+  }
   const score = (p) =>
     '<div class="royal-seat ' +
     (i === p ? 'mine-seat' : '') +
@@ -33,7 +42,9 @@ export function crownTable(
     (group ? '<small class="seat-number" aria-label="Seat ' + (p + 1) + '">#' + (p + 1) + '</small>' : '') +
     '<span title="' + who(p) + '">' +
     who(p) +
-    '</span><strong>' +
+    '</span>' +
+    (group ? lastCard(p) : '') +
+    '<strong>' +
     m.score[p] +
     '</strong></div>'
   const scores = group ? m.names.map((_, p) => score(p)).join('') : score(i) + score(rival)
@@ -79,6 +90,8 @@ export function crownTable(
   const title =
     group && m.over ? (m.winner < 0 ? 'Draw' : m.winner === i ? 'Victory' : 'Defeat') : heading
   const rule = ash ? 'Lowest card wins' : 'Highest card wins'
+  const shared = group && m.winner === -1 && m.score.some((points) => points > m.score[i])
+  const result = shared ? 'Rivals tied for first' : 'Final score'
   const hero =
     '<div class="royal-focus ' +
     (ash ? 'embers' : '') +
@@ -99,10 +112,9 @@ export function crownTable(
             ? 'Time expired'
             : group && m.winner >= 0 && m.winner !== i
               ? who(m.winner) + ' wins'
-              : 'Final score'
+              : result
       : rule) +
     '</div></div>'
-  const r = m.reveal
   let recap = ''
   if (r) {
     const played = (seat) =>
@@ -218,6 +230,7 @@ export function crownTable(
       '<div class="rules royal-rules"><small>How to play</small><h3>Crown &amp; Ash</h3>' +
       '<p>Seal one of your cards each round. The highest rank wins a crown and the lowest wins ash. A tie at the winning rank burns the prize.</p>' +
       '<p>Each rank can be used once. The prize order is visible. Most points after seven rounds wins.</p>' +
+      (group ? '<p>The card beside each score shows the last rank played. A tie for first draws the table. Your season settles pieces separately.</p>' : '') +
       '<p>Hold a card to inspect it. Slide it sideways to rearrange your hand. With the keyboard, lift with ↑, move with ← or →, and put it down with ↓. Click, tap or press Enter to seal.</p>' +
       actions(learn(m.id), button('Back to game', 'rules', '', 'primary')) +
       '<b id="timer"></b></div>'

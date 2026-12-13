@@ -201,6 +201,16 @@ for (const ties of [true, false]) {
   add(s, ties ? 'tied' : 'opponent', 1)
   if (!ties) add(s, 'legacy', 1, { key: 'restored-dice', trios: undefined })
 }
+{
+  const saved = seed
+  const s = start('crown', ['Iris', 'Juno', 'Mara', 'Edda'])
+  seed = saved
+  s.pots = [3, -4, 5, -2, 2, 1, 4]
+  for (const [i, card] of [3, 6, 2, 6].entries()) assert.ok(play(s, i, String(card)))
+  assert.equal(s.reveal.winner, -1)
+  assert.ok(play(s, 2, '7'))
+  add(s, 'burned', 1)
+}
 // Exercise a ten on a multi-index traditional face and at every position size.
 for (const id of ['river', 'memory']) {
   const s = start(id, ['Alexandra', 'Montgomery'])
@@ -272,6 +282,21 @@ await page.route('**/main.js', async (route) => {
         if (mark.clientWidth && parseFloat(getComputedStyle(mark).fontSize)<11.9) record('small suit')
       const seats = all('.royal-seat .seat-number')
       if (m.names.length>2 && seats.length!==m.names.length) record('seat labels')
+      if (m.names.length>2) {
+        const below = m.winner===-1 && m.score.some(x=>x>m.score[m.seat])
+        if (below && !root.querySelector('.royal-condition')?.textContent.includes('Rivals tied for first'))
+          record('draw without placing')
+        const shown = all('.royal-seat .last-card')
+        if (shown.length!==m.names.length) record('missing reveal')
+        for (const [i,node] of shown.entries()) {
+          const card=node.textContent
+          if (card!==String(m.reveal?.ranks[i] ?? '')) record('wrong last card',i)
+          if (card) {
+            const a=r(node), b=r(node.nextElementSibling)
+            if (!a.width || a.right>b.left || node.scrollWidth>node.clientWidth+1) record('covered last card',i)
+          }
+        }
+      }
       for (const [i, prize] of all('.prize').entries()) {
         const winner = m.awards?.[i+1] ?? (m.reveal?.round === i+1 ? m.reveal.winner : undefined)
         const expected = winner === -1 ? 'burned' : winner === m.seat ? 'own' : winner != null ? 'other' : ''

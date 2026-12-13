@@ -188,8 +188,10 @@ function finalPairLesson(record, event) {
   const lead = `Seal ${a.rank} first`
   if (a.wins === ways)
     return `${lead} to lock in first place outright. Starting with ${b.rank} lets a rival catch you.`
-  if (a.top === ways && b.top < ways && record.mode === 'season' && before.score.length > 2)
-    return `${lead} to secure the two-piece bonus, even on a shared lead. Starting with ${b.rank} puts it at risk.`
+  // Survival and The Twelve pay a shared lead differently. Older records
+  // identify both as season play, so explain the rank that is certain.
+  if (a.top === ways && b.top < ways && before.score.length > 2)
+    return `${lead} to guarantee at least a share of first place. You win outright in ${a.wins} of ${ways} possible rival orders.`
   if (!a.low && b.low)
     return `${lead} to avoid last place against every rival order. Starting with ${b.rank} leaves a way to finish last.`
   const [field, label] =

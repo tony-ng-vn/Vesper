@@ -493,6 +493,19 @@ body:not(.still):has(#modal .regalia:not(.from-chair)) #view {
 .royal-scores.many span:after {
   display: none;
 }
+.royal-scores.many .last-card {
+  margin-left: auto;
+  flex: none;
+  min-width: 1.08em;
+  background: linear-gradient(120deg, #fff4db, #eac68c);
+  border-radius: 2px;
+  color: #322415;
+  text-shadow: none;
+  font: 600 clamp(12px, 2.1cqh, 19px)/1.2 VesperSerif, serif;
+}
+.royal-scores.many .last-card:empty {
+  visibility: hidden;
+}
 @media (max-aspect-ratio: 5/4) {
   #modal .regalia {
     width: 96vw;
