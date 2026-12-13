@@ -504,7 +504,7 @@ export function tableLesson(game, b, id, i, after, previous, complete, round) {
       if (first)
         return (
           firm +
-          ' paid nine. This was the first look at prices that will return on day ' +
+          ' was quoted at nine. It pays nine alone or four each when shared. These prices return on day ' +
           (round + 3) +
           '.'
         )
