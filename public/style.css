@@ -10,6 +10,37 @@
   font-family: Plex;
   src: url(/fonts/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2);
 }
+/* Tables use these faces even when the lesson player is never opened. */
+@font-face {
+  font-family: VesperSerif;
+  src: url(/lessons/art/source-serif-4-latin-400-normal.woff2);
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: VesperSerif;
+  src: url(/lessons/art/source-serif-4-latin-600-normal.woff2);
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: VesperSerif;
+  src: url(/lessons/art/source-serif-4-latin-700-normal.woff2);
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: VesperUI;
+  src: url(/lessons/art/inter-latin-400-normal.woff2);
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: VesperUI;
+  src: url(/lessons/art/inter-latin-600-normal.woff2);
+  font-weight: 600;
+  font-display: swap;
+}
 :root {
   color-scheme: dark;
   --gold: #efce8b;
@@ -537,6 +568,25 @@ kbd:last-of-type,
 }
 .panel > * {
   flex-shrink: 0;
+}
+dialog.lesson-wait {
+  position: fixed;
+  color: var(--cream);
+  gap: clamp(8px, 2.2dvh, 17px);
+  padding-block: clamp(12px, 4dvh, 36px);
+}
+.lesson-wait .lesson-rules {
+  flex-shrink: 1;
+  overflow: auto;
+  scrollbar-width: thin;
+  outline-color: var(--gold);
+  outline-offset: 3px;
+}
+dialog.lesson-wait:not([open]) {
+  display: none;
+}
+dialog.lesson-wait::backdrop {
+  background: #080609db;
 }
 .panel > small {
   margin: 3px 30px 0 0;

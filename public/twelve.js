@@ -1,4 +1,4 @@
-import { chapters, residents } from './plan.js'
+import { chapters, residents, stageName } from './plan.js'
 import { editions, rankSeats, settleHeat } from './programme.js'
 import { tableImage } from './tabletop.js'
 
@@ -23,15 +23,6 @@ const stakes = {
 const opalCut =
   'In the Opal Exchange play-off, a draw sends the first buyer through. If no jewel sells, the higher qualifier advances.'
 const tiebreak = 'Most pieces first. Ties go to more individual heat wins, then the lower seed.'
-const stageName = (s) =>
-  ({
-    heat: 'Day ' + Number(s.day),
-    playin: 'Play-in',
-    playoff: 'Play-off',
-    semi: 'Semi-final',
-    final: 'Final · Game ' + Number(s.leg),
-    complete: 'Champion',
-  })[s.stage]
 const order = (members) => [...members].sort(rankSeats)
 const badge = (n) => String(n).padStart(2, '0')
 const inPair = (pairs, seed) => pairs.find((p) => p.includes(seed)) || []
@@ -309,7 +300,7 @@ export function programme({
   // The only book behind a practice decision is a fixed synthetic season.
   // It never goes to the server or replaces a guest’s own saved chronicle.
   async function practice(ordinal) {
-    if (![0, 1, 2, 3].includes(ordinal)) return
+    if (![0, 1, 2, 3, 4].includes(ordinal)) return
     const request = ++attempt
     let current = sheet
     const owner = getState().me.id
@@ -325,10 +316,15 @@ export function programme({
           )
           .join('') +
         pressed('Read a report', 'twelveTry', 2, ordinal) +
-        pressed('Juno’s bid', 'twelveTry', 3, ordinal)
-      if (ordinal === 2 || ordinal === 3) {
+        pressed('Juno’s bid', 'twelveTry', 3, ordinal) +
+        pressed('Crown', 'twelveTry', 4, ordinal)
+      if (ordinal >= 2) {
         const { exercise } =
-          ordinal === 2 ? await import('./report-hand.js') : await import('./juno-bid.js')
+          ordinal === 2
+            ? await import('./report-hand.js')
+            : ordinal === 3
+              ? await import('./juno-bid.js')
+              : await import('./crown-choice.js')
         if (!stillHere()) return
         return exercise({
           button,
@@ -355,7 +351,7 @@ export function programme({
               if (stillHere()) return choose(value)
             }
             sheet.page
-              .querySelector('[data-report-result], [data-bid-result]')
+              .querySelector('[data-report-result], [data-bid-result], [data-crown-result]')
               ?.focus({ preventScroll: true })
           },
         })

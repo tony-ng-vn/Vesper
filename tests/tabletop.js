@@ -490,7 +490,8 @@ await page.route('**/main.js', async (route) => {
     }
     if(m.play && root.classList.contains('inlaid')){
       const bottom=root.querySelector('.seatBottom button')
-      if(bottom && r(bottom).bottom>innerHeight+.5)record('scroll to menu',Math.round(r(bottom).bottom-innerHeight))
+      const limit=Math.min(innerHeight,r(root).bottom)
+      if(bottom && r(bottom).bottom>limit+.5)record('scroll to menu',Math.round(r(bottom).bottom-limit))
       if(acts.concat(slots).some(a=>Math.min(r(a).width,r(a).height)<23.9))record('small target')
       if(innerWidth===390&&innerHeight===844&&!['five','blind','seven'].includes(m.id)
         &&acts.concat(slots).some(a=>Math.min(r(a).width,r(a).height)<43.9))record('phone touch target')
@@ -507,6 +508,8 @@ await page.route('**/main.js', async (route) => {
       }
     }
     for(const left of all('.score>.rival,.royal-seat')){
+       const name=left.querySelector(':scope.piece-score > span')
+       if(name && r(name).width>r(left).width+1)record('name outside seat')
        for(const right of all('.hint,.instrument,.royal-focus h3,.royal-condition,.hand,.cell:not(.void),.chip,.grid .axis,.grid .sum-mark,.strip .shared-card,.throw-row,.stock-tray')){
          const a=r(left),b=r(right)
          if(Math.min(a.right,b.right)>Math.max(a.left,b.left)+1 && Math.min(a.bottom,b.bottom)>Math.max(a.top,b.top)+1){
@@ -531,6 +534,8 @@ try {
         [390, 844],
         [320, 568],
         [568, 320],
+        [520, 460], // A split window between portrait and widescreen controls.
+        [390, 375], // Keep the footer reachable and the score beside the board.
         [844, 390],
         [768, 1024],
         [1024, 620],

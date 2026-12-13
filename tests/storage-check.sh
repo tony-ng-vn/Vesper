@@ -10,8 +10,8 @@ if [[ ! -x "$bin/initdb" || ! -x "$bin/pg_ctl" ]]; then
 fi
 mode=${1:-checks}
 case "$mode" in
-  rooms|soak|hosted|checks|twelve|profile) ;;
-  *) echo 'Choose rooms, hosted, soak, twelve, profile or checks.' >&2; exit 1 ;;
+  rooms|soak|hosted|checks|twelve|profile|meter) ;;
+  *) echo 'Choose rooms, hosted, soak, twelve, profile, meter or checks.' >&2; exit 1 ;;
 esac
 if (( $# )); then shift; fi
 unset DATABASE_URL TEST_DATABASE_URL PGHOST PGPORT PGUSER PGDATABASE PGDATA PGPASSWORD PGSERVICE PGSERVICEFILE STORAGE_SQLITE
@@ -26,7 +26,11 @@ cleanup() {
 trap cleanup EXIT
 mkdir "$base/temp"
 "$bin/initdb" --username=bench --encoding=UTF8 --locale=C -D "$base/db" --auth-local=trust --auth-host=reject >/dev/null
-"$bin/pg_ctl" -D "$base/db" -l "$base/log" -o "-h '' -k $base -p 3181" -w start >&2
+options="-h '' -k $base -p 3181"
+if [[ "$mode" == meter ]]; then
+  options+=" -c min_wal_size=32MB -c max_wal_size=128MB"
+fi
+"$bin/pg_ctl" -D "$base/db" -l "$base/log" -o "$options" -w start >&2
 export TMPDIR="$base/temp" VESPER_SAVE="$base/temp/save.sqlite" VESPER_PREVIEW=0
 export TEST_DATABASE_URL="postgresql://bench@localhost:3181/postgres?host=$base"
 if [[ "$mode" == checks ]]; then
@@ -38,6 +42,25 @@ elif [[ "$mode" == hosted ]]; then
   node tests/hosted-sockets.js "$@"
 elif [[ "$mode" == twelve ]]; then
   VESPER_TWELVE_PG=1 node --test tests/twelve-workers.test.js
+elif [[ "$mode" == meter ]]; then
+  unset STORAGE_NO_PROBE IDLE
+  export STORAGE_PROFILE=1 STORAGE_PG_WORKERS=2 REPEAT=1 STRICT=1 STORAGE_METER=1
+  export GUESTS=100 SEASONS=8 PACK=0 WARM=0 VESPER_PG_WAKE=0
+  export STORAGE_VISIT=${1:-smoke}
+  TICKS=$(getconf CLK_TCK)
+  export TICKS
+  case "$STORAGE_VISIT" in
+    smoke) GUESTS=12 SEASONS=1 WARM=1 PACK=1 node bench/season-party.mjs ;;
+    fresh) node bench/season-party.mjs ;;
+    inline) WARM=1 node bench/season-party.mjs ;;
+    shared) WARM=1 PACK=1 node bench/season-party.mjs ;;
+    shared-wake) WARM=1 PACK=1 VESPER_PG_WAKE=1 node bench/season-party.mjs ;;
+    quiet) IDLE=1 BURST=10 GAP=320 RESIDENCE=11000 node bench/storage-leases.mjs ;;
+    direct) IDLE=1 ATTEMPTS=64 node bench/storage-whispers.mjs ;;
+    wake) IDLE=1 ATTEMPTS=64 VESPER_PG_WAKE=1 node bench/storage-whispers.mjs ;;
+    walk) IDLE=1 STEPS=24 node bench/storage-floor.mjs ;;
+    *) echo 'Unknown storage visit.' >&2; exit 2 ;;
+  esac
 elif [[ "$mode" == profile ]]; then
   STORAGE_PROFILE=1 STORAGE_PG_WORKERS=2 REPEAT=1 node bench/season-party.mjs
 else

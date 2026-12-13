@@ -43,6 +43,8 @@ import {
 } from './view.js'
 import {
   address,
+  seasonTitle,
+  seasonTableTitle,
   setting,
   sight,
   residents,
@@ -947,18 +949,92 @@ const seats = (g) => (g.solo ? '1 player' : g.coop ? '2 players · Cooperative' 
 const seating = (n, total) =>
   n + ' of ' + total + ' seated · ' + (total - n) + ' ' + (total - n === 1 ? 'seat' : 'seats') + ' open'
 const learn = (id) => button(icon('play') + ' Watch how to play', 'watch', id, 'learn')
-const player = new window.VesperFilm()
-const film = player.dialog
-film.addEventListener('close', acousticState)
+// Load the optional film only on demand. Its classic script also runs in
+// the offline gallery and resolves media relative to document.currentScript.
+let player, loadingFilm
+let filmFailures = 0
+let film = document.createElement('dialog')
+film.addEventListener('keydown', (e) => {
+  if (e.repeat && e.key === 'Enter') e.preventDefault()
+})
+film.addEventListener('close', function () {
+  if (!this.open) this.remove()
+  acousticState()
+})
+function loadFilm() {
+  if (loadingFilm) return loadingFilm
+  // Removing a timed-out script need not cancel its download. A retry
+  // must be able to finish while the original request is still stuck.
+  const query = filmFailures ? '?retry=' + filmFailures : ''
+  const script = document.createElement('script')
+  script.src = '/lessons/player.js' + query
+  const style = document.createElement('link')
+  style.rel = 'stylesheet'
+  style.href = '/lessons/player.css' + query
+  let timer
+  loadingFilm = new Promise((resolve, reject) => {
+    timer = setTimeout(reject, 12000)
+    let waiting = 2
+    script.onload = style.onload = () => {
+      if (--waiting === 0) resolve()
+    }
+    script.onerror = style.onerror = reject
+    document.head.append(style, script)
+  })
+    .then(() => new window.VesperFilm())
+    .catch(() => {
+      script.remove()
+      style.remove()
+      filmFailures++
+      loadingFilm = null
+    })
+    .finally(() => clearTimeout(timer))
+  return loadingFilm
+}
 function watch(id) {
   if (!Object.hasOwn(games, id) || film.open) return
   stop()
   dialogue.stop()
   soundscape?.setEnabled(false)
-  player.show(games[id], {
-    muted: !!settings.muted,
-    clock: !!(data.match?.deadline || data.match?.expires) && !data.match.over,
-  })
+  const game = games[id]
+  const clock = !!(data.match?.deadline || data.match?.expires) && !data.match.over
+  const play = () => player.show(game, { muted: !!settings.muted, clock })
+  if (player) return play()
+
+  const guide = film
+  guide.className = 'panel lesson-wait'
+  guide.setAttribute('aria-label', 'How to play ' + game.name)
+  guide.innerHTML =
+    '<small>How to play</small><h3>' + esc(game.name) + '</h3>' +
+    (clock ? '<div class="filmhead"><p>Turn clock running</p></div>' : '') +
+    '<p class="lesson-rules" tabindex="0">' + esc(game.rules) + '</p><p role="status"></p>' +
+    actions(button('Back', 'stopFilm'), '<button class="btn primary" hidden>Retry film</button>')
+  const retry = guide.querySelector('.primary')
+  const message = guide.querySelector('[role=status]')
+  async function request() {
+    retry.hidden = true
+    message.textContent = 'Loading film…'
+    const ready = await loadFilm()
+    // Escape, a new match or a result can dismiss this request. Another
+    // game's guide may already be using the same dialog.
+    if (!guide.open || !retry.isConnected) return
+    if (!ready) {
+      message.textContent = 'Film unavailable.'
+      retry.hidden = false
+      retry.focus()
+      return
+    }
+    guide.close()
+    guide.remove()
+    player = ready
+    film = player.dialog
+    film.addEventListener('close', acousticState)
+    play()
+  }
+  retry.onclick = request
+  document.body.append(guide)
+  guide.showModal()
+  request()
 }
 function portrait(id) {
   if (id === 'scale') return 'balance'
@@ -1612,9 +1688,6 @@ function lobby() {
   )
   inviteList()
 }
-function seasonTitle(config) {
-  return config?.edition ? 'The Twelve · ' + ['I', 'II', 'III'][config.edition - 1] : 'Survival'
-}
 
 // The larger programme and its styles only travel to guests using it.
 // A slow import must not reopen a dismissed sheet or cover a newer deal.
@@ -2025,10 +2098,7 @@ function matchView() {
     g = games[m.id],
     i = m.seat,
     opp = 1 - i
-  const where = data.season?.sheet
-    ? seasonTitle(data.season.config) + ' · ' +
-      (data.season.phase === 'final' ? 'Final ' + data.season.sheet.leg : 'Day ' + data.season.day)
-    : m.study ? 'Masterclass' : address(m.id)
+  const where = seasonTableTitle(m, data.season) || (m.study ? 'Masterclass' : address(m.id))
   let group = m.names.length > 2
   let win = m.winner === (g.coop ? 0 : i),
     solo = g.solo

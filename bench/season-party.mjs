@@ -19,6 +19,15 @@ assert.ok(
     tables * 12 <= size,
 )
 
+// Keep the ordinary single-server and SQLite harnesses independent of
+// PostgreSQL setup, even in a shell with other profiling variables set.
+const meter =
+  process.env.STORAGE_PROFILE === '1' &&
+  process.env.STORAGE_PG_WORKERS === '2' &&
+  process.env.STORAGE_METER === '1'
+    ? await import('./storage-returns.mjs')
+    : null
+const returning = meter && process.env.WARM === '1' ? await meter.prior(tables, root) : []
 const now = () => performance.now()
 const quantiles = (times) => {
   const ordered = [...times].sort((a, b) => a - b)
@@ -45,7 +54,7 @@ async function visit(conn) {
       transports: ['websocket'],
       forceNew: true,
       reconnection: false,
-      auth: { wire },
+      auth: returning[i] ? { wire, token: returning[i].token } : { wire },
     })
     const g = {
       i,
@@ -94,6 +103,14 @@ async function visit(conn) {
     await wait('arrivals', () => guests.every((g) => g.state && g.roster?.length === size))
     await conn.quiet()
     conn.mark('admission')
+    for (const [i, old] of returning.entries()) {
+      const me = guests[i].state.me
+      assert.equal(me.id, old.id)
+      assert.equal(me.pieces, old.pieces)
+      assert.equal(me.hasBook, true)
+      assert.equal(me.lastBook, undefined)
+      assert.equal(me.bookRef, undefined)
+    }
     const house = Array.from({ length: tables }, (_, j) => guests.slice(12 * j, 12 * j + 12))
     const outside = guests.slice(12 * tables)
     const captains = house.map(([g]) => g)
@@ -196,8 +213,16 @@ async function visit(conn) {
       }
       const winner = team[0].state.season.winner
       assert.ok(winner)
-      assert.equal(team.filter((g) => g.state.me.pieces === 13).length, 1)
-      assert.ok(team.every((g) => g.state.me.pieces === (g.state.me.id === winner ? 13 : 3)))
+      assert.equal(
+        team.filter((g) => g.state.me.pieces === 10 + (returning[g.i]?.pieces ?? 3)).length,
+        1,
+      )
+      assert.ok(
+        team.every(
+          (g) =>
+            g.state.me.pieces === (g.state.me.id === winner ? 10 : 0) + (returning[g.i]?.pieces ?? 3),
+        ),
+      )
     }
     await Promise.all(house.map(season))
     await conn.quiet()
@@ -213,6 +238,11 @@ async function visit(conn) {
     for (const g of house.flat()) {
       assert.equal(g.seasonBook.owner, g.state.me.id)
       assert.ok([10, 11].includes(g.seasonBook.rows.length))
+      if (meter) {
+        const finals = g.seasonBook.rows.filter((r) => r.gallery)
+        assert.ok(finals.length >= 2)
+        for (const row of finals) assert.deepEqual(row.gallery.at(-1).slice(0, 2), row.tables[0].score)
+      }
       g.send('records', { key: g.seasonBook.rows[0].record })
     }
     await wait('reviews', () => house.flat().every((g) => g.records))
@@ -241,6 +271,7 @@ async function visit(conn) {
       ...count,
       idleUpdates,
       response: quantiles(response),
+      ...(meter && { responseMs: response.map((t) => Math.round(t * 100) / 100) }),
       chapters,
       phases: conn.phases,
       total: conn.snapshot(),
@@ -255,7 +286,8 @@ async function visit(conn) {
 }
 for (let i = 0; i < repeat; i++) {
   const result = await withHouse(visit)
+  if (meter) result.audit = await meter.auditBooks(result, root)
   await save('season-party-' + size + '-' + tables + '-' + i, result)
-  const { chapters, ...short } = result
+  const { chapters, responseMs, ...short } = result
   console.log(JSON.stringify(short))
 }

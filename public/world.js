@@ -5126,11 +5126,30 @@ function lightThroughDoors() {
     doorPlate.scissor.copy(doorPlate.viewport)
     doorPlate.scissorTest = true
     renderer.setRenderTarget(doorPlate)
-    renderer.render(mesh, doorLens)
+    // A third doorway can expose narrow bars behind the second.
+    // Resolve all visible rooms along the same axis in one depth buffer.
+    const layers = [mesh]
+    const autoClear = renderer.autoClear
+    try {
+      renderer.render(mesh, doorLens)
+      renderer.autoClear = false
+      for (const next of rooms) {
+        // Require a collinear step beyond this opening, never a side hall.
+        const dx = next.u - far.u,
+          dz = next.v - far.v
+        if (dx * dv !== dz * du || dx * du + dz * dv <= 0) continue
+        const behind = distant.get(next.id)
+        if (!behind?.visible) continue
+        renderer.render(behind, doorLens)
+        layers.push(behind)
+      }
+    } finally {
+      renderer.autoClear = autoClear
+    }
     doorRay.set(left, bottom, width, height)
     doorResolve.uniforms.weight.value = 1 - T.MathUtils.smoothstep(occupied, 0.74, 1)
-    mesh.material = doorResolve
-    return mesh
+    for (const layer of layers) layer.material = doorResolve
+    return layers
   }
 }
 
@@ -5300,7 +5319,7 @@ function photograph(enabled) {
     renderer.setRenderTarget(null)
     throw error
   } finally {
-    if (vista) vista.material = distantMaterial
+    if (vista) for (const layer of vista) layer.material = distantMaterial
     rawLight.value = 0
   }
   const light = postMaterial.uniforms.apertureSun.value

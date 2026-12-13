@@ -1,0 +1,106 @@
+{
+  "positions": [
+    {
+      "remaining": 8,
+      "histories": 1,
+      "projections": 2,
+      "locks": 16,
+      "declined": 16,
+      "restored": 0
+    },
+    {
+      "remaining": 7,
+      "histories": 64,
+      "projections": 128,
+      "locks": 896,
+      "declined": 896,
+      "restored": 9
+    },
+    {
+      "remaining": 6,
+      "histories": 1468,
+      "projections": 2936,
+      "locks": 17616,
+      "declined": 17616,
+      "restored": 176
+    },
+    {
+      "remaining": 5,
+      "histories": 14670,
+      "projections": 29340,
+      "locks": 146700,
+      "declined": 146700,
+      "restored": 1510
+    },
+    {
+      "remaining": 4,
+      "histories": 61549,
+      "projections": 123098,
+      "locks": 492392,
+      "declined": 492392,
+      "restored": 5124
+    },
+    {
+      "remaining": 3,
+      "histories": 97014,
+      "projections": 194028,
+      "locks": 582084,
+      "declined": 582084,
+      "restored": 5967
+    },
+    {
+      "remaining": 2,
+      "histories": 50668,
+      "projections": 101336,
+      "locks": 202672,
+      "declined": 202672,
+      "restored": 2079
+    },
+    {
+      "remaining": 1,
+      "histories": 7172,
+      "projections": 14344,
+      "locks": 14344,
+      "declined": 14344,
+      "restored": 156
+    }
+  ],
+  "streaks": [
+    {
+      "direction": 1,
+      "actor": 0,
+      "histories": 28952,
+      "projections": 28952,
+      "locks": 69216,
+      "declined": 69216,
+      "restored": 674
+    },
+    {
+      "direction": 1,
+      "actor": 1,
+      "histories": 28952,
+      "projections": 28952,
+      "locks": 69216,
+      "declined": 69216,
+      "restored": 712
+    },
+    {
+      "direction": -1,
+      "actor": 0,
+      "histories": 28952,
+      "projections": 28952,
+      "locks": 69216,
+      "declined": 69216,
+      "restored": 671
+    },
+    {
+      "direction": -1,
+      "actor": 1,
+      "histories": 28952,
+      "projections": 28952,
+      "locks": 69216,
+      "declined": 69216,
+      "restored": 713
+    }
+  ]
+}

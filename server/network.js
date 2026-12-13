@@ -41,6 +41,21 @@ const lobbyCommands = new Set(['leaveLobby', 'launch', 'invite', 'withdraw'])
 const matchCommands = new Set(['resign', 'autoplay', 'dismiss', 'rematch'])
 const seasonCommands = new Set(['ready', 'end', 'accord'])
 const timed = (m) => m.human || m.timed
+// Both a newly finished table and one recovered from an earlier season
+// save get the same short public label. A draw row also contains private
+// records and account details. Never copy the row into a seat view.
+function tableStage(t, row) {
+  const { stage, leg } = row || t.draw
+  const day = row ? row.day : t.day
+  if (!['heat', 'playin', 'playoff', 'semi', 'final'].includes(stage)) return
+  if (stage === 'heat' && !(Number.isInteger(day) && day >= 1 && day <= 5)) return
+  if (stage === 'final' && !(Number.isInteger(leg) && leg >= 1 && leg <= 3)) return
+  return {
+    edition: t.config.edition,
+    stage,
+    ...(stage === 'heat' ? { day } : stage === 'final' ? { leg } : {}),
+  }
+}
 // Turning over is a private change in what a seat can see. The dealer,
 // bots and sealed-decision recorder still use the complete remembered deal.
 function seatView(m, seat) {
@@ -70,7 +85,24 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
   const completed = [],
     lookups = []
   // A saved game created before v2.3 can still be finished. Mark partial data.
-  function prepare(m) {
+  function prepare(m, key) {
+    // A completed table can remain open across several changes of stage.
+    // Match by its private key, never by the latest game or a display name.
+    const t = seasons[m.season]
+    if (m.closed && m.s.over && !m.twelve && t?.draw && key) {
+      const row = t.draw.rows?.find((r) => Array.isArray(r?.records) && r.records.includes(key))?.row
+      const label =
+        row?.game === m.s.id
+          ? tableStage(t, row)
+          : t.running && t.matches?.includes(key)
+            ? tableStage(t)
+            : undefined
+      if (label) {
+        m.twelve = label
+        for (const review of Object.values(m.reviews || {}))
+          if (review?.id === key && review.game === m.s.id) review.twelve = label
+      }
+    }
     if (m.s.id === 'veil' && !m.s.botSeats) m.s.botSeats = m.ids.map((id) => !users[id])
     // A human paired with a bot in a shared season must not hold up all
     // the other tables. Solo practice and solo seasons stay untimed.
@@ -80,7 +112,7 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
       m.record = { ...beginRecord(m, users), partial: true }
     }
   }
-  for (const m of Object.values(matches)) prepare(m)
+  for (const [key, m] of Object.entries(matches)) prepare(m, key)
   const feed = (db.feed ??= [])
   const io = {
     emit(event, value) {
@@ -281,6 +313,7 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
       match: m
         ? {
             ...seatView(m, m.ids.indexOf(p.id)),
+            ...(m.twelve ? { twelve: m.twelve } : {}),
             ...(m.study ? { study: studyView(m) } : {}),
             ...(scout?.game === m.s.id ? { scout } : {}),
             // Seat order survives both perspectives and repeat names. Existing
@@ -418,7 +451,7 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
       s.skill = ['relaxed', 'expert'].includes(skill) ? skill : 'house'
     if (seasons[season]?.draw) prepareTable(seasons[season], m)
     m.record = beginRecord(m, users)
-    prepare(m)
+    prepare(m, key)
     for (const id of ids)
       if (users[id]) {
         life.changeTable(id, game)
@@ -481,7 +514,11 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
       if (notify) refresh(m.ids)
       return
     }
+    const t = seasons[m.season]
     const row = completeRecord(key, m, users)
+    // Private history outlives the last season book. Bind the public
+    // stage before resolveStage advances it. No other seat or season ID.
+    if (t?.draw) m.twelve = row.header.twelve = tableStage(t)
     if (vault) {
       for (const id of row.owners)
         if (id) {
@@ -490,8 +527,7 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
           sendReview(id, review)
         }
     } else completed.push(row)
-    let t = seasons[m.season],
-      s = m.s
+    const s = m.s
     for (let [i, id] of m.ids.entries()) {
       let p = users[id]
       if (!p) continue
@@ -1030,7 +1066,7 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
     if (previous) previous.emit('replaced')
     sock.emit('welcome', { token: p.token, ...publicGames(auth?.book), feed })
     const restored = matches[p.match]
-    if (restored) prepare(restored)
+    if (restored) prepare(restored, p.match)
     const t = seasons[p.season]
     if (t?.rejoining) delete t.rejoining[p.id]
     const review = vault && restored?.reviews?.[p.id]

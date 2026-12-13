@@ -13,7 +13,7 @@ const families = { goats: [1, 2, 6, 7, 12], mill: [0, 3, 8, 10, 16, 17] }
 // Apply the *same* symmetry to the opening and the reply. Cycling all
 // eight transforms also tests coordinate-order effects in the policies.
 export function transform(id, prefix, t) {
-  const n = id === 'goats' ? 5 : 7
+  const n = id === 'goats' ? 5 : id === 'blind' ? 9 : 7
   return prefix.map((k) => {
     let x = k % n,
       y = Math.floor(k / n)
@@ -38,7 +38,7 @@ export function responses(id, open) {
   return prefixes
 }
 
-export function continueBoard(id, prefix, skill, seed, trial) {
+export function continueBoard(id, prefix, skill, seed, trial, first = 'expert', policy = decide) {
   const saved = Math.random
   const random = (role) => keyed([seed, id, trial, role])
   // Keep the native choice of opening off both continuation streams.
@@ -54,7 +54,7 @@ export function continueBoard(id, prefix, skill, seed, trial) {
       const action =
         moves < sequence.length
           ? String(sequence[moves])
-          : decide(view(s, s.turn), s.turn === 0 ? 'expert' : skill, s.recalled)
+          : policy(view(s, s.turn), s.turn === 0 ? first : skill, s.recalled)
       assert(moves++ < 750 && play(s, s.turn, action), id + ' failed on ' + [trial, action])
     }
     return s.winner === 0 ? 2 : s.winner === 1 ? 0 : 1
