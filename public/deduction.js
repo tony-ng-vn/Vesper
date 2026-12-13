@@ -115,6 +115,48 @@ export function formulaPlan(hint, h, expert = true, proof, forced) {
   return first
 }
 
+// The board sizes are fixed. Keep one copy of their unbroken five-square
+// lines for both the dealer's draw check and the two-way threat search.
+const spans = new Map()
+function windows(n) {
+  if (spans.has(n)) return spans.get(n)
+  const lines = []
+  for (const [dx, dy] of [
+    [1, 0],
+    [0, 1],
+    [1, 1],
+    [-1, 1],
+  ]) {
+    const step = dx + n * dy
+    for (let k = 0; k < n * n; k++) {
+      const x = (k % n) + 4 * dx
+      if (x >= 0 && x < n && k + 4 * step < n * n) lines.push({ k, step })
+    }
+  }
+  spans.set(n, lines)
+  return lines
+}
+
+// Only for alternating placements without captures or covers. A player
+// needs an unmixed line and enough remaining turns to fill every gap.
+// If both conditions hold, a cooperating rival can play elsewhere.
+export function openFive(board, n, next) {
+  let free = 0
+  for (const p of board) if (p === -1) free++
+  const white = Math.floor((free + 1 - next) / 2)
+  const black = free - white
+  scan: for (const { k, step } of windows(n)) {
+    let a = 0,
+      b = 0
+    for (let j = k; j <= k + 4 * step; j += step) {
+      if (board[j] === 0) a++
+      if (board[j] === 1) b++
+      if (a && b) continue scan
+    }
+    if ((!b && a + white >= 5) || (!a && b + black >= 5)) return [k, k + 4 * step]
+  }
+}
+
 // On a five-in-a-row board each unblocked three defines a pair of gaps.
 // Playing one threatens the other. Two different windows may point to
 // the same gap, so a double threat needs two distinct finishing cells.
@@ -125,28 +167,18 @@ export function fiveThreats(board, n, seat) {
     if (!gaps.has(a)) gaps.set(a, new Set())
     gaps.get(a).add(b)
   }
-  for (const [dx, dy] of [
-    [1, 0],
-    [0, 1],
-    [1, 1],
-    [-1, 1],
-  ]) {
-    const step = dx + n * dy
-    scan: for (let k = 0; k < board.length; k++) {
-      const x = (k % n) + 4 * dx
-      if (x < 0 || x >= n || k + 4 * step >= board.length) continue
-      let a = -1,
-        b = -1
-      for (let j = k; j <= k + 4 * step; j += step) {
-        if (board[j] === seat) continue
-        if (board[j] !== -1 || b !== -1) continue scan
-        if (a < 0) a = j
-        else b = j
-      }
-      if (b < 0) continue
-      connect(a, b)
-      connect(b, a)
+  scan: for (const { k, step } of windows(n)) {
+    let a = -1,
+      b = -1
+    for (let j = k; j <= k + 4 * step; j += step) {
+      if (board[j] === seat) continue
+      if (board[j] !== -1 || b !== -1) continue scan
+      if (a < 0) a = j
+      else b = j
     }
+    if (b < 0) continue
+    connect(a, b)
+    connect(b, a)
   }
   // The guest can occupy a gap, or create a threat that forces the
   // rival's fork to double as a block. Neither requires a hidden stone.

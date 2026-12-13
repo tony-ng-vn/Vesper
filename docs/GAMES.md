@@ -201,7 +201,7 @@ Alternate claiming numbered tiles for their value. After your first step, move o
 
 Duel · Memory · `blind`
 
-Play five in a line on a 9 × 9 board. Sigils hide ownership after placement. Remember who played where. Diagonals and overlines count. Highest run is shown. A full board draws.
+Take turns on a 9 × 9 board. Sigils hide ownership. Remember who played where. Five or more in a straight line wins, including diagonals. Scores show the longest runs. If neither side can still make five, the game draws regardless of score.
 
 ### Three Locks
 
@@ -222,7 +222,7 @@ Play weights 1 to 7 once each. The heavier scores its weight unless the combined
 
 Duel · Strategy · `five`
 
-Alternate placing stones on empty spaces. Five or more in a straight line, including diagonals, wins. A full board without a line is a draw. Scores show the longest line.
+Place one stone per turn on an empty square. Five or more in a straight line wins, including diagonals. Scores show the longest runs. If neither side can still make five, the game draws regardless of score.
 
 ### Liar’s Dice
 
