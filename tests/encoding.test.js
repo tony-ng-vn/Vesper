@@ -21,7 +21,9 @@ test('a public module survives negotiation, concurrent readers, ranges, revalida
   await mkdir(join(path, 'lessons'))
   await writeFile(join(path, 'lessons', 'index.html'), '<title>Rule films</title>')
   const app = express()
-  app.use(encoding(root))
+  const chunk = '/play-G71LXZQ8.js'
+  const compiled = Buffer.from('export const table="Crown"')
+  app.use(encoding(root, new Map([[chunk.slice(1), compiled]])))
   app.get('/save', (_, res) => res.send('private'))
   app.use(express.static(path))
   const server = app.listen(0, '127.0.0.1')
@@ -47,6 +49,26 @@ test('a public module survives negotiation, concurrent readers, ranges, revalida
         },
       ).on('error', reject)
     })
+  }
+  const identity = await read(chunk, 'identity')
+  assert.deepEqual(identity.bytes, compiled)
+  assert.equal(identity.headers['cache-control'], 'public, max-age=0')
+  const partial = { Range: 'bytes=0-5', 'If-Range': identity.headers.etag }
+  const start = await read(chunk, 'br', partial)
+  assert.equal(start.status, 206)
+  assert.equal(start.bytes.toString(), 'export')
+  assert.equal(start.headers['content-range'], 'bytes 0-5/' + compiled.length)
+  assert.equal((await read(chunk, 'br', { Range: 'bytes=999-' })).status, 416)
+  assert.equal((await read(chunk, 'br', { ...partial, 'If-Range': '"old"' })).status, 200)
+  for (const [codec, decode] of [
+    ['gzip', gunzipSync],
+    ['br', brotliDecompressSync],
+  ]) {
+    const out = await read(chunk, codec)
+    assert.deepEqual(decode(out.bytes), compiled)
+    assert.notEqual(out.headers.etag, identity.headers.etag)
+    assert.equal((await read(chunk, codec, {}, 'HEAD')).bytes.length, 0)
+    assert.equal((await read(chunk, codec, { 'If-None-Match': out.headers.etag })).status, 304)
   }
   const html = await read('/', 'br')
   assert.match(html.headers['content-type'], /^text\/html/)

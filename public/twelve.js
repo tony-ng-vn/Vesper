@@ -413,7 +413,7 @@ export function programme({
         chronicle()
       }
     } catch {
-      if (stillHere()) toast('Could not load the practice decision. Try again.')
+      if (stillHere()) toast('Practice unavailable. Reload after play for the latest version.')
     }
   }
 
@@ -1113,7 +1113,7 @@ export function programme({
         if (fold.isConnected && book?.rows[index] === row && bookOwner === getState().me.id)
           display(output, row, book.rows[index - 1]?.balances || [], book)
       } catch {
-        output.textContent = 'Comparison unavailable. Reopen this section to retry.'
+        output.textContent = 'Comparison unavailable. Reload after play for the latest version.'
       }
     }
     if (decisionDay) fold.open = true
@@ -1150,7 +1150,7 @@ export function programme({
       )
         chronicle(watchFinal)
     } catch {
-      if (sheet === current && sheet.root.isConnected) toast('Replay unavailable. Try again.')
+      if (sheet === current && sheet.root.isConnected) toast('Replay unavailable. Reload after play for the latest version.')
     }
   }
 
