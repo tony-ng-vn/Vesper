@@ -30,8 +30,8 @@ mkdir "$base/temp"
 export TMPDIR="$base/temp" VESPER_SAVE="$base/temp/save.sqlite" VESPER_PREVIEW=0
 export TEST_DATABASE_URL="postgresql://bench@localhost:3181/postgres?host=$base"
 if [[ "$mode" == checks ]]; then
-  VESPER_LOCK_ORDER=1 VESPER_LIFE_LEASE=1 node --test --test-concurrency=1 \
-    tests/storage.test.js tests/continuity-sqlite.test.js \
+  VESPER_LOCK_ORDER=1 VESPER_LIFE_LEASE=1 VESPER_JOURNAL_TEST=1 node --test --test-concurrency=1 \
+    tests/storage.test.js tests/journals.test.js tests/continuity-sqlite.test.js \
     tests/continuity-sockets.test.js tests/life-server.test.js tests/durability.test.js \
     tests/continuity-archive.test.js
 elif [[ "$mode" == hosted ]]; then

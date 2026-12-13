@@ -1,3 +1,4 @@
+import { readBook, saveBooks } from './journals.js'
 import { openStudy, studyMove, studyView } from './dice-study.js'
 import { practiceRoles } from '../public/practice.js'
 import { attachLocal } from './store.js'
@@ -257,7 +258,7 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
         offers: p.offers,
         wins: p.wins,
         training: !!p.training,
-        ...(p.lastBook ? { hasBook: true } : {}),
+        ...(p.lastBook || p.bookRef ? { hasBook: true } : {}),
         history: p.history,
         ledger: p.ledger || {},
         partner: p.partner,
@@ -510,11 +511,14 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
       )
       if (gallery) t.draw.rows.at(-1).gallery = gallery
       if (t.winner && users[t.winner]) users[t.winner].pieces += 10
-      if (t.winner && t.draw)
+      if (t.winner && t.draw) {
+        const books = []
         for (const a of t.members) {
           const p = users[a.id]
-          if (p?.season === t.key) p.lastBook = twelveBook(t, a.id)
+          if (p?.season === t.key) books.push([p, twelveBook(t, a.id)])
         }
+        saveBooks(db, books)
+      }
       t.matches = []
       for (let k of completed) cleanup(k)
     }
@@ -576,7 +580,15 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
     // guest and table to which an interrupted button press belongs.
     if (d.owner != null && d.owner !== id) return
     if (d.verb === 'seasonBook') {
-      const book = t?.draw ? twelveBook(t, id) : p.lastBook
+      let book
+      if (t?.draw) book = twelveBook(t, id)
+      else {
+        try {
+          book = readBook(p, db)
+        } catch {
+          return notice(p, 'The house could not verify that season journal.')
+        }
+      }
       if (book) sockets.get(id).emit('seasonBook', { ...book, owner: id, active: !!t?.draw })
       else notice(p, 'No season record yet.')
       return
