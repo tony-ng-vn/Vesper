@@ -1,0 +1,621 @@
+{
+  "date": "2026-12-13",
+  "runtime": "Linux / Node 24.22.3",
+  "residentRevision": "1072cd5f83d954dbe3297529fa0af3d2b34f1ab5",
+  "studies": [
+    {
+      "seed": 4420001,
+      "count": 1200,
+      "edition": 2,
+      "cases": [
+        "neither",
+        "A",
+        "B",
+        "both"
+      ],
+      "scores": [
+        [
+          1,
+          4,
+          6,
+          1
+        ],
+        [
+          1,
+          4,
+          1,
+          6
+        ],
+        [
+          1,
+          4,
+          6,
+          1
+        ],
+        [
+          4,
+          6,
+          1,
+          1
+        ]
+      ],
+      "sums": [
+        [
+          {
+            "bye": 290,
+            "survive": 680,
+            "semi": 268,
+            "final": 128,
+            "winner": 68
+          },
+          {
+            "bye": 362,
+            "survive": 824,
+            "semi": 408,
+            "final": 190,
+            "winner": 79
+          },
+          {
+            "bye": 729,
+            "survive": 991,
+            "semi": 650,
+            "final": 348,
+            "winner": 179
+          },
+          {
+            "bye": 275,
+            "survive": 699,
+            "semi": 291,
+            "final": 138,
+            "winner": 64
+          }
+        ],
+        [
+          {
+            "bye": 284,
+            "survive": 707,
+            "semi": 276,
+            "final": 148,
+            "winner": 74
+          },
+          {
+            "bye": 371,
+            "survive": 834,
+            "semi": 437,
+            "final": 229,
+            "winner": 106
+          },
+          {
+            "bye": 271,
+            "survive": 674,
+            "semi": 231,
+            "final": 115,
+            "winner": 49
+          },
+          {
+            "bye": 730,
+            "survive": 983,
+            "semi": 630,
+            "final": 305,
+            "winner": 158
+          }
+        ],
+        [
+          {
+            "bye": 290,
+            "survive": 680,
+            "semi": 268,
+            "final": 128,
+            "winner": 68
+          },
+          {
+            "bye": 362,
+            "survive": 824,
+            "semi": 408,
+            "final": 190,
+            "winner": 79
+          },
+          {
+            "bye": 729,
+            "survive": 991,
+            "semi": 650,
+            "final": 348,
+            "winner": 179
+          },
+          {
+            "bye": 275,
+            "survive": 699,
+            "semi": 291,
+            "final": 138,
+            "winner": 64
+          }
+        ],
+        [
+          {
+            "bye": 404,
+            "survive": 832,
+            "semi": 432,
+            "final": 223,
+            "winner": 110
+          },
+          {
+            "bye": 713,
+            "survive": 983,
+            "semi": 630,
+            "final": 288,
+            "winner": 144
+          },
+          {
+            "bye": 273,
+            "survive": 680,
+            "semi": 266,
+            "final": 130,
+            "winner": 60
+          },
+          {
+            "bye": 273,
+            "survive": 696,
+            "semi": 293,
+            "final": 148,
+            "winner": 66
+          }
+        ]
+      ],
+      "pairs": {
+        "A vs neither": [
+          {
+            "bye": {
+              "gain": 14,
+              "lost": 20
+            },
+            "survive": {
+              "gain": 168,
+              "lost": 141
+            },
+            "semi": {
+              "gain": 132,
+              "lost": 124
+            },
+            "final": {
+              "gain": 107,
+              "lost": 87
+            },
+            "winner": {
+              "gain": 60,
+              "lost": 54
+            }
+          },
+          {
+            "bye": {
+              "gain": 54,
+              "lost": 45
+            },
+            "survive": {
+              "gain": 140,
+              "lost": 130
+            },
+            "semi": {
+              "gain": 193,
+              "lost": 164
+            },
+            "final": {
+              "gain": 164,
+              "lost": 125
+            },
+            "winner": {
+              "gain": 87,
+              "lost": 60
+            }
+          },
+          {
+            "bye": {
+              "gain": 1,
+              "lost": 459
+            },
+            "survive": {
+              "gain": 80,
+              "lost": 397
+            },
+            "semi": {
+              "gain": 47,
+              "lost": 466
+            },
+            "final": {
+              "gain": 68,
+              "lost": 301
+            },
+            "winner": {
+              "gain": 36,
+              "lost": 166
+            }
+          },
+          {
+            "bye": {
+              "gain": 456,
+              "lost": 1
+            },
+            "survive": {
+              "gain": 375,
+              "lost": 91
+            },
+            "semi": {
+              "gain": 400,
+              "lost": 61
+            },
+            "final": {
+              "gain": 245,
+              "lost": 78
+            },
+            "winner": {
+              "gain": 146,
+              "lost": 52
+            }
+          }
+        ],
+        "B vs neither": [
+          {
+            "bye": {
+              "gain": 0,
+              "lost": 0
+            },
+            "survive": {
+              "gain": 0,
+              "lost": 0
+            },
+            "semi": {
+              "gain": 0,
+              "lost": 0
+            },
+            "final": {
+              "gain": 0,
+              "lost": 0
+            },
+            "winner": {
+              "gain": 0,
+              "lost": 0
+            }
+          },
+          {
+            "bye": {
+              "gain": 0,
+              "lost": 0
+            },
+            "survive": {
+              "gain": 0,
+              "lost": 0
+            },
+            "semi": {
+              "gain": 0,
+              "lost": 0
+            },
+            "final": {
+              "gain": 0,
+              "lost": 0
+            },
+            "winner": {
+              "gain": 0,
+              "lost": 0
+            }
+          },
+          {
+            "bye": {
+              "gain": 0,
+              "lost": 0
+            },
+            "survive": {
+              "gain": 0,
+              "lost": 0
+            },
+            "semi": {
+              "gain": 0,
+              "lost": 0
+            },
+            "final": {
+              "gain": 0,
+              "lost": 0
+            },
+            "winner": {
+              "gain": 0,
+              "lost": 0
+            }
+          },
+          {
+            "bye": {
+              "gain": 0,
+              "lost": 0
+            },
+            "survive": {
+              "gain": 0,
+              "lost": 0
+            },
+            "semi": {
+              "gain": 0,
+              "lost": 0
+            },
+            "final": {
+              "gain": 0,
+              "lost": 0
+            },
+            "winner": {
+              "gain": 0,
+              "lost": 0
+            }
+          }
+        ],
+        "both vs neither": [
+          {
+            "bye": {
+              "gain": 116,
+              "lost": 2
+            },
+            "survive": {
+              "gain": 295,
+              "lost": 143
+            },
+            "semi": {
+              "gain": 245,
+              "lost": 81
+            },
+            "final": {
+              "gain": 172,
+              "lost": 77
+            },
+            "winner": {
+              "gain": 94,
+              "lost": 52
+            }
+          },
+          {
+            "bye": {
+              "gain": 356,
+              "lost": 5
+            },
+            "survive": {
+              "gain": 230,
+              "lost": 71
+            },
+            "semi": {
+              "gain": 329,
+              "lost": 107
+            },
+            "final": {
+              "gain": 202,
+              "lost": 104
+            },
+            "winner": {
+              "gain": 125,
+              "lost": 60
+            }
+          },
+          {
+            "bye": {
+              "gain": 2,
+              "lost": 458
+            },
+            "survive": {
+              "gain": 69,
+              "lost": 380
+            },
+            "semi": {
+              "gain": 60,
+              "lost": 444
+            },
+            "final": {
+              "gain": 71,
+              "lost": 289
+            },
+            "winner": {
+              "gain": 40,
+              "lost": 159
+            }
+          },
+          {
+            "bye": {
+              "gain": 17,
+              "lost": 19
+            },
+            "survive": {
+              "gain": 154,
+              "lost": 157
+            },
+            "semi": {
+              "gain": 136,
+              "lost": 134
+            },
+            "final": {
+              "gain": 111,
+              "lost": 101
+            },
+            "winner": {
+              "gain": 59,
+              "lost": 57
+            }
+          }
+        ],
+        "both vs A": [
+          {
+            "bye": {
+              "gain": 120,
+              "lost": 0
+            },
+            "survive": {
+              "gain": 268,
+              "lost": 143
+            },
+            "semi": {
+              "gain": 241,
+              "lost": 85
+            },
+            "final": {
+              "gain": 170,
+              "lost": 95
+            },
+            "winner": {
+              "gain": 92,
+              "lost": 56
+            }
+          },
+          {
+            "bye": {
+              "gain": 347,
+              "lost": 5
+            },
+            "survive": {
+              "gain": 231,
+              "lost": 82
+            },
+            "semi": {
+              "gain": 306,
+              "lost": 113
+            },
+            "final": {
+              "gain": 189,
+              "lost": 130
+            },
+            "winner": {
+              "gain": 110,
+              "lost": 72
+            }
+          },
+          {
+            "bye": {
+              "gain": 23,
+              "lost": 21
+            },
+            "survive": {
+              "gain": 177,
+              "lost": 171
+            },
+            "semi": {
+              "gain": 138,
+              "lost": 103
+            },
+            "final": {
+              "gain": 89,
+              "lost": 74
+            },
+            "winner": {
+              "gain": 48,
+              "lost": 37
+            }
+          },
+          {
+            "bye": {
+              "gain": 1,
+              "lost": 458
+            },
+            "survive": {
+              "gain": 72,
+              "lost": 359
+            },
+            "semi": {
+              "gain": 72,
+              "lost": 409
+            },
+            "final": {
+              "gain": 85,
+              "lost": 242
+            },
+            "winner": {
+              "gain": 48,
+              "lost": 140
+            }
+          }
+        ],
+        "both vs B": [
+          {
+            "bye": {
+              "gain": 116,
+              "lost": 2
+            },
+            "survive": {
+              "gain": 295,
+              "lost": 143
+            },
+            "semi": {
+              "gain": 245,
+              "lost": 81
+            },
+            "final": {
+              "gain": 172,
+              "lost": 77
+            },
+            "winner": {
+              "gain": 94,
+              "lost": 52
+            }
+          },
+          {
+            "bye": {
+              "gain": 356,
+              "lost": 5
+            },
+            "survive": {
+              "gain": 230,
+              "lost": 71
+            },
+            "semi": {
+              "gain": 329,
+              "lost": 107
+            },
+            "final": {
+              "gain": 202,
+              "lost": 104
+            },
+            "winner": {
+              "gain": 125,
+              "lost": 60
+            }
+          },
+          {
+            "bye": {
+              "gain": 2,
+              "lost": 458
+            },
+            "survive": {
+              "gain": 69,
+              "lost": 380
+            },
+            "semi": {
+              "gain": 60,
+              "lost": 444
+            },
+            "final": {
+              "gain": 71,
+              "lost": 289
+            },
+            "winner": {
+              "gain": 40,
+              "lost": 159
+            }
+          },
+          {
+            "bye": {
+              "gain": 17,
+              "lost": 19
+            },
+            "survive": {
+              "gain": 154,
+              "lost": 157
+            },
+            "semi": {
+              "gain": 136,
+              "lost": 134
+            },
+            "final": {
+              "gain": 111,
+              "lost": 101
+            },
+            "winner": {
+              "gain": 59,
+              "lost": 57
+            }
+          }
+        ]
+      },
+      "tables": 160641,
+      "cpuUs": 76920793,
+      "hash": "f4da13199fe0139c10ed08599b04fa9d2d7282e5e292044bf411d7e4b760a4cb"
+    }
+  ]
+}

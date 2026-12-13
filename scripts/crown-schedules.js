@@ -4,7 +4,8 @@
 import assert from 'node:assert/strict'
 import { crownWinner } from '../public/scoring.js'
 import { crownPlace } from '../public/programme.js'
-import { start, play } from '../server/games.js'
+import { start, play, view } from '../server/games.js'
+import { base, signal } from './crown-signals.js'
 
 const prizes = [-4, -2, 1, 2, 3, 4, 5]
 const opener = prizes.indexOf(3)
@@ -54,22 +55,49 @@ function fixedPair(bystanders) {
       high[i] = Math.max(high[i], b)
     }
   }
+  // Only after the focal players are mutual best replies do we allow
+  // either bystander to change. Every alternative uses the same seven
+  // ranks. Stop on the first strictly better award.
+  function canImprove({ table, pieces }, seat) {
+    if (pieces[seat] === 6) return false
+    const alternatives = prizes.map((value, k) => {
+      const cards = table.map((p) => p[k])
+      return Int32Array.from({ length: 8 }, (_, r) => {
+        cards[seat] = r
+        const who = crownWinner(cards, value < 0)
+        return who < 0 ? 0 : Math.abs(value) << (5 * who)
+      })
+    })
+    for (let j = 0; j < n; j++) {
+      let packed = 0
+      for (let k = 0; k < 7; k++) packed += alternatives[k][rank[k][j]]
+      for (let k = 0; k < 4; k++) points[k] = (packed >> (5 * k)) & 31
+      if (crownPlace(points, seat) > pieces[seat]) return true
+    }
+    return false
+  }
+  const equilibria = { count: 0 }
   const resistant = {}
   let count = 0
   for (let i = 0; i < n; i++)
     for (let j = 0; j <= i; j++) {
       if (pieces[i * n + j] !== high[j] || pieces[j * n + i] !== high[i]) continue
       const key = [Math.max(high[i], high[j]), Math.min(high[i], high[j])].join('-')
+      const entry = score([plans[i], plans[j], ...bystanders])
+      if (!canImprove(entry, 2) && !canImprove(entry, 3)) {
+        equilibria.count++
+        equilibria.first ??= entry
+      }
       const row = (resistant[key] ??= {
         pairs: 0,
         identical: 0,
-        example: score([plans[i], plans[j], ...bystanders]),
+        example: entry,
       })
       row.pairs++
       row.identical += +(i === j)
       count++
     }
-  const result = { bystanders, pairs: (n * (n + 1)) / 2, count, resistant }
+  const result = { bystanders, pairs: (n * (n + 1)) / 2, count, resistant, equilibria }
   return { result, pieces }
 }
 
@@ -175,6 +203,43 @@ function replay({ chosen, openings, bound }) {
   return { outcomes, tables }
 }
 
+// Reproduce the five lines through the dealer in all 720 legal orders.
+// Even the fourth player's reply waits for the two opening ranks.
+function verifySignals() {
+  const expected = [
+    [0, 4, 5, 0],
+    [0, 3, 0, 6],
+    [0, 2, 9, 0],
+    [1, 3, 0, 0],
+    [0, 7, 0, 1],
+  ]
+  let tables = 0
+  for (const order of plans) {
+    if (Number(order[0]) !== 1 + opener) continue
+    const rail = Array.from(order, (digit) => Number(digit) - 1)
+    for (const [line, result] of expected.entries()) {
+      const state = start('crown', ['A', 'B', 'C', 'D'])
+      state.pots = rail.map((slot) => prizes[slot])
+      const mode = Math.min(3, line)
+      for (const slot of rail) {
+        for (const i of [0, 1, 2, 3]) {
+          const prior = state.recalled || []
+          const answer = i === 3 && line === 4 && prior[0]?.[0] === 4 && prior[0][1] === 6
+          const bid = answer
+            ? '2176453'[slot]
+            : signal(view(state, i), prior, i, Boolean(mode & (1 << i)), 0)
+          assert(play(state, i, bid))
+        }
+      }
+      assert(state.over)
+      assert.deepEqual(state.score, result)
+      tables++
+    }
+  }
+  assert.equal(tables, 3600)
+  return { tables, points: expected }
+}
+
 const primary = fixedPair(bystanders)
 assert.equal(primary.result.count, 0)
 const mixed = checkMixture(primary.pieces)
@@ -183,9 +248,12 @@ const triangle = ['1234576', '1234756', '1237645']
 const cycle = triangle.map((p, i) => score([p, triangle[(i + 1) % 3], ...bystanders]))
 for (const row of cycle) assert(row.pieces[0] > row.pieces[1])
 const other = fixedPair(['1256347', '2156473']).result
+assert.equal(other.equilibria.count, 6912)
+assert.deepEqual(other.equilibria.first.table, base)
+const signals = verifySignals()
 console.log(
   JSON.stringify(
-    { prizes, schedules: n, fields: [primary.result, other], cycle, mixed, observed },
+    { prizes, schedules: n, fields: [primary.result, other], cycle, mixed, observed, signals },
     null,
     2,
   ),

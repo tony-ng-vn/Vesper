@@ -113,7 +113,7 @@ This earns **436/89, about 4.90 pieces**. A five leaves two rival schedules poss
 
 To see why this is optimal, imagine that after your first card you could read the rival’s entire remaining plan. For each of your seven possible opening ranks, take the best continuation separately against each of the five schedules and weight the results as before. The seven upper bounds are 380, 436, 436, 436, 436, 422 and 338, each divided by 89. The public strategy reaches the largest bound. Playing a seven immediately would give up the entire gain.
 
-Both the cycle and this measure of information depend on the other two players. Change their commitments to 1256347 and 2156473. Now 16,476 pairs resist either focal player switching alone. In 7,260 pairs both players earn just one piece, including 120 where they use identical schedules. In 1,152 pairs they earn six and four. The enumeration fixes the other two players' plans. A separate check is needed to say whether either of them would want to change.
+Both the cycle and this measure of information depend on the other two players. Change their commitments to 1256347 and 2156473. Now 16,476 pairs resist either focal player switching alone. In 7,260 pairs both players earn just one piece, including 120 where they use identical schedules. In 1,152 pairs they earn six and four. The enumeration fixes the other two players' plans. A [four-player check](CROWN-COALITION.md) finds 6,912 pairs where neither bystander can improve alone. Two of the four players can still improve together.
 
 ## Reproduction
 
