@@ -9,6 +9,11 @@ import { randomUUID } from 'node:crypto'
 // restore or a legacy writer produce a new tuple. Limit the lifetime well
 // below a possible wrap of PostgreSQL's transaction identifiers.
 const revision = "tableoid::text || '/' || xmin::text || '/' || ctid::text"
+// If no worker has mail, avoid sending every socket UUID on each poll.
+// A concurrent commit becomes visible to the next poll, as in DELETE.
+// Seeing any pending row falls back to the addressed claim for this cache.
+const idle = `SELECT NOT EXISTS(SELECT FROM vesper_outbox) AS empty
+  FROM vesper_house WHERE id=1 AND (${revision})=$1`
 const lockHouse = `SELECT ${revision} AS stamp,
   CASE WHEN (${revision}) = $1 THEN NULL ELSE body::text END AS snapshot
   FROM vesper_house WHERE id=1 FOR UPDATE`
@@ -216,10 +221,18 @@ export function attachDatabase(io, house, emptyHouse) {
       const query = (sql, values) => client.query(sql, values)
       const valid = cache?.client === client && cache.until > Date.now()
       if (!tasks.length && valid && cache.quiet > Date.now()) {
-        const { rows } = await query(quiet, [cache.stamp, recipients()])
-        if (rows.length) {
-          if (rows[0].socket) dispatchCommitted(rows)
-          return
+        if (!cache.pending) {
+          const { rows } = await query(idle, [cache.stamp])
+          if (rows[0]?.empty) return
+          // An obsolete revision still requires a locked refresh below.
+          cache.pending = rows.length > 0
+        }
+        if (cache.pending) {
+          const { rows } = await query(quiet, [cache.stamp, recipients()])
+          if (rows.length) {
+            if (rows[0].socket) dispatchCommitted(rows)
+            return
+          }
         }
       }
       await client.query('BEGIN')
@@ -335,7 +348,12 @@ export function attachDatabase(io, house, emptyHouse) {
               id: p.id,
               owner: p.owner,
               ordered: local.has(p.id) || ordered.has(p.id) || undefined,
-              until: db.online?.[user]?.id === p.id ? db.online[user].until : now + 24000,
+              // Renew local guests together on a write we already owe.
+              // Another worker's guests must still expire after a crash.
+              until:
+                !local.has(p.id) && db.online?.[user]?.id === p.id
+                  ? db.online[user].until
+                  : now + 24000,
             },
           ]),
         )
