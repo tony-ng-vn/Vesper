@@ -1,0 +1,693 @@
+{
+  "date": "2026-12-13",
+  "base": "f382262 plus offline scripts",
+  "runtime": "Linux / Node 24.22.3",
+  "train": 4100001,
+  "size": 1200,
+  "develop": 4200001,
+  "screen": 96,
+  "seed": 4300001,
+  "count": 480,
+  "known": {
+    "1246357": "1246357",
+    "1256437": "1256437",
+    "1326457": "1326457",
+    "1426357": "1426357",
+    "2136574": "2136574",
+    "2154367": "2154367",
+    "2163574": "2163574",
+    "2165473": "2165473",
+    "3156472": "3156472",
+    "3165274": "3165274",
+    "5163274": "5163274",
+    "ascending": "1234567",
+    "earlier": "1256347",
+    "later": "2156473"
+  },
+  "fields": {
+    "old": {
+      "actors": {
+        "old": {
+          "pieces": 1454,
+          "wins": 101,
+          "burn": 1771,
+          "blank": 5,
+          "high": 360
+        },
+        "resident": {
+          "pieces": 1765,
+          "wins": 170,
+          "burn": 1763,
+          "blank": 9,
+          "high": 232
+        },
+        "ascending": {
+          "pieces": 1968,
+          "wins": 228,
+          "burn": 1691,
+          "blank": 6,
+          "high": 0
+        },
+        "earlier": {
+          "pieces": 2190,
+          "wins": 266,
+          "burn": 1739,
+          "blank": 5,
+          "high": 0
+        },
+        "later": {
+          "pieces": 1599,
+          "wins": 95,
+          "burn": 1744,
+          "blank": 4,
+          "high": 0
+        },
+        "rush": {
+          "pieces": 1264,
+          "wins": 58,
+          "burn": 1775,
+          "blank": 4,
+          "high": 480
+        },
+        "pool": {
+          "pieces": 1813,
+          "wins": 184,
+          "burn": 1675,
+          "blank": 4,
+          "high": 42
+        },
+        "tracking": {
+          "pieces": 1801,
+          "wins": 183,
+          "burn": 1683,
+          "blank": 3,
+          "high": 42
+        }
+      },
+      "change": {
+        "2": 186,
+        "3": 76,
+        "4": 43,
+        "5": 28,
+        "6": 11,
+        "none": 136
+      },
+      "againstPool": {
+        "mean": -0.025,
+        "low": -0.17168139911456828,
+        "high": 0.1216813991145683
+      },
+      "againstResidents": {
+        "mean": 0.075,
+        "low": -0.14713729477821735,
+        "high": 0.2971372947782174
+      },
+      "poolAgainstResidents": {
+        "mean": 0.1,
+        "low": -0.12777837205935497,
+        "high": 0.327778372059355
+      },
+      "scheduleAgainstResidents": {
+        "mean": -0.3458333333333333,
+        "low": -0.5759975751914229,
+        "high": -0.11566909147524376
+      },
+      "scheduleChange": {
+        "mean": -1.23125,
+        "low": -1.4608596704718297,
+        "high": -1.0016403295281702
+      }
+    },
+    "resident": {
+      "actors": {
+        "old": {
+          "pieces": 1546,
+          "wins": 111,
+          "burn": 1798,
+          "blank": 4,
+          "high": 360
+        },
+        "resident": {
+          "pieces": 1466,
+          "wins": 119,
+          "burn": 1905,
+          "blank": 9,
+          "high": 232
+        },
+        "ascending": {
+          "pieces": 1209,
+          "wins": 111,
+          "burn": 1871,
+          "blank": 4,
+          "high": 0
+        },
+        "earlier": {
+          "pieces": 1391,
+          "wins": 101,
+          "burn": 1945,
+          "blank": 6,
+          "high": 0
+        },
+        "later": {
+          "pieces": 1831,
+          "wins": 178,
+          "burn": 1778,
+          "blank": 0,
+          "high": 0
+        },
+        "rush": {
+          "pieces": 1448,
+          "wins": 72,
+          "burn": 1936,
+          "blank": 13,
+          "high": 480
+        },
+        "pool": {
+          "pieces": 1546,
+          "wins": 133,
+          "burn": 1815,
+          "blank": 11,
+          "high": 42
+        },
+        "tracking": {
+          "pieces": 1590,
+          "wins": 133,
+          "burn": 1794,
+          "blank": 8,
+          "high": 42
+        }
+      },
+      "change": {
+        "2": 209,
+        "3": 87,
+        "4": 40,
+        "5": 16,
+        "6": 13,
+        "none": 115
+      },
+      "againstPool": {
+        "mean": 0.09166666666666666,
+        "low": -0.05984839058009318,
+        "high": 0.24318172391342652
+      },
+      "againstResidents": {
+        "mean": 0.25833333333333336,
+        "low": 0.04173073106011807,
+        "high": 0.4749359356065487
+      },
+      "poolAgainstResidents": {
+        "mean": 0.16666666666666666,
+        "low": -0.04575714040584766,
+        "high": 0.379090473739181
+      },
+      "scheduleAgainstResidents": {
+        "mean": 0.7604166666666666,
+        "low": 0.5394805226454127,
+        "high": 0.9813528106879206
+      },
+      "scheduleChange": {
+        "mean": 0.9166666666666666,
+        "low": 0.677388195082653,
+        "high": 1.1559451382506802
+      }
+    },
+    "mixed": {
+      "actors": {
+        "old": {
+          "pieces": 1417,
+          "wins": 93,
+          "burn": 1731,
+          "blank": 5,
+          "high": 360
+        },
+        "resident": {
+          "pieces": 1476,
+          "wins": 110,
+          "burn": 1802,
+          "blank": 8,
+          "high": 232
+        },
+        "ascending": {
+          "pieces": 1318,
+          "wins": 128,
+          "burn": 1789,
+          "blank": 5,
+          "high": 0
+        },
+        "earlier": {
+          "pieces": 1544,
+          "wins": 138,
+          "burn": 1906,
+          "blank": 7,
+          "high": 0
+        },
+        "later": {
+          "pieces": 1663,
+          "wins": 135,
+          "burn": 1770,
+          "blank": 2,
+          "high": 0
+        },
+        "rush": {
+          "pieces": 1357,
+          "wins": 46,
+          "burn": 1857,
+          "blank": 11,
+          "high": 480
+        },
+        "pool": {
+          "pieces": 1482,
+          "wins": 132,
+          "burn": 1770,
+          "blank": 4,
+          "high": 42
+        },
+        "tracking": {
+          "pieces": 1548,
+          "wins": 135,
+          "burn": 1729,
+          "blank": 4,
+          "high": 42
+        }
+      },
+      "change": {
+        "2": 197,
+        "3": 78,
+        "4": 42,
+        "5": 27,
+        "6": 7,
+        "none": 129
+      },
+      "againstPool": {
+        "mean": 0.1375,
+        "low": -0.006492695945781335,
+        "high": 0.28149269594578136
+      },
+      "againstResidents": {
+        "mean": 0.15,
+        "low": -0.066109639948743,
+        "high": 0.366109639948743
+      },
+      "poolAgainstResidents": {
+        "mean": 0.0125,
+        "low": -0.19752137156387184,
+        "high": 0.22252137156387186
+      },
+      "scheduleAgainstResidents": {
+        "mean": 0.38958333333333334,
+        "low": 0.16096485154512113,
+        "high": 0.6182018151215456
+      },
+      "scheduleChange": {
+        "mean": 0.24791666666666667,
+        "low": 0.011489118839169421,
+        "high": 0.4843442144941639
+      }
+    },
+    "urgent": {
+      "actors": {
+        "old": {
+          "pieces": 1336,
+          "wins": 101,
+          "burn": 1822,
+          "blank": 5,
+          "high": 360
+        },
+        "resident": {
+          "pieces": 1519,
+          "wins": 143,
+          "burn": 1880,
+          "blank": 4,
+          "high": 232
+        },
+        "ascending": {
+          "pieces": 1617,
+          "wins": 189,
+          "burn": 1848,
+          "blank": 3,
+          "high": 0
+        },
+        "earlier": {
+          "pieces": 1839,
+          "wins": 201,
+          "burn": 1868,
+          "blank": 5,
+          "high": 0
+        },
+        "later": {
+          "pieces": 1880,
+          "wins": 162,
+          "burn": 1702,
+          "blank": 1,
+          "high": 0
+        },
+        "rush": {
+          "pieces": 691,
+          "wins": 0,
+          "burn": 2207,
+          "blank": 13,
+          "high": 480
+        },
+        "pool": {
+          "pieces": 1812,
+          "wins": 193,
+          "burn": 1801,
+          "blank": 8,
+          "high": 42
+        },
+        "tracking": {
+          "pieces": 1814,
+          "wins": 189,
+          "burn": 1765,
+          "blank": 6,
+          "high": 42
+        }
+      },
+      "change": {
+        "2": 201,
+        "3": 83,
+        "4": 37,
+        "5": 19,
+        "6": 7,
+        "none": 133
+      },
+      "againstPool": {
+        "mean": 0.004166666666666667,
+        "low": -0.1405821497173838,
+        "high": 0.14891548305071717
+      },
+      "againstResidents": {
+        "mean": 0.6145833333333334,
+        "low": 0.40689102743053274,
+        "high": 0.822275639236134
+      },
+      "poolAgainstResidents": {
+        "mean": 0.6104166666666667,
+        "low": 0.4039973282554539,
+        "high": 0.8168360050778796
+      },
+      "scheduleAgainstResidents": {
+        "mean": 0.7520833333333333,
+        "low": 0.5351904505500008,
+        "high": 0.9689762161166658
+      },
+      "scheduleChange": {
+        "mean": 0.08541666666666667,
+        "low": -0.13362258584299386,
+        "high": 0.3044559191763272
+      }
+    },
+    "learning": {
+      "actors": {
+        "old": {
+          "pieces": 1317,
+          "wins": 90,
+          "burn": 1686,
+          "blank": 4,
+          "high": 360
+        },
+        "resident": {
+          "pieces": 1443,
+          "wins": 113,
+          "burn": 1702,
+          "blank": 4,
+          "high": 232
+        },
+        "ascending": {
+          "pieces": 1464,
+          "wins": 153,
+          "burn": 1697,
+          "blank": 0,
+          "high": 0
+        },
+        "earlier": {
+          "pieces": 1489,
+          "wins": 153,
+          "burn": 1799,
+          "blank": 8,
+          "high": 0
+        },
+        "later": {
+          "pieces": 1377,
+          "wins": 88,
+          "burn": 1691,
+          "blank": 3,
+          "high": 0
+        },
+        "rush": {
+          "pieces": 1407,
+          "wins": 57,
+          "burn": 1802,
+          "blank": 3,
+          "high": 480
+        },
+        "pool": {
+          "pieces": 1250,
+          "wins": 91,
+          "burn": 1716,
+          "blank": 3,
+          "high": 42
+        },
+        "tracking": {
+          "pieces": 1294,
+          "wins": 94,
+          "burn": 1725,
+          "blank": 2,
+          "high": 42
+        }
+      },
+      "change": {
+        "2": 211,
+        "3": 79,
+        "4": 41,
+        "5": 29,
+        "6": 5,
+        "none": 115
+      },
+      "againstPool": {
+        "mean": 0.09166666666666666,
+        "low": -0.07497317738235111,
+        "high": 0.25830651071568445
+      },
+      "againstResidents": {
+        "mean": -0.3104166666666667,
+        "low": -0.5506735714409012,
+        "high": -0.07015976189243217
+      },
+      "poolAgainstResidents": {
+        "mean": -0.40208333333333335,
+        "low": -0.6416664553567794,
+        "high": -0.16250021130988734
+      },
+      "scheduleAgainstResidents": {
+        "mean": -0.1375,
+        "low": -0.3852272183355008,
+        "high": 0.11022721833550078
+      },
+      "scheduleChange": {
+        "mean": -0.23333333333333334,
+        "low": -0.5055764686933234,
+        "high": 0.038909802026656726
+      }
+    },
+    "adoption": {
+      "actors": {
+        "old": {
+          "pieces": 1126,
+          "wins": 57,
+          "burn": 1774,
+          "blank": 0,
+          "high": 360
+        },
+        "resident": {
+          "pieces": 1268,
+          "wins": 86,
+          "burn": 1804,
+          "blank": 2,
+          "high": 232
+        },
+        "ascending": {
+          "pieces": 1536,
+          "wins": 154,
+          "burn": 1750,
+          "blank": 3,
+          "high": 0
+        },
+        "earlier": {
+          "pieces": 1424,
+          "wins": 139,
+          "burn": 2103,
+          "blank": 9,
+          "high": 0
+        },
+        "later": {
+          "pieces": 628,
+          "wins": 0,
+          "burn": 2198,
+          "blank": 20,
+          "high": 0
+        },
+        "rush": {
+          "pieces": 1269,
+          "wins": 33,
+          "burn": 1753,
+          "blank": 5,
+          "high": 480
+        },
+        "pool": {
+          "pieces": 1150,
+          "wins": 92,
+          "burn": 1744,
+          "blank": 1,
+          "high": 42
+        },
+        "tracking": {
+          "pieces": 1148,
+          "wins": 85,
+          "burn": 1731,
+          "blank": 0,
+          "high": 42
+        }
+      },
+      "change": {
+        "2": 207,
+        "3": 63,
+        "4": 53,
+        "5": 22,
+        "6": 8,
+        "none": 127
+      },
+      "againstPool": {
+        "mean": -0.004166666666666667,
+        "low": -0.13471339963872342,
+        "high": 0.12638006630539006
+      },
+      "againstResidents": {
+        "mean": -0.25,
+        "low": -0.44311445868833466,
+        "high": -0.056885541311665344
+      },
+      "poolAgainstResidents": {
+        "mean": -0.24583333333333332,
+        "low": -0.4366408505874674,
+        "high": -0.05502581607919929
+      },
+      "scheduleAgainstResidents": {
+        "mean": -1.3333333333333333,
+        "low": -1.5091790513337613,
+        "high": -1.1574876153329052
+      },
+      "scheduleChange": {
+        "mean": -1.6583333333333334,
+        "low": -1.8554709216244432,
+        "high": -1.4611957450422237
+      }
+    }
+  },
+  "records": 4800,
+  "distinct": 916,
+  "accuracy": {
+    "familiar": {
+      "base": 0.5535539641203704,
+      "tracking": 0.5459216373181219,
+      "delta": {
+        "mean": -0.007632326802248683,
+        "low": -0.010951813135117582,
+        "high": -0.004312840469379785
+      }
+    },
+    "earlier": {
+      "base": 0.4602031663359791,
+      "tracking": 0.42195457175925916,
+      "delta": {
+        "mean": -0.038248594576719544,
+        "low": -0.04361397389859381,
+        "high": -0.03288321525484528
+      }
+    },
+    "later": {
+      "base": 0.5429662698412697,
+      "tracking": 0.5269458912037037,
+      "delta": {
+        "mean": -0.016020378637566137,
+        "low": -0.021968234703332295,
+        "high": -0.01007252257179998
+      }
+    },
+    "ascending": {
+      "base": 0.3971273561507936,
+      "tracking": 0.38185949900793614,
+      "delta": {
+        "mean": -0.015267857142857146,
+        "low": -0.020501079069879694,
+        "high": -0.010034635215834597
+      }
+    },
+    "rush": {
+      "base": 0.5082626488095235,
+      "tracking": 0.49604538690476174,
+      "delta": {
+        "mean": -0.012217261904761906,
+        "low": -0.017833726249315913,
+        "high": -0.006600797560207899
+      }
+    }
+  },
+  "duelists": [
+    "old",
+    "resident",
+    "ascending",
+    "earlier",
+    "later",
+    "rush",
+    "pool",
+    "tracking",
+    "1326457",
+    "2154367",
+    "1426357",
+    "1256437",
+    "1246357",
+    "5163274",
+    "3165274",
+    "2163574",
+    "2165473",
+    "2136574",
+    "3156472"
+  ],
+  "cycle": {
+    "selected": {
+      "order": [
+        "2154367",
+        "1426357",
+        "2165473"
+      ],
+      "gaps": [
+        0.34375,
+        0.4895833333333333,
+        0.3020833333333333
+      ],
+      "smallest": 0.3020833333333333
+    },
+    "holdout": [
+      {
+        "mean": 0.1375,
+        "low": -0.21733073479280396,
+        "high": 0.492330734792804
+      },
+      {
+        "mean": 0.6479166666666667,
+        "low": 0.27019966358057085,
+        "high": 1.0256336697527626
+      },
+      {
+        "mean": 0.18958333333333333,
+        "low": -0.2126237219966165,
+        "high": 0.5917903886632832
+      }
+    ],
+    "confirmed": false
+  },
+  "tables": 62352,
+  "hash": "e2966cbf26a7662f3c9a3e43ee932876be0a2e3605e95517d9201dc2c9be831d",
+  "cpuUs": 64617062
+}
