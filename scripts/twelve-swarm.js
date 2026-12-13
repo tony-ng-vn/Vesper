@@ -55,6 +55,8 @@ function compete(seed) {
   const stream = (...keys) => keyed(['the-twelve-v1', seed, edition, ...keys])
   Math.random = stream('draw')
   const t = openTwelve([], roster, edition)
+  // Recreate seasons in which the higher qualifier held the Opal tie.
+  if (args.noPriority === '1') delete t.draw.opalPriority
   const player = (id) => t.members.find((a) => a.id === id)
   emit({ seed, edition, entrants: t.members.map((a) => a.name) })
   let pool = 0
@@ -178,6 +180,7 @@ try {
             ' --streams=' +
             streams +
             (reports ? ' --probe=reports' : '') +
+            (args.noPriority === '1' ? ' --noPriority=1' : '') +
             (args.edition ? ' --edition=' + args.edition : '') +
             ' --replay=yes',
         }),

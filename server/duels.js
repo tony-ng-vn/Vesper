@@ -24,6 +24,7 @@ import {
   note,
   seatLabel,
 } from './engine.js'
+import { opalBuyer } from '../public/programme.js'
 const versus = (x) => x.map((a, i) => seatLabel(i) + ' ' + a).join('  ·  ')
 // Only facts already disclosed at the reveal. Never save the incoming
 // commitment list wholesale: a prediction or discard can remain private.
@@ -209,13 +210,31 @@ for (let [id, title, rules, n] of [
     },
     show(s, i) {
       let p = s.lots[s.round - 1]
+      const buyer = id === 'gems' && s.opalPriority ? opalBuyer(s.recalled) : undefined
+      const priority =
+        buyer == null || s.over
+          ? ''
+          : buyer < 0
+            ? ' · First buyer advances on a draw'
+            : buyer === i
+              ? ' · A draw advances you'
+              : ' · Must win'
       const stakes = id === 'bid' && s.drawSeat != null ? (s.drawSeat === i ? 1 : -1) : 0
       return {
         ...(stakes ? { stakes } : {}),
+        ...(buyer != null ? { firstBuyer: buyer } : {}),
+        ...(buyer != null && s.over && s.winner === -1
+          ? {
+              summary:
+                s.summary +
+                (Math.max(0, buyer) === i ? ' · You advance' : ' · Your rival advances') +
+                (buyer < 0 ? ' on rank' : ' as first buyer'),
+            }
+          : {}),
         ...(id === 'gems' ? { holdings: [...s.gems[i]] } : {}),
         hint:
           id === 'gems'
-            ? ['Amber', 'Jade', 'Onyx'][p] + '  ·  Your sets ' + s.gems[i].join(' / ')
+            ? ['Amber', 'Jade', 'Onyx'][p] + '  ·  Your sets ' + s.gems[i].join(' / ') + priority
             : id === 'bingo'
               ? 'Tile ' + (p + 1) + '  ·  You are ' + ['○', '●'][i]
               : id === 'bells'

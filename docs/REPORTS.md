@@ -64,13 +64,13 @@ That difference cannot establish the benefit of learning someone’s play histor
 
 ## Reproduce a comparison
 
-Use the source revision that introduced this study, with higher qualifiers advancing on tied play-offs. Run each command in a fresh process. The replay is synthetic. Table and seat indices in the intervention examples start at zero. Action numbers start at one. In a matched replay, `deal` is a digest of the random values consumed by the dealer.
+Use the source revision that introduced this study, with higher qualifiers advancing on tied play-offs. The option `--noPriority=1` retains that tiebreak in later revisions with a first-purchase rule. Run each command in a fresh process. The replay is synthetic. Table and seat indices in the intervention examples start at zero. Action numbers start at one. In a matched replay, `deal` is a digest of the random values consumed by the dealer.
 
 ```sh
 node --test tests/twelve-streams.test.js
 node scripts/twelve-swarm.js --streams=matched --probe=reports --seed=31 --count=1 --replay=yes
-node scripts/twelve-swarm.js --streams=matched --probe=reports --seed=31 --count=300 --winners=yes > /tmp/twelve-full.jsonl
-node scripts/twelve-swarm.js --streams=matched --policy=no-study --seed=31 --count=300 --winners=yes > /tmp/twelve-muted.jsonl
+node scripts/twelve-swarm.js --streams=matched --probe=reports --seed=31 --count=300 --winners=yes --noPriority=1 > /tmp/twelve-full.jsonl
+node scripts/twelve-swarm.js --streams=matched --policy=no-study --seed=31 --count=300 --winners=yes --noPriority=1 > /tmp/twelve-muted.jsonl
 node scripts/report-counts.js /tmp/twelve-full.jsonl /tmp/twelve-muted.jsonl > /tmp/reports.json
 cmp /tmp/reports.json docs/checks/twelve-reports.json
 node scripts/twelve-swarm.js --streams=legacy --seed=31 --count=3 --replay=yes

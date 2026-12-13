@@ -6,9 +6,9 @@ Twelve guests enter. One leaves with the title. The same seat number stays with 
 
 1. Three groups of four open with Crown & Ash. The four places pay 6, 4, 2 and 0. If two guests tie for second, each receives 3. A four-way tie pays 3 each.
 2. Play an individual duel, then play the same game against a different rival on day three. You switch sides. Each win pays 6 pieces, a draw pays 3 each and a loss pays 0.
-3. The top four on the board are safe. The other eight play four elimination duels. An elimination draw goes to the higher qualifier. No pieces are awarded in these duels.
+3. The top four on the board are safe. The other eight play four elimination duels. A play-in draw goes to the higher qualifier. No pieces are awarded in these duels.
 4. Find a teammate or enter the automatic draw. Two teammates play separate tables against one opposing team. Compare the two results together. If your team wins more games, you each earn 6 pieces. A tied contest pays 3 per person. The losing pair earns 0.
-5. Play yesterday’s teammate in a personal duel, changing sides again. The top two qualify for the semi-finals. The bottom two leave. Places three through six play for the remaining two spots.
+5. Play yesterday’s teammate in a personal duel, changing sides again. The top two qualify for the semi-finals. The bottom two leave. Places three through six play for the remaining two spots. Elimination draws favour the higher qualifier except in the Opal Exchange play-off of a new edition III season. There, the first player to buy a jewel advances on a draw. If all eight lots are discarded, the higher qualifier advances. The table itself stays a draw. See [the paired play-off study](OPAL-CUT.md).
 6. The semi-final winners meet across three different games. A win scores 2 series points and a draw scores 1 each. The higher qualifier takes a tied series. The last game is skipped precisely when no result can change the champion.
 
 The board compares pieces first, then individual match wins and finally the lower numbered seat from the shuffled draw. Elimination ends your run for the title. You can stay for the results and advance the remaining competitions with the other viewers.
