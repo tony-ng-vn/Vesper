@@ -1,3 +1,4 @@
+import { perimeter as pits, harvestAgain, harvestTurn } from '../public/granary.js'
 import { ledgerMoves } from '../public/ledger.js'
 import { fenceMoves } from '../public/fence.js'
 import { fiveThreats, pathPairing } from '../public/deduction.js'
@@ -365,33 +366,42 @@ function ledger(v, { expert }) {
     expert ? 0 : 0.55,
   )
 }
-const pits = [0, 1, 2, 3, 7, 11, 15, 14, 13, 12, 8, 4]
 function sow(v, { expert }) {
   const b = pits.map((k) => +v.cells[k].text)
-  function turn(board, k, depth, alpha, beta) {
-    let seeds = board[k]
-    // Only the landing pit contributes at the leaf. Account for a complete
-    // lap landing back in the newly emptied pit, without copying the board.
-    if (depth === 1) {
-      const last = (k + seeds) % 12
-      return (last === k ? 0 : board[last]) + Math.ceil(seeds / 12)
-    }
-    const next = board.slice()
-    next[k] = 0
-    while (seeds--) next[(k = (k + 1) % 12)]++
-    const score = next[k]
-    next[k] = 0
-    let response = -Infinity
+  const turn = harvestTurn(v.round, v.harvestPick)
+  const depth = Math.min(13 - turn, expert ? 5 : 3)
+  const lead = v.score[v.seat] - v.score[1 - v.seat]
+  function search(k, ply, left, margin, alpha, beta) {
+    const seeds = b[k]
+    const last = (k + seeds) % 12
+    const gain = (last === k ? 0 : b[last]) + Math.ceil(seeds / 12)
+    if (left <= 1) return gain
+    b[k] = 0
+    for (let t = 1; t <= seeds; t++) b[(k + t) % 12]++
+    b[last] = 0
+    // Finishing a round behind or level keeps the turn. Translate a
+    // score window without reversing it if the same player picks twice.
+    const same = v.harvestPick && harvestAgain(Math.ceil(ply / 2), ply % 2 ? 1 : 2, margin + gain)
+    let low = same ? alpha - gain : gain - beta
+    const high = same ? beta - gain : gain - alpha
+    const nextLead = same ? margin + gain : -margin - gain
+    let reply = -Infinity
     for (let j = 0; j < 12; j++)
-      if (next[j]) {
-        response = Math.max(response, turn(next, j, depth - 1, score - beta, score - alpha))
-        if (score - response <= alpha) break
-        beta = Math.min(beta, score - response)
+      if (b[j]) {
+        reply = Math.max(reply, search(j, ply + 1, left - 1, nextLead, low, high))
+        if (reply >= high) break
+        low = Math.max(low, reply)
       }
-    return response === -Infinity ? score : score - response
+    b[last] = gain
+    for (let t = 1; t <= seeds; t++) b[(k + t) % 12]--
+    b[k] = seeds
+    return reply === -Infinity ? gain : gain + (same ? reply : -reply)
   }
-  const depth = Math.min(13 - v.round, expert ? 5 : 3)
-  return best(ids(v), (k) => turn(b, pits.indexOf(k), depth, -Infinity, Infinity), expert ? 0 : 0.7)
+  return best(
+    ids(v),
+    (k) => search(pits.indexOf(k), turn, depth, lead, -Infinity, Infinity),
+    expert ? 0 : 0.7,
+  )
 }
 
 function fence(v, { expert }) {

@@ -90,7 +90,7 @@ Memorize the sequence before turning it over. Remember which symbol was in the r
 
 Duel · Strategy · `sow`
 
-Sow any occupied pit clockwise, one seed per pit. Start at the top left and follow the perimeter. Score the new number in your last pit, then empty it. Highest harvest after six turns apiece or an empty granary wins.
+Empty a pit. Sow clockwise around the edge, one seed per pit, starting in the next pit. Take every seed in the last pit you reach. Each player sows once per round. The lower total opens the next round. On a tie, switch starters. Highest score wins after six rounds or when the pits are empty.
 
 ### The Spire
 

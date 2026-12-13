@@ -132,20 +132,28 @@ test('Each two-turn exchange matches the engine’s legal highest reply, includi
       const { cells, actions } = view(s, seat)
       const offers = exchanges(
         game,
-        { round: s.round, cells: cells.map((c) => c.text), legal: actions.map((a) => a.id) },
+        {
+          round: s.round,
+          harvestPick: s.harvestPick,
+          score: s.score,
+          cells: cells.map((c) => c.text),
+          legal: actions.map((a) => a.id),
+        },
         seat,
       )
-      for (const { pick, reply, cost, gain } of offers) {
+      for (const { pick, reply, cost, gain, net } of offers) {
         const after = structuredClone(s)
         assert(play(after, seat, String(pick)))
         assert.equal(after.score[seat] - s.score[seat], gain)
         const response = new Map()
-        for (const action of view(after, 1 - seat).actions) {
+        const actor = after.turn
+        for (const action of view(after, actor).actions) {
           const end = structuredClone(after)
-          assert(play(end, 1 - seat, action.id))
-          response.set(+action.id, end.score[1 - seat] - after.score[1 - seat])
+          assert(play(end, actor, action.id))
+          response.set(+action.id, end.score[actor] - after.score[actor])
         }
         assert.equal(cost, Math.max(0, ...response.values()))
+        assert.equal(net, gain + (actor === seat ? cost : -cost))
         if (cost) assert.equal(response.get(reply), cost)
       }
     }

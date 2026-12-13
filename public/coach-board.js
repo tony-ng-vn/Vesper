@@ -153,6 +153,36 @@ function exchange(id, b, k, i) {
   const best = maxBy(options, (m) => m.net)
   if (!current) return ''
   const cell = (j) => square(j, b.cols)
+  // At the end of a round a smaller harvest can keep the turn. Name
+  // who actually receives the next pit in each two-pick comparison.
+  if (current.again) {
+    const tied = b.score[i] + current.gain === b.score[1 - i]
+    return (
+      cell(k) +
+      ' took ' +
+      current.gain +
+      '. ' +
+      (tied ? 'Tied totals switch starters.' : 'The lower score starts the next round.') +
+      ' You had the next pick and could take ' +
+      current.cost +
+      ' at ' +
+      cell(current.reply) +
+      '.'
+    )
+  }
+  if (best.again && best.net > current.net && current.reply != null)
+    return (
+      cell(k) +
+      ' gave your rival the next pick. ' +
+      cell(best.pick) +
+      ' took ' +
+      best.gain +
+      ' but kept the turn. ' +
+      cell(best.reply) +
+      ' offered ' +
+      best.cost +
+      ' more.'
+    )
   if (current.reply != null && best.net > current.net && best.cost < current.cost) {
     const theirs =
       best.reply == null ? 'ends play' : 'allows at most ' + best.cost + ' back on the next turn'
