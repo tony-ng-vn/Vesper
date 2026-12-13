@@ -271,7 +271,7 @@ function diagram(a, stage, count) {
         (a.off
           ? 'K·'
           : stars
-            ? k < 8
+            ? k < a.sunStops
               ? 'G☀'
               : 'T☽'
             : 'T' +
@@ -287,7 +287,7 @@ function diagram(a, stage, count) {
   }
   if (stars || a.path) {
     for (let i = 1; i < count; i++) {
-      if (stars && i === 8) continue
+      if (stars && i === a.sunStops) continue
       const p = moves[i - 1],
         q = moves[i]
       const dx = x(q) - x(p),

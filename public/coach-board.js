@@ -1,6 +1,7 @@
 // Spatial tactics and route proofs. A board tip receives no future
 // state or opposing hand, even for a masked or cooperative position.
 import { cellName as square } from './patterns.js'
+import { starEnds, starRoutes } from './stars.js'
 import { ledgerMoves } from './ledger.js'
 import { fenceMoves } from './fence.js'
 import { lanternPlan } from './lantern.js'
@@ -666,14 +667,92 @@ function tour(b, k) {
   )
 }
 
+function stars(b, k, seat, ends, shortest) {
+  const [, sun, start, moon] = ends
+  const routes = starRoutes(b.cells, b.lit[0], seat)
+  const route = routes?.[k]
+  if (!route) return ''
+  if (seat && k === moon) return 'Both pairs are connected. The two paths share no square.'
+  if (route.count) {
+    if (k === sun)
+      return (
+        'The suns joined. Your partner still had ' +
+        word(route.count, 'route') +
+        ' from ' +
+        square(start, 5) +
+        ' to ' +
+        square(moon, 5) +
+        '.'
+      )
+    const alone = shortest(k)
+    if (!seat && alone < route.sun - 1)
+      return (
+        'The suns could meet in ' +
+        word(alone, 'more step') +
+        '. Leaving the moons a route required at least ' +
+        (route.sun - 1) +
+        ' more steps for the suns.'
+      )
+    if (seat)
+      return (
+        square(k, 5) +
+        ' left ' +
+        word(route.count, 'route') +
+        ' to the second moon. The shortest needed ' +
+        word(route.steps - 1, 'more step') +
+        '.'
+      )
+    return (
+      square(k, 5) +
+      ' left ' +
+      word(route.count, 'way') +
+      ' to connect both pairs. The shortest finish needed ' +
+      word(route.steps - 1, 'more step') +
+      ' between you.'
+    )
+  }
+  const alternatives = squares(b).filter((j) => routes[j]?.count)
+  const other = alternatives.length ? maxBy(alternatives, (j) => routes[j].count) : null
+  const suggestion =
+    other != null
+      ? ' ' + square(other, 5) + ' would have kept ' + word(routes[other].count, 'way') + ' to finish.'
+      : ''
+  if (!seat && !isFinite(shortest(start, moon, k)) && isFinite(shortest(start, moon)))
+    return 'Taking ' + square(k, 5) + ' cut the last route between the moons.' + suggestion
+  if (other == null)
+    return 'There was no complete solution even before this move. Look earlier for the last step that left both pairs a route.'
+  if (!seat && isFinite(shortest(k)) && isFinite(shortest(start, moon, k))) {
+    // Each route still exists alone. Is there a particular free square
+    // that both must use? Remove it in each independent search to prove it.
+    const shared = b.cells.findIndex(
+      (x, j) =>
+        !x && j !== k && !isFinite(shortest(k, sun, j)) && !isFinite(shortest(start, moon, k, j)),
+    )
+    return (
+      (shared >= 0
+        ? square(k, 5) + ' left both pairs needing ' + square(shared, 5) + '. Only one path can use it.'
+        : 'Each pair could still connect alone, but every sun path would block the moons.') + suggestion
+    )
+  }
+  return (
+    'From ' +
+    square(k, 5) +
+    ' there was no way to reach the other ' +
+    (seat ? 'moon.' : 'sun.') +
+    suggestion
+  )
+}
+
 function path(game, b, k, seat) {
-  const end = game === 'route' ? 35 : game === 'constellation' && !seat ? 19 : 24
-  if (k === end && game !== 'tour' && game !== 'path') return 'This step reached the goal.'
+  const ends = game === 'constellation' ? starEnds(b.cells) : null
+  if (game === 'constellation' && !ends) return ''
+  const end = game === 'route' ? 35 : ends ? ends[seat ? 3 : 1] : 24
+  if (k === end && !ends && game !== 'tour' && game !== 'path') return 'This step reached the goal.'
   if (!Number.isInteger(k)) return ''
   if (game === 'tour') return tour(b, k)
   if (game === 'path') return thread(b, k)
   const n = b.cols
-  function shortest(start, goal = end, blocked = -1) {
+  function shortest(start, goal = end, blocked = -1, also = -1) {
     const frontier = [start],
       distance = Array(b.cells.length).fill(Infinity)
     distance[start] = 0
@@ -684,6 +763,7 @@ function path(game, b, k, seat) {
         if (
           q < 0 ||
           q === blocked ||
+          q === also ||
           Number.isFinite(distance[q]) ||
           (q !== goal && game !== 'route' && b.cells[q] && b.cells[q] !== '♟')
         )
@@ -694,19 +774,10 @@ function path(game, b, k, seat) {
     }
     return Infinity
   }
+  if (ends) return stars(b, k, seat, ends, shortest)
   const remain = shortest(k),
     choices = squares(b),
     best = Math.min(...choices.map((j) => shortest(j)))
-  if (game === 'constellation' && !seat && !isFinite(shortest(5, 24, k)) && isFinite(shortest(5, 24)))
-    return (
-      'Taking ' +
-      square(k, 5) +
-      ' cut the last route between the moons. Your partner needs an open path from A2 to E5 when the suns join.'
-    )
-  if (game === 'constellation')
-    return isFinite(remain)
-      ? 'From here the same stars could connect in ' + word(remain, 'more step') + '.'
-      : 'This path could no longer reach its paired star.'
   // Older Star Chart records could keep a stale score immediately after
   // Undo. The number of steps in the prompt always followed the live path.
   const budget = game === 'route' ? Number(b.hint.match(/(\d+) steps left$/)?.[1]) : 16 - b.score[0]

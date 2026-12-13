@@ -2,7 +2,7 @@
 // contents cross into the teaching functions.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { seeded } from './fixtures.js'
+import { classicStars, seeded } from './fixtures.js'
 import { start, games, view, play } from '../server/games.js'
 import { beginRecord, recordMove, completeRecord, playerRecord } from '../server/records.js'
 import { exchanges, swing, unspent } from '../public/counterplay.js'
@@ -208,7 +208,7 @@ test('A banked point, an expiring bid and a repeated draw are different costs', 
 })
 
 test('Interference lessons cover a partner’s route, a public distance, a constrained set and a rival jewel', () => {
-  const stars = sample('constellation', [1, 6, 11, 10])
+  const stars = sample('constellation', [1, 6, 11, 10], classicStars)
   assert.match(note(stars), /A3 cut the last route between the moons/)
   const hunt = sample('hunt', [0, 2], (s) => {
     s.turn = 1

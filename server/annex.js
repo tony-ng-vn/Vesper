@@ -1,4 +1,6 @@
-import { oracleTests } from '../public/patterns.js'
+import { cellName, oracleTests } from '../public/patterns.js'
+import { starEnds } from '../public/stars.js'
+import { starDeals } from './star-deals.js'
 // Additional rooms use the same server-authoritative contract as the central arena.
 import { register, seq, pick, shuffle, dice, act, sum, grid, finish, note } from './engine.js'
 const arr = (n) => seq(n, (i) => i + 1)
@@ -405,20 +407,29 @@ register(
   'constellation',
   'Constellation',
   'Cooperative',
-  'Connect both pairs of stars without crossing paths. The first player traces the suns, then the second links the moons. Move orthogonally. Covering every space is optional. A trapped star ends the attempt.',
+  'The stars can start in different places. The first player joins the suns, then the second joins the moons. Starting at the highlighted star, move one square up, down, left or right. Paths cannot cross or share a square. Empty spaces are allowed. A trapped star ends the attempt.',
   {
     setup(s) {
       s.b = seq(25, () => '')
-      s.b[0] = s.b[19] = '☀'
-      s.b[5] = s.b[24] = '☽'
-      s.pos = 0
+      const [a, b, c, d] = pick(starDeals)
+      s.b[a] = s.b[b] = '☀'
+      s.b[c] = s.b[d] = '☽'
+      s.pos = a
     },
     legal(s) {
-      return cardinal(s.pos, 5).filter((j) => !s.b[j] || j === (s.turn ? 24 : 19))
+      const goal = starEnds(s.b)[s.turn ? 3 : 1]
+      return cardinal(s.pos, 5).filter((j) => !s.b[j] || j === goal)
     },
     view(s) {
+      const ends = starEnds(s.b)
+      const i = 2 * s.turn
       return {
-        hint: s.turn ? 'Connect the moons' : 'Connect the suns',
+        hint:
+          (s.turn ? 'Moons' : 'Suns') +
+          '  ·  ' +
+          cellName(ends[i], 5) +
+          ' to ' +
+          cellName(ends[i + 1], 5),
         ...grid(5, s.b, this.legal(s), { [s.pos]: { lit: true } }),
       }
     },
@@ -426,10 +437,11 @@ register(
       let j = +id
       s.pos = j
       s.score[i]++
-      if (j === 24) return finish(s, 0, 'Both paths complete')
-      if (j === 19) {
+      const [, sun, start, moon] = starEnds(s.b)
+      if (j === moon) return finish(s, 0, 'Both paths complete')
+      if (j === sun) {
         s.turn = 1
-        s.pos = 5
+        s.pos = start
       } else s.b[j] = ['○', '●'][i]
       if (!this.legal(s).length) finish(s, 1, 'A star was trapped')
     },

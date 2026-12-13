@@ -12,6 +12,15 @@ export function withRandom(random, run) {
   }
 }
 
+// Position from the original Constellation deal. Its four markers and
+// highlighted square are also sufficient to continue a pre-shuffle save.
+export function classicStars(s) {
+  s.b = Array(25).fill('')
+  s.b[0] = s.b[19] = '☀'
+  s.b[5] = s.b[24] = '☽'
+  s.pos = 0
+}
+
 // Independent odd-order square, solved by legal swaps.
 const square = Array.from({ length: 49 }, (_, k) => {
   const row = Math.floor(k / 7)
