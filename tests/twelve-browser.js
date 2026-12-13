@@ -109,6 +109,33 @@ try {
   assert.ok(!requests.some((r) => /report-(noor|silas)\.js$/.test(r)))
   await fit()
   await shot('report-before')
+  // A scrolled click can pass even when the footer hides half of the choices.
+  const checkOpening = async () => {
+    const viewport = p.viewportSize()
+    await p.setViewportSize({ width: 320, height: 568 })
+    await fit()
+    const targets = await p.locator('.xr-hand button').evaluateAll((cards) =>
+      cards
+        .filter((card) => {
+          const r = card.getBoundingClientRect()
+          return (
+            r.height >= 44 &&
+            r.width >= 44 &&
+            [r.top + 5, r.bottom - 5].every((y) =>
+              card.contains(document.elementFromPoint(r.x + r.width / 2, y)),
+            )
+          )
+        })
+        .map((card) => card.textContent),
+    )
+    assert.deepEqual(
+      targets,
+      ['1', '2', '3', '4', '5', '6', '7', '8'],
+      'Show all eight openings above the footer',
+    )
+    await p.setViewportSize(viewport)
+  }
+  await checkOpening()
   await press('.xr-hand [data-v="5"]')
   await p.waitForSelector('[data-report-result]')
   assert.match(await p.locator('.xii-page').innerText(), /Win 11–5 · Play-in/)
@@ -120,6 +147,7 @@ try {
   await press('[data-do=twelveDecide][data-v="next"]')
   assert.ok(!requests.some((r) => r.endsWith('/report-silas.js')))
   assert.doesNotMatch(await p.locator('.xii-page').innerText(), /Iris|switches|9–8/)
+  await checkOpening()
   await p.locator('.xr-hand [data-v="6"]').focus()
   await p.keyboard.press('Enter')
   await p.waitForSelector('[data-report-result]')

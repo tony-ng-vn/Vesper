@@ -1501,6 +1501,12 @@
   .xr-note {
     margin-block: 6px;
   }
+  .xr-hand {
+    width: min(100%, 216px);
+  }
+  .xr-hand button {
+    aspect-ratio: 1;
+  }
   .xr-note b {
     font-size: 16px;
     line-height: 1.5;

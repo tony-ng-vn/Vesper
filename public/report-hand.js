@@ -103,20 +103,19 @@ export function exercise({ show, button, group, txt, hint, split, toast }) {
             ', facing ' +
             rival +
             '.</h3>' +
-            txt(rank(place) + ' of 12 · ' + pieces + ' pieces. Top four skip the play-in.') +
-            hint('A win pays 6 pieces, a draw 3 and a loss 0.'),
+            txt(rank(place) + ' · ' + pieces + ' pieces · Top 4 skip the play-in') +
+            hint('Win 6 pieces · Draw 3 · Loss 0'),
         ) +
         group(
-          source + '’s report',
-          txt(rival + ' played these cards yesterday, in order.') +
-            '<div class="xr-note">' +
+          source + '’s report · ' + rival + ' on day 2',
+          '<div class="xr-note" role="group" aria-label="Cards in order of play">' +
             strip +
             '</div>' +
-            hint('Both get 1–8 again. Use each card once.'),
+            hint('Both play 1–8 once each, in secret.'),
         )
       right = group(
-        'Choose your first card',
-        txt('Play in secret. Higher wins 2. Consecutive ranks give the lower card 3. Ties score 0.') +
+        'Pick your first card · 1–8',
+        txt('Higher wins 2. One apart? Lower wins 3. Ties score 0.') +
           choose(0) +
           txt('Most points after eight rounds wins.') +
           hint('Residents finish your duel. The five other results stay fixed.'),
