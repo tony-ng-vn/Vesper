@@ -1,4 +1,4 @@
-import { score } from './organ.js'
+import { drawknobs, score } from './organ.js'
 import { basinWater } from './basin.js'
 
 // Vesper is built in metres. The nave, galleries and gable share the same
@@ -474,7 +474,13 @@ export function palace({
     add(new T.BoxGeometry(), x, 1.29, -9.513, .631, .406, .034, 0xb7986e, 2, angle)
     if (typeof document !== 'undefined') {
       tex.firstLight ??= firstLight(T)
-      decal(tex.firstLight, x, 1.2945, -9.4912, .613, .39, angle, 0xdfd1bb)
+      const { music, faces } = tex.firstLight.userData
+      decal(tex.firstLight, x, 1.2945, -9.4912, .613, .39, angle, 0xdfd1bb, 1, false, music)
+      // A millimetre above each disc. Only the lettering and ring cover
+      // the shaded porcelain, batched with the sheet music.
+      tips.forEach(([u, y, z], i) =>
+        decal(tex.firstLight, x + u, y, z + .008, .044, .044, 0, 0xffffff, 1, false, faces[i]),
+      )
     }
   }
 
@@ -1373,17 +1379,18 @@ export function palace({
 // system, treble over two bass clefs (second manual and pedal), 6/8.
 function firstLight(T) {
   const sheet = document.createElement('canvas')
-  sheet.width = 1024
+  const spread = 1024
+  sheet.width = spread + 96
   sheet.height = 672
   const c = sheet.getContext('2d')
-  const paper = c.createLinearGradient(0, 0, 1024, 0)
+  const paper = c.createLinearGradient(0, 0, spread, 0)
   for (const [at, value] of [
     [0, '#bf9567'], [.01, '#e5c797'], [.12, '#fbe5b8'], [.45, '#edd1a1'],
     [.495, '#c9a776'], [.5, '#744c2e'], [.51, '#cfa86f'], [.59, '#f3dca5'],
     [.89, '#f9e5b4'], [.99, '#efd1a5'], [1, '#bc986b'],
   ]) paper.addColorStop(at, value)
   c.fillStyle = paper
-  c.fillRect(0, 0, sheet.width, sheet.height)
+  c.fillRect(0, 0, spread, sheet.height)
   c.fillStyle = c.strokeStyle = '#301c13'
   c.textAlign = 'center'
   const text = (s, x, y, font = 'italic 17px Georgia, serif') => {
@@ -1530,7 +1537,23 @@ function firstLight(T) {
     }
     text('—   ' + (3 + page) + '   —', m + 256, 640)
   }
+  // Put the drawknob inscriptions in a transparent strip beside the
+  // spread. Leave a gutter around the ink for bilinear filtering.
   const image = new T.CanvasTexture(sheet)
+  image.userData.music = [0, 0, spread / sheet.width, 1]
+  image.userData.faces = Object.values(drawknobs).map(({ division, rank, feet }, i) => {
+    const x = spread + 48, y = 42 + i * 84
+    c.fillStyle = c.strokeStyle = '#211b1a'
+    c.beginPath()
+    c.ellipse(x, y, 34, 34, 0, 0, 2 * pi)
+    c.lineWidth = 2.2
+    c.stroke()
+    text(division, x, y - 12, 'bold 15px Georgia, serif')
+    c.font = 'bold 17px Georgia, serif'
+    c.fillText(rank[0].toUpperCase() + rank.slice(1), x, y + 6, 59)
+    text(feet + '′', x, y + 25, 'bold 19px Georgia, serif')
+    return [(x - 39) / sheet.width, (y - 39) / sheet.height, 78 / sheet.width, 78 / sheet.height]
+  })
   image.colorSpace = T.SRGBColorSpace
   return image
 }
@@ -1541,18 +1564,29 @@ const environment = `
 uniform sampler2D sky;
 vec3 atmosphere(vec3 d){
   d=normalize(d);
-  float a=atan(d.x,-d.z)/6.283185;
-  float v=clamp(.507+asin(clamp(d.y,-1.,1.))*.141,.006,.99);
+  // The bright cloud opening is at UV (.618, .598), about 18 degrees up.
+  // Centre it on the baked sun at 40 degrees. Shift rays along
+  // its azimuth, keeping the horizon level. Let the displacement
+  // fall away behind the sun to retain the scale of the far clouds.
+  const vec3 light=normalize(vec3(-.53,.83,-.84));
+  const vec3 axis=normalize(vec3(light.x,0.,light.z));
+  const float c=dot(light,axis);
+  const float shift=(cos(.308)-c)/(1.-cos(.308)*c);
+  const float scale=inversesqrt(1.-shift*shift);
+  vec3 aligned=normalize(d+axis*((scale-1.)*dot(d,axis)+scale*shift));
+  float sun=max(dot(d,light),0.);
+  vec3 skyRay=normalize(mix(d,aligned,sun*sun));
+  float a=atan(skyRay.x,-skyRay.z)/6.283185;
+  float v=clamp(.5+asin(clamp(skyRay.y,-1.,1.))/3.141593,.003,.997);
   // Longitude repeats. Differentiate across the short way round the seam,
   // avoiding a single dotted column of over-blurred clouds when turning.
   vec2 uv=vec2(.708+a,v), dx=dFdx(uv), dy=dFdy(uv);
   dx.x-=floor(dx.x+.5);dy.x-=floor(dy.x+.5);
   vec3 photo=textureGrad(sky,uv,dx,dy).rgb;
-  float horizon=smoothstep(-.18,.23,d.y);
-  float son=max(dot(d,normalize(vec3(-.53,.83,-.84))),0.);
-  vec3 tint=pow(max(photo,vec3(.002)),vec3(2.1))*vec3(1.32,1.036,.91);
-  tint=mix(vec3(.977,.736,.492),tint,.25+.74*horizon);
-  tint+=vec3(1.,.77,.42)*(.22*pow(son,12.)+1.72*pow(son,420.));
+  float horizon=smoothstep(-.09,.32,d.y);
+  vec3 tint=pow(max(photo,vec3(.002)),vec3(2.24))*vec3(1.08,1.025,1.027);
+  tint=mix(vec3(.863,.682,.463),tint,.36+.64*horizon);
+  tint+=vec3(1.,.744,.456)*(.32*pow(sun,12.)+2.23*pow(sun,510.));
   // Compress the shoulder of the sky independently of the building.
   // This keeps lit cloud detail and its colour in the glazing.
   vec3 excess=max(tint-.705,vec3(0.));
@@ -1601,6 +1635,70 @@ export function envelope(T, root, texture, leaves, sunlight = null) {
     faces = [],
     infill = []
   return {
+    // The set-back diamond lights are already batched by colour.
+    // Preserve the lead and coloured transmission. Only the glass
+    // returns the sky above each bay as the viewer walks past.
+    leaded(surface) {
+      return {
+        uniforms: {
+          sky: { value: texture }, surface: { value: surface },
+          outside: { value: leaves ? 1 : 0 },
+        },
+        transparent: true,
+        vertexShader: `
+          attribute vec4 tint;
+          varying vec4 col;
+          varying vec2 v;
+          varying vec3 p;
+          void main(){
+            vec4 q=modelMatrix*vec4(position,1.);
+            p=q.xyz;
+            col=tint;v=uv;
+            gl_Position=projectionMatrix*viewMatrix*q;
+          }`,
+        fragmentShader: environment + `
+          uniform sampler2D surface;
+          uniform float outside;
+          varying vec4 col;
+          varying vec2 v;
+          varying vec3 p;
+          void main(){
+            vec3 normal=normalize(cross(dFdx(p),dFdy(p)));
+            vec2 uv=v;
+            if(p.y<3.7){
+              // Register the two heavy lead lines in the glass with
+              // the actual bars 370 mm either side of each centre.
+              bool inner=abs(normal.z)>.5&&p.z<59.;
+              vec2 rails=inner?vec2(.377,.703):vec2(.335,.658);
+              float span=inner?.216:.214;
+              float x=abs(v.x-.5);
+              float u=(1./6.)*min(1.,x/span)+(1./3.)*max(0.,(x-span)/(.5-span));
+              uv.x=.5+sign(v.x-.5)*u;
+              uv.y=.309*min(1.,v.y/rails.x)
+                   +.405*clamp((v.y-rails.x)/(rails.y-rails.x),0.,1.)
+                   +.286*max(0.,(v.y-rails.y)/(1.-rails.y));
+            }
+            vec4 pane=texture2D(surface,uv)*col;
+            vec3 incident=normalize(p-cameraPosition);
+            vec3 ray=reflect(incident,normal);
+            // The rolled glass varies in thickness between diamond lights.
+            vec2 phase=uv*vec2(25.133,58.14);
+            ray.xy+=.012*sin(phase+dot(p,vec3(.108,.051,.134)))*
+                    (1.-smoothstep(vec2(.52),vec2(2.),fwidth(phase)));
+            vec3 skyColor=atmosphere(ray);
+            if(pane.a<.002)discard;
+            float polished=smoothstep(.012,.107,max(pane.r,pane.b));
+            float horizon=mix(.20,-.015,outside);
+            float skyWeight=smoothstep(horizon-.15,horizon+.19,ray.y);
+            vec3 reflected=mix(vec3(.068,.062,.057),skyColor,skyWeight);
+            float R=.042+.958*pow(1.-clamp(abs(dot(incident,normal)),0.,1.),5.);
+            vec3 transmitted=pane.rgb*vec3(.495,.62,.75);
+            pane.rgb=mix(transmitted,reflected,polished*(2.*R/(1.+R)));
+            gl_FragColor=pane;
+            #include <colorspace_fragment>
+          }`,
+      }
+    },
     spray(x, y, z, w, h, a, s, t, lean = 0) {
       const base = sprays.length / 3
       for (const v of [0, 1])
@@ -1683,10 +1781,10 @@ export function envelope(T, root, texture, leaves, sunlight = null) {
               float d=length(cameraPosition-p);
               vec3 radial=normalize(p-cameraPosition);
               float trans=pow(max(0.,dot(radial,normalize(vec3(-.53,.83,-.84)))),8.);
-              vec3 c=pow(sample0.rgb,vec3(2.15))*vec3(1.,.87,.659)*power;
-              c*=1.-vec3(.416,.357,.264)*shade;
-              c+=trans*vec3(.16,.094,.044)*(1.-shade);
-              c=mix(c,vec3(.50,.398,.264),1.-exp(-d*.0088));
+              vec3 c=pow(sample0.rgb,vec3(2.15))*vec3(.96,.934,.74)*power;
+              c*=1.-vec3(.49,.37,.27)*shade;
+              c+=trans*vec3(.153,.12,.044)*(1.-shade);
+              c=mix(c,vec3(.13,.166,.196)+trans*vec3(.25,.198,.137),1.-exp(-d*.0038));
               gl_FragColor=vec4(c,1.);
               #include <colorspace_fragment>
             }`,
@@ -1722,24 +1820,30 @@ export function envelope(T, root, texture, leaves, sunlight = null) {
           void main(){
             vec3 v=normalize(p-cameraPosition);
             vec3 N=normalize(n);
-            float f=pow(max(0.,1.-abs(dot(v,N))),4.);
+            // Add the internal returns of both faces of a thin sheet.
+            float side=.041+.959*pow(max(0.,1.-abs(dot(v,N))),5.);
+            float reflected=2.*side/(1.+side);
             vec3 ray=reflect(v,N);
             vec2 edge=min(sheet.xy,1.-sheet.xy);
-            float border=1.-smoothstep(.0,.066,min(edge.x,edge.y));
+            float distanceToLead=min(edge.x,edge.y);
+            float halfPixel=min(.12,.5*fwidth(distanceToLead));
+            float border=1.-smoothstep(.009-halfPixel,.074+halfPixel,distanceToLead);
             float grain=sheet.z;
-            // A shallow convexity catches the cloud edge. The cool rim
-            // models absorption at the lead and the warmer middle stays clear.
-            float wave=.006*sin(p.y*6.2+p.z*2.36+p.x*.95);
-            ray.xy+=(sheet.xy-.5)*(.016+.007*grain)+vec2(.012*grain,wave-.009*grain);
-            vec3 color=atmosphere(ray);
-            color=mix(vec3(.078,.169,.196),color,.382+f*.586);
-            color*=.98+.059*grain;
-            if(abs(p.x)>12.){
-              color=mix(color,atmosphere(normalize(ray+vec3(.0,.26,.0))),.21+.22*f);
-              f=.054+.577*f;
-            }
-            color*=1.-vec3(.114,.09,.052)*border;
-            gl_FragColor=vec4(color,.167+.511*f+.061*border);
+            // Bow and small variations stay attached to the rolled sheets.
+            // A ray returned toward the floor sees a much darker interior.
+            float wave=.007*sin(p.y*6.2+p.z*2.36+p.x*.95);
+            ray.xy+=(sheet.xy-.5)*(.02+.009*grain)+vec2(.014*grain,wave-.011*grain);
+            vec3 cloud=atmosphere(ray)*mix(.27,1.,smoothstep(-.33,.15,ray.y));
+            // At the upright fanlights the painted rods divide the panes.
+            // Keep their edges against the sky even when a spoke or a
+            // glazing bar falls between adjacent pixel centres.
+            vec2 distance=edge/max(fwidth(sheet.xy),vec2(.0001));
+            float bar=1.-smoothstep(.08,1.18,min(distance.x,distance.y));
+            float leak=step(.97,abs(N.z))*bar*.36;
+            float stain=.067+.038*grain+.164*border+leak;
+            float opacity=reflected+(1.-reflected)*stain;
+            vec3 color=mix(vec3(.042,.132,.149),cloud,reflected/opacity);
+            gl_FragColor=vec4(color,opacity);
             #include <colorspace_fragment>
           }`,
         }),

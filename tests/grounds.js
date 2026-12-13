@@ -3,9 +3,12 @@
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { palace, fountains, envelope } from '../public/palace.js'
+import { drawknobs } from '../public/organ.js'
+import { createCanvas } from '@napi-rs/canvas'
 import { rooms, clear, route, tables, traversable } from '../public/plan.js'
 
 const V = T.Vector3
+const atlas = [], ink = []
 const make = id => {
   const room = rooms.find(r => r.id === id)
   const objects = [], banners = [], panes = [], markers = []
@@ -48,7 +51,9 @@ const make = id => {
   palace({
     T, room, tex, box, cyl, ball, place, reset, add, glass,
     glow: noop, shadow: noop, ring: noop, sign: name => ({ name }),
-    decal(image, x, y, z, w, h) {
+    decal(image, x, y, z, w, h, angle, tint, alpha, halo, clip) {
+      if (image && image === tex.firstLight)
+        atlas.push({ image: image.image, centre: new V(x, y, z).applyMatrix4(placement), w, h, clip })
       if (image === tex.banner) banners.push({ x, y, z, w, h })
       if (image?.name) {
         const corners = []
@@ -72,7 +77,22 @@ const make = id => {
   return { objects, banners, panes, sheets, markers }
 }
 
-const garden = make('promenade'), hall = make('orangery')
+const garden = make('promenade')
+globalThis.document = {
+  createElement(tag) {
+    assert.equal(tag, 'canvas')
+    const canvas = createCanvas(1, 1)
+    const c = canvas.getContext('2d')
+    const draw = c.fillText.bind(c)
+    c.fillText = (label, x, y, ...args) => {
+      ink.push({ label, x, y })
+      draw(label, x, y, ...args)
+    }
+    return canvas
+  },
+}
+const hall = make('orangery')
+delete globalThis.document
 const hit = (objects, start, direction, length) =>
   new T.Raycaster(start, direction, 0, length).intersectObjects(objects, false).length > 0
 
@@ -215,6 +235,31 @@ const bank = (tint, count) => hall.objects.filter(m => m.tint === tint && m.stru
   m.geometry.attributes.position.count === count * 24)
 assert.equal(bank(0xead4a8, 72).length, 1)
 assert.equal(bank(0x1d1411, 50).length, 1)
+
+// The two jambs carry the actual registrations in the score. Test the ink
+// sent to the canvas, the location of the tip and a player's line of sight.
+const [spread, ...porcelain] = atlas
+assert.equal(porcelain.length, 8)
+assert.equal(Object.keys(drawknobs).length, porcelain.length)
+assert.equal(spread.clip[2] * spread.image.width, 1024)
+for (const [j, { division, rank, feet }] of Object.values(drawknobs).entries()) {
+  const { image, centre, w, h, clip: [u, v, s, t] } = porcelain[j]
+  assert.equal(image, spread.image)
+  assert.equal(Math.sign(centre.x - spread.centre.x), j < 4 ? -1 : 1)
+  if (j % 4) assert.ok(centre.y > porcelain[j - 1].centre.y)
+  const inside = ink.filter(({ x, y }) =>
+    x >= u * image.width && x < (u + s) * image.width &&
+    y >= v * image.height && y < (v + t) * image.height)
+  assert.deepEqual(inside.map(i => i.label.toLowerCase()), [division.toLowerCase(), rank, feet + '′'])
+  const eye = new V(centre.x, 1.81, -8.74)
+  assert.ok(clear(eye.x, eye.z + 48))
+  for (const [dx, dy] of [[0, 0], [.44, 0], [-.44, 0], [0, .44], [0, -.44]]) {
+    const p = centre.clone().add(new V(dx * w, dy * h, 0))
+    assert.ok(hit(hall.objects, p, new V(0, 0, -1), .0011), 'detached ' + rank)
+    const ray = p.clone().sub(eye), length = ray.length()
+    assert.ok(!hit(hall.objects, eye, ray.normalize(), length), 'obscured ' + rank)
+  }
+}
 
 // Check lettering against opaque architecture from a legal approach.
 // A previous south gate sign was hidden behind its own arched soffit.

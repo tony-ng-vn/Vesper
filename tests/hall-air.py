@@ -34,7 +34,10 @@ def visibility(u, v, y):
 def scatter(hits, count, field=False, phase=.5):
     eye = np.array([0., 1.81, 57.2])
     delta = hits - eye
-    t = (np.arange(count)[None, :] + phase) / count
+    # Match the bounded march from the surface back toward the viewer.
+    distance = np.linalg.norm(delta, axis=1)
+    span = np.minimum(23., distance)
+    t = 1. - (np.arange(count)[None, :] + phase) / count * (span / distance)[:, None]
     x, y, z = (eye + delta[:, None, :] * t[..., None]).transpose(2, 0, 1)
     u, v = x + y * 53/83, z + y * 84/83
     if field:
@@ -43,10 +46,13 @@ def scatter(hits, count, field=False, phase=.5):
         h = height[((v - 34) * 32).astype(int), ((u + 18) * 32).astype(int)]
         s = np.clip((y - h + .095) / .063, 0, 1)
         clear = s * s * (3 - 2*s)
-    return (1 - np.exp(-.027 * np.linalg.norm(delta, axis=1) * clear.mean(axis=1))) / .027
+    # The same air attenuates both skylight and sunlight. Only the
+    # fraction reached by the sun contributes to the forward lobe.
+    density = .0038
+    return clear.mean(axis=1) * span * (-np.expm1(-density * distance) / (density * distance))
 
 
-# Organ, trusses, galleries and floor. The points lie within the march interval.
+# Organ, trusses, galleries and floor, including rays beyond the march limit.
 rng = np.random.default_rng(65)
 x = rng.uniform(-7.5, 7.5, 512)
 z = rng.uniform(37, 56, 512)
