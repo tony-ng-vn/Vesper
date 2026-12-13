@@ -67,3 +67,9 @@ Open **Try a season decision → Juno’s bid**. With four coins left, how much 
 Replay any of the five bids against Iona’s recorded offer. Then change her offer by one coin. Both residents play the last two lots from the new position. **Recorded season** always follows the original result. The exercise recalculates only the play-off.
 
 This edition III example uses a synthetic season. At revision `dcfe38c`, run `node scripts/twelve-league.js --mode=priority --edition=3 --seed=3340005 --count=1 --variant=1 --book=7` to see Juno’s finish. Replace `--book=7` with `--trace=yes` for the public bids in the second draw, stage 7, table index 1. The browser needs only public plays and scores. Run `node --test tests/juno-bid.test.js` to check the actual bids, balances, scores and optimal mix across the ten replays.
+
+### Play for the small crown
+
+Open **Try a season decision → Crown**. Sol has three points. Nobody else has scored. Your five and seven must cover the one-point crown and then the four-point crown. Try to take second place. Once you choose, you can reverse either your cards or Sol’s. **All seven rounds** shows how each place was won.
+
+This is a constructed day-one table. The cards left in every hand follow from the five public reveals. Iris and Mara keep their choices when you change yours. The game uses the same prize and placement rules as the season. Run `node --test tests/crown-choice.test.js` to check all sixteen possible endings against the dealer.
