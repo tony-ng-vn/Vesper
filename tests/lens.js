@@ -33,11 +33,16 @@ const load = new Function(
     renderer=rendererStub
     composeActors=()=>{}
     distantMaterial=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
-    const far=new T.Mesh(new T.BoxGeometry(),distantMaterial)
-    distant.set('prison',far)
-    scene.add(far)
+    // A second arch, a third visible through it, an unopened fourth
+    // and a room alongside the third. Insert them in reverse depth order.
+    for(const id of ['vault','workshop','tunnel','prison']){
+      const mesh=new T.Mesh(new T.BoxGeometry(),distantMaterial)
+      mesh.visible=id!=='vault'
+      distant.set(id,mesh)
+      scene.add(mesh)
+    }
     return {
-      scene, cam,
+      scene, cam, distant, distantMaterial,
       frame(multisample) {
         software=!multisample
         reflectedWorld(true)
@@ -60,6 +65,7 @@ for (const [memory, multisample] of [
     opacity = 0.37,
     attempt,
     ranges,
+    openings,
     stop
   const clear = new T.Color(0x562c15)
   const interrupted = new Error('interrupted raster')
@@ -95,6 +101,19 @@ for (const [memory, multisample] of [
         const q = film.cam.projectionMatrix.elements
         for (const i of [2, 6, 10, 14]) assert.equal(p[i], q[i])
       }
+      for (const [id, mesh] of film.distant) {
+        if (object === mesh) {
+          assert.equal(mesh.material, film.distantMaterial)
+          assert.equal(this.autoClear, openings.length === 0)
+          openings.push(id)
+        }
+        if (object === film.scene && lens === film.cam) {
+          assert.equal(mesh.material !== film.distantMaterial, openings.includes(id))
+          if (id === 'tunnel' && openings.includes(id)) {
+            assert.equal(mesh.material, film.distant.get('prison').material)
+          }
+        }
+      }
       if (object === table || (object === film.scene && lens === film.cam)) {
         const { start, count } = table.geometry.drawRange
         ranges.push([start, Math.min(start + count, table.geometry.index.count)])
@@ -120,8 +139,11 @@ for (const [memory, multisample] of [
     stop = fault
     attempt = []
     ranges = []
-    if (fault < 0) film.frame(multisample)
-    else
+    openings = []
+    if (fault < 0) {
+      film.frame(multisample)
+      assert.deepEqual(openings, memory > 2 && !multisample ? ['prison', 'tunnel'] : [])
+    } else
       assert.throws(
         () => film.frame(multisample),
         (e) => e === interrupted,
@@ -169,6 +191,7 @@ for (const [memory, multisample] of [
     g.setDrawRange(0, visible.length)
     ranges = []
     attempt = []
+    openings = []
     film.frame(multisample)
     complete(visible.length)
     assert.deepEqual(g.drawRange, { start: 0, count: visible.length })
