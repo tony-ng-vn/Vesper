@@ -461,6 +461,94 @@ function takeSeat(p, game, mode = 'practice', skill, practiceSeat) {
   return p.state.lobby?.key
 }
 
+test('Afterimage turns privately, survives a seat handoff and records only seals', (t) => {
+  const { connect, h } = run(t)
+  let a = connect()
+  const b = connect()
+  b.send('join', { code: takeSeat(a, 'memory', 'private') })
+  const { key, deadline } = a.state.match
+  const remembered = []
+  for (let rev = 0; rev < 5; rev++) {
+    const prior = b.state.match
+    const count = b.states.length
+    remembered.push(prior.memorize)
+    assert.deepEqual(a.state.match.memorize, prior.memorize)
+    assert.equal(prior.memorize.length, 6)
+    assert.equal(prior.strip, null)
+    assert.deepEqual(prior.actions.map((x) => x.id), ['turn'])
+    a.act('1')
+    a.send('act', { key, rev: rev - 1, id: 'turn' })
+    a.send('act', { key, rev, seat: 1, id: 'turn' })
+    assert.equal(a.state.match.strip, null)
+    assert.equal(a.state.match.play, true)
+    a.act('turn')
+    const turned = a.state.match
+    assert.equal(turned.rev, rev)
+    assert.equal(turned.memorize, null)
+    assert.equal(turned.strip.length, 3)
+    assert.equal(turned.actions.length, 15)
+    assert.equal(b.states.length, count)
+    a.act('turn')
+    if (rev === 0) {
+      a = a.reconnect()
+      assert.equal(a.state.match.deadline, deadline)
+    }
+    assert.deepEqual(a.state.match, turned)
+    a.act('1')
+    a.act('3')
+    assert.equal(a.state.match.sealed, '1')
+    assert.equal(b.states.length, count)
+    assert.deepEqual(b.state.match, prior)
+    b.act('turn')
+    assert.deepEqual(b.state.match.strip, turned.strip)
+    b.act('3')
+  }
+  assert.ok(a.state.match.over)
+  for (const [guest, id] of [[a, '1'], [b, '3']]) {
+    const { events } = playerRecord(h.completed[0], guest.user)
+    assert.deepEqual(events.map((e) => e.id), Array(5).fill(id))
+    assert.deepEqual(events.map((e) => e.before.memorize), remembered)
+    assert.ok(events.every((e) => e.before.legal.length === 15))
+    assert.equal(guest.state.me.ledger.memory.moves, 5)
+  }
+})
+
+test('A late Afterimage turn cannot reveal the unplayed flop or reset the clock', (t) => {
+  const { connect, h } = run(t)
+  const a = connect()
+  const b = connect()
+  b.send('join', { code: takeSeat(a, 'memory', 'private') })
+  a.act('turn')
+  a.act('1')
+  t.mock.timers.tick(90001)
+  b.act('turn')
+  assert.equal(h.completed[0].header.reason, 'timeout')
+  assert.equal(b.state.match.winner, 0)
+  assert.equal(b.state.match.strip, null)
+  assert.equal(b.state.match.memorize, null)
+  assert.deepEqual(b.state.match.actions, [])
+})
+
+test('Afterimage preview recovery keeps the same shared cards and the six positions covered', (t) => {
+  const { connect, vault } = run(t, true)
+  const a = connect()
+  takeSeat(a, 'memory')
+  a.act('turn')
+  const fresh = house(emptyHouse(), new Map(), vault)
+  let match
+  const peer = {
+    emit(name, state) {
+      if (name === 'state') match = state.match
+    },
+  }
+  fresh.connect(peer, { token: a.token, receipt: a.state.receipt })
+  assert.equal(match.deadline, null)
+  assert.equal(match.memorize, null)
+  assert.deepEqual(match.strip, a.state.match.strip)
+  fresh.receive(peer, { verb: 'act', key: match.key, rev: match.rev, id: '1' })
+  assert.equal(match.sealed, '1')
+})
+
 test('practice offers each turn order or named role only when the opening changes', () => {
   for (const g of catalog()) {
     const alternating = !g.solo && !g.coop && start(g.id).turn === 0

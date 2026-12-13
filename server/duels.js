@@ -4,6 +4,7 @@ import {
   afterimage,
   crownWinner,
   guildMark,
+  memoryPairs,
   poker,
   remembered,
   sharedPick,
@@ -503,12 +504,7 @@ for (const id of ['river', 'memory'])
           hint: s.overlapLow ? 'High wins  ·  Low on overlap' : 'Flop  ·  Pick two positions',
           strip,
           ...(!s.over && s.pending[i] == null ? { memorize: s.deck.slice(3, 9).map(card) } : {}),
-          actions: seq(5, (a) =>
-            seq(5 - a, (k) => {
-              const b = a + 1 + k
-              return act(10 * a + b, a + 1 + ' + ' + (b + 1))
-            }),
-          ).flat(),
+          actions: memoryPairs(),
         }
       },
       result(s, m) {

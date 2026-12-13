@@ -1,4 +1,6 @@
 import { wire } from '../public/stream.js'
+import { memoryPairs } from '../public/scoring.js'
+const pairs = JSON.stringify(memoryPairs())
 
 // A reconnect can remove an owner from the middle and add them back at
 // the tail in one broadcast. Preserve each run of unchanged IDs between
@@ -103,7 +105,8 @@ export function createDelivery() {
   const sent = new WeakMap()
   let lastRoster
   return function deliver(socket, name, value) {
-    if (socket.handshake.auth?.wire !== wire) return socket.emit(name, value)
+    const version = socket.handshake.auth?.wire
+    if (version !== wire && version !== 6) return socket.emit(name, value)
     if (name === 'welcome') sent.delete(socket)
     if (name !== 'people' && name !== 'state') return socket.emit(name, value)
     let prior = sent.get(socket)
@@ -156,6 +159,15 @@ export function createDelivery() {
     prior.owner = value.me.id
     // Even when nothing changed, respond to a rejected command and sync the clock.
     if (reset) return socket.emit(name, value)
+    // Only encode the fixed 15 choices after the private turn. An older
+    // client, a reconnect or a changed set of legal pairs gets every label.
+    if (
+      version === wire &&
+      changes.deal?.actions &&
+      value.match.id === 'memory' &&
+      signatures.match.actions === pairs
+    )
+      changes.deal.actions = 'pairs'
     socket.emit('update', changes)
   }
 }

@@ -10,6 +10,14 @@ Originally the same strongest hand was open to both players every round. Perfect
 
 Each position in a single pack holds a unique card, so the [dealer](../server/duels.js) can identify overlap from the two public pairs. A matching rank in another suit is a different card. The public ruling carries the two played pairs and the flop. Unused positions stay out of it. The [private review](../public/coach-table.js) uses that seat’s original six cards and compares the recorded pair to all 15 possible replies. It can show one change that would have reversed the round against the same cards. The counts describe possible choices, without assuming a uniform opponent.
 
+## What each guest can see
+
+At a new table the server sends the six faces to each guest separately. **Turn over** requests the shared cards. This takes one server round trip. The dealer persists that seat’s phase without extending the clock or advancing the round. A reload after turning restores the same three shared cards and keeps the six positions covered. A late turn after the deadline cannot expose an unseen flop.
+
+Only a sealed pair counts as a decision. An unresolved turn or seal sends no table update to the rival. The review can still show the six original faces because the dealer keeps a separate observation. Players can of course write down or photograph cards they have seen.
+
+A match saved before this change keeps its original local turnover. At a new table, an older browser may require one more press on **Show shared cards**. A current browser reconstructs the 15 fixed labels from a short code only on an exact match. Older readers, reconnects and changed menus all receive the full list.
+
 ## How the residents play
 
 * Relaxed can improvise or forget one of the six positions and choose for a high hand.
@@ -22,6 +30,7 @@ A tied deal can clinch victory for a player one ahead on the last turn. For a pl
 
 ```sh
 node --test tests/afterimage.test.js tests/ruling.test.js tests/gold-solver.test.js
+node --test --test-name-pattern=Afterimage tests/continuity.test.js tests/stream.test.js
 node scripts/afterimage.js --prices=4096
 node scripts/afterimage.js --count=1000
 ```

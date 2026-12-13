@@ -2085,7 +2085,8 @@ function matchView() {
       }),
     )
   }
-  let card = memoryKey !== m.key + m.round && m.memorize && m.play
+  const flip = m.id === 'memory' && m.actions[0]?.id === 'turn'
+  const card = m.memorize && m.play && (flip || memoryKey !== m.key + m.round)
   const sealed =
     m.id === 'dice' && m.sealedLabel ? 'Die ' + ('⚀⚁⚂⚃⚄⚅'.indexOf(m.sealedLabel) + 1) : m.sealedLabel
   let turn = m.over
@@ -2101,7 +2102,7 @@ function matchView() {
         : g.coop
           ? 'Partner’s turn'
           : 'Opponent’s turn'
-  if (m.overlapLow && m.play) turn = card ? 'Study six cards' : 'Pick two positions'
+  if ((m.overlapLow || flip) && m.play) turn = card ? 'Study six cards' : 'Pick two positions'
   let top =
     '<div class="seatTop">' +
     button(icon('back') + ' House', 'close') +
@@ -2166,7 +2167,9 @@ function matchView() {
         )
         .join('') +
       '</div>' +
-      button('Turn over', 'hideCards', '', 'primary')
+      (flip
+        ? button('Turn over', 'act', 'turn', 'primary')
+        : button('Turn over', 'hideCards', '', 'primary'))
   else {
     let moves = new Set(m.actions.map((a) => a.id))
     let playBtn = (a) =>
@@ -2340,7 +2343,9 @@ function present(m, markup) {
   if (m.id === 'crown') fan.deal(root, m)
   if (proposed) showProposal()
   if (scroll) root.scrollTop = scroll
-  if (activeMove != null)
+  if (m.id === 'memory' && activeMove === 'turn')
+    modal.querySelector('[data-memory="1"]')?.focus({ preventScroll: true })
+  else if (activeMove != null)
     modal
       .querySelector('[data-do="act"][data-v="' + CSS.escape(activeMove) + '"]')
       ?.focus({ preventScroll: true })
