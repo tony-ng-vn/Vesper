@@ -119,6 +119,15 @@ test('Spent ranks require complete earlier public notices, never a future card o
     assert.equal(available([{ ...first, seat: 1 }]), undefined)
     assert.equal(available([{ ...first, after: { note: 'not a reveal' } }]), undefined)
     assert.equal(available([e]), undefined)
+    const damaged = structuredClone(first)
+    damaged.after.note = 'RSeat 1  ·  Seat 1 3  ·  Seat 2 4'
+    assert.deepEqual(available([damaged]), available([first]))
+    damaged.after.ruling.round++
+    assert.equal(available([damaged]), undefined)
+    delete damaged.after.ruling
+    assert.equal(available([damaged]), undefined)
+    damaged.after.note = first.after.note
+    assert.deepEqual(available([damaged]), available([first]))
     const tip = note(r)
     assert.equal(tip, coach(r, { ...e, after: { score: [222, 111] } }))
     assert.equal('', coach(r, { ...e, after: undefined }))

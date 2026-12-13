@@ -99,9 +99,9 @@ export function exchanges(game, { cells, legal, round, score, harvestPick }, sea
   })
 }
 
-// Rank reminders come from this seat’s earlier public reveals. Use exact
-// engine-generated labels only, never a chat message or a future reveal.
-// A truncated archive or a name collision must fall back to the basic rule.
+// Prefer seat-specific public facts. Older notices may have lost the
+// ranks when guest names were replaced. Keep the exact legacy format
+// for records that predate structured rulings.
 export function unspent(game, b, seat, earlier) {
   const small = game === 'small'
   const n = small ? 11 : game === 'weights' ? 7 : 8
@@ -112,13 +112,22 @@ export function unspent(game, b, seat, earlier) {
     mine = all()
   for (let j = 0; j < earlier.length; j++) {
     const e = earlier[j]
-    if (typeof e.after?.note !== 'string') return
-    const match = e.after.note.match(
-      /^R(\d+)  ·  Seat 1 (\d+)  ·  Seat 2 (\d+)(?:   \/   Limit \d+| against \d+)?$/,
-    )
-    if (!match || e.seat !== seat || +match[1] !== j + 1 || e.round !== j + 1) return
+    if (e?.seat !== seat || e.round !== j + 1) return
+    const r = e.after?.ruling
+    let shown
+    if (r) {
+      if (r.v !== 1 || r.round !== e.round || !Array.isArray(r.shown) || r.shown.length !== 2) return
+      shown = r.shown
+    } else {
+      if (typeof e.after?.note !== 'string') return
+      const match = e.after.note.match(
+        /^R(\d+)  ·  Seat 1 (\d+)  ·  Seat 2 (\d+)(?:   \/   Limit \d+| against \d+)?$/,
+      )
+      if (!match || +match[1] !== e.round) return
+      shown = [+match[2], +match[3]]
+    }
     const own = small ? Math.floor(+e.id / 2) : +e.id
-    if (+match[2 + seat] !== own || !mine.delete(own) || !rival.delete(+match[3 - seat])) return
+    if (shown[seat] !== own || !mine.delete(own) || !rival.delete(shown[1 - seat])) return
   }
   if (!b.legal.every((id) => mine.has(small ? Math.floor(+id / 2) : +id))) return
   return [...rival]
