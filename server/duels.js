@@ -1,5 +1,13 @@
 import { signalTruth, seals, claimLine } from '../public/seals.js'
-import { crownWinner, guildMark, poker, trio } from '../public/scoring.js'
+import {
+  afterimage,
+  crownWinner,
+  guildMark,
+  poker,
+  remembered,
+  sharedPick,
+  trio,
+} from '../public/scoring.js'
 import {
   register,
   seq,
@@ -400,23 +408,31 @@ sealed(
     },
   },
 )
-for (let id of ['river', 'memory'])
+const pokerRanks =
+  ' Standard ranks from high card to straight flush. Aces can be low in a straight. T means ten.'
+const memoryDeal =
+  'Memorize six cards in order. Turn them over to reveal three shared cards. Pick two positions to make a five-card poker hand.'
+for (const id of ['river', 'memory'])
   sealed(
     id,
     id === 'river' ? 'Velvet River' : 'Afterimage',
     'Poker',
     (id === 'river'
-      ? 'See three shared cards and three private cards. Discard one of your three.'
-      : 'Memorize six shared cards. Hide them to reveal a three-card flop. Pick a pair of positions from the six remembered cards.') +
-      ' Best five-card poker hand scores 1. Standard ranks from high card to straight flush. Aces can be low in a straight. T means ten.',
+      ? 'See three shared cards and three private cards. Discard one of your three. Best five-card poker hand scores 1.'
+      : memoryDeal +
+        ' The stronger hand scores 1. If you both pick the same position, the weaker hand scores instead. Equal hands score nothing.') +
+      pokerRanks,
     5,
     {
+      init(s) {
+        // A saved high-only match can be halfway through a sealed deal.
+        if (id === 'memory') s.overlapLow = true
+      },
       deal(s) {
         s.deck = deck()
-        s.ready = [false, false]
       },
       show(s, i) {
-        let strip = s.deck.slice(0, 3).map((n) => ({ text: card(n) }))
+        const strip = s.deck.slice(0, 3).map((n) => ({ text: card(n) }))
         if (id === 'river')
           return {
             hint: 'Shared cards',
@@ -425,29 +441,44 @@ for (let id of ['river', 'memory'])
             actions: s.deck.slice(3 + i * 3, 6 + i * 3).map((n, j) => act(j, card(n), 'card')),
           }
         return {
-          hint: 'Flop  ·  Pick two positions',
+          ...(s.overlapLow
+            ? { overlapLow: true }
+            : {
+                previousRules:
+                  memoryDeal +
+                  ' Stronger hand scores 1. Highest total after five rounds wins. Equal totals draw.' +
+                  pokerRanks,
+              }),
+          hint: s.overlapLow ? 'High wins  ·  Low on overlap' : 'Flop  ·  Pick two positions',
           strip,
-          memorize: s.deck.slice(3, 9).map(card),
-          actions: seq(6, (i) =>
-            seq(6, (j) => (j > i ? act(i * 10 + j, i + 1 + ' + ' + (j + 1)) : null)),
-          )
-            .flat()
-            .filter(Boolean),
+          ...(!s.over && s.pending[i] == null ? { memorize: s.deck.slice(3, 9).map(card) } : {}),
+          actions: seq(5, (a) =>
+            seq(5 - a, (k) => {
+              const b = a + 1 + k
+              return act(10 * a + b, a + 1 + ' + ' + (b + 1))
+            }),
+          ).flat(),
         }
       },
       result(s, m) {
-        let hands = m.map((v, i) =>
+        const flop = s.deck.slice(0, 3)
+        const hands = m.map((v, i) =>
           id === 'river'
             ? s.deck.slice(3 + i * 3, 6 + i * 3).filter((_, j) => j !== v)
-            : [s.deck[3 + Math.floor(v / 10)], s.deck[3 + (v % 10)]],
+            : remembered(s.deck.slice(3, 9), v),
         )
-        const flop = s.deck.slice(0, 3)
-        highest(
-          s,
-          hands.map((h) => poker([...h, ...flop])),
-        )
-        ruling(s, hands, { flop })
-        return versus(hands.map((h) => h.map(card).join(' ')))
+        const ranks = hands.map((h) => poker([...h, ...flop]))
+        const played = versus(hands.map((h) => h.map(card).join(' ')))
+        if (!s.overlapLow) {
+          highest(s, ranks)
+          ruling(s, hands, { flop })
+          return played
+        }
+        const result = afterimage(...hands, ...ranks)
+        highest(s, [result, 0])
+        ruling(s, hands, { flop, overlapLow: true })
+        const low = sharedPick(...hands) != null
+        return played + '  /  ' + (!result ? 'Tie' : low ? 'Overlap · Low wins' : 'High wins')
       },
     },
   )

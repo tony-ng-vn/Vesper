@@ -131,6 +131,8 @@ For Expert against 2.3, the final benchmark measured 71,192 move selections on t
 
 ### Results by game
 
+The Afterimage row measures the earlier high-only rules. See [the revised table and matchup results](AFTERIMAGE.md) for current play.
+
 The first named policy receives the score in each column. Small samples make close differences uncertain. In particular, scores near 50% can reflect balanced play, common draws, different seat advantages or chance.
 
 | Game | Expert vs 2.3 | House vs 2.3 | Expert vs House | House vs Relaxed | Expert vs Relaxed |

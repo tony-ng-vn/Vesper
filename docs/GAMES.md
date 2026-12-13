@@ -144,7 +144,7 @@ Draw cards numbered 1 to 10. Stop near 21 without exceeding it. Going over score
 
 Duel · Poker · `memory`
 
-Memorize six shared cards. Hide them to reveal a three-card flop. Pick a pair of positions from the six remembered cards. Best five-card poker hand scores 1. Standard ranks from high card to straight flush. Aces can be low in a straight. T means ten. Players lock their choices privately. Highest score after 5 rounds wins. Equal totals draw.
+Memorize six cards in order. Turn them over to reveal three shared cards. Pick two positions to make a five-card poker hand. The stronger hand scores 1. If you both pick the same position, the weaker hand scores instead. Equal hands score nothing. Standard ranks from high card to straight flush. Aces can be low in a straight. T means ten. Players lock their choices privately. Highest score after 5 rounds wins. Equal totals draw.
 
 ### The Procession
 

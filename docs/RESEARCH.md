@@ -89,7 +89,7 @@ The catalogs also support a **working inventory of 61 references** when the foll
 | S2 quarters | Knight’s Tour | Classic solo tour on a 5 × 5 board in the Library. |
 | S3 Either Or | Count the Cubes | The Quarry gives column heights instead of an isometric diagram. |
 | S3 Either Or | Lay the Grass | Separate from S1's board and objectives. No tile-fitting contest. |
-| S3 Either Or | Memory Poker | Afterimage uses six visible cards followed by a three-card flop and position choices. |
+| S3 Either Or | Memory Poker | [Afterimage](AFTERIMAGE.md) uses six visible cards followed by a three-card flop and position choices. The house awards the weaker hand when picks overlap. |
 | S3 exile | Piece puzzle | Shapes and inventory uncertain. No exact match. |
 | S3 exile | Spot the difference | The Impostor uses duplicates. Looking Glass uses a broken reflection. |
 | S3 exile | Secret code | Three Locks is an independent deduction puzzle. |

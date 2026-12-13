@@ -68,6 +68,16 @@ export function poker(a) {
   )
 }
 
+// Afterimage IDs are two zero-based positions stored as one decimal
+// number. The first pair (0, 1) is therefore just "1". Each card occurs
+// once in the pack, so a shared pick is visible in the two revealed pairs
+// without storing the six positions in the public ruling.
+export const remembered = (cards, id) => [cards[Math.floor(id / 10)], cards[id % 10]]
+export const sharedPick = (a, b) => a.find((card) => b.includes(card))
+export function afterimage(a, b, left, right) {
+  return Math.sign(sharedPick(a, b) == null ? left - right : right - left)
+}
+
 export const pokerNames = [
   'high card',
   'a pair',

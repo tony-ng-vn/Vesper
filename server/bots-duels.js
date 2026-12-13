@@ -6,6 +6,7 @@ import { raisePolicy } from './bots-doubt.js'
 import { goldBid, projectSale } from './bots-gold.js'
 import { guild, nineLines } from './bots-guild.js'
 import { tempo } from './bots-tempo.js'
+import { afterimageChoice } from './bots-memory.js'
 import { auctionBids } from './bots-sale.js'
 import { bellPolicy } from './bots-bells.js'
 import { best, choose, ids, margin, numbers, range, sum } from './bots-common.js'
@@ -495,7 +496,9 @@ function small(v, { prior, expert }) {
   return 2 * move + Number(high > low || (high === low && Math.random() < 0.5))
 }
 
-function pokerChoice(v, { expert }) {
+function pokerChoice(v, ctx) {
+  if (v.overlapLow) return afterimageChoice(v, ctx)
+  const { expert } = ctx
   const shared = v.strip.map((c) => cardNumber(c.text))
   const h = v.memorize?.map(cardNumber) ?? v.actions.map((a) => cardNumber(a.label))
   const forgotten = !expert && v.memorize && Math.random() < 0.5 ? choose(range(6)) : -1
