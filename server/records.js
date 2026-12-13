@@ -48,6 +48,7 @@ function observe(v) {
     memorize: memorize?.slice(),
   }
   if (v.wallCredit) observation.wallCredit = true
+  if (v.stackGuard) observation.stackGuard = v.stackGuard
   if (v.stakes) observation.stakes = v.stakes
   if (clueGames.has(v.id) && v.log.length) observation.log = v.log.slice()
   if (v.cells) {

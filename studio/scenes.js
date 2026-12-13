@@ -23,10 +23,10 @@ export const films = {
     'Five of your stones win',
   ],
   stack: [
-    'Play a stone or cover a rival',
-    tile(5, { 5: 'K●', 7: 'K●', 10: '●', 11: '●', 12: '●', 13: 'K●' }, [13]),
-    'Cover black with white',
-    'Four visible stones win',
+    'Place or cover   •   Three layers lock',
+    tile(5, { 0: '3', 1: '3', 2: 'K1', 24: 'K1' }, [2], { after: { 2: '2' } }),
+    'Second layer   •   Safe for one reply',
+    'Take the fourth square next',
   ],
   garden: [
     'Build a cluster',

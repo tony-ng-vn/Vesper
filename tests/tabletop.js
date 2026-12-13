@@ -107,6 +107,15 @@ for (const { id, solo } of catalog()) {
   add(s, 'raise', 1)
 }
 {
+  const s = start('stack', ['Alexandra', 'Montgomery'])
+  for (const k of [0, 0, 1, 1, 0, 2, 1, 24]) assert.ok(play(s, s.turn, String(k)))
+  add(s, 'two-anchors')
+  assert.ok(play(s, 0, '2'))
+  add(s, 'guarded', 1)
+  assert.ok(play(s, 1, '3'))
+  add(s, 'finish')
+}
+{
   const s = start('formula', ['Alexandra', 'Montgomery'])
   add(s, 'claim')
   assert.ok(play(s, 0, 'pair' + s.offers[0]))
@@ -323,6 +332,11 @@ await page.route('**/main.js', async (route) => {
         const face='⚀⚁⚂⚃⚄⚅'.indexOf(m.actions[i].label)+1
         if(el.querySelectorAll('.diceFace i').length!==face)record('pips',face)
       }
+    }
+    if(m.id==='stack' && step==='guarded'){
+      const safe=root.querySelector('.cell.guarded')
+      if(!safe?.disabled || !safe.getAttribute('aria-label')?.includes('C1 Ivory stack of 2, protected'))record('guard')
+      if(all('[data-height="3"]:disabled').length!==2)record('anchors')
     }
     if(m.id==='cube' && m.faces && all('.grid .diceFace i').length!==m.faces[0])record('orientation')
     if(m.id==='seven' && !m.over && all('.sum-mark,.diagonal').length!==16)record('totals')

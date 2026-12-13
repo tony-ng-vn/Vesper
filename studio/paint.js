@@ -215,7 +215,8 @@ function connect(x, y, width) {
 function token(s, x, y, w, h, stones) {
   const colored = s.length > 1 && palette[s[0]]
   const v = colored ? s.slice(1) : s
-  const stone = stones && v === '●'
+  const numbered = stones && /^[123]$/.test(v)
+  const stone = stones && (v === '●' || numbered)
   const bg = stone ? '#8a704e' : colored || (v === '·' ? '#211e1ae0' : '#f0deb7')
   const radius = w * 0.16
   shade('#10090199', 4, 3)
@@ -226,6 +227,7 @@ function token(s, x, y, w, h, stones) {
     shade('#120e09a1', 3, 2)
     rect(x - w * 0.36, y - w * 0.36, w * 0.72, w * 0.72, w * 0.36, colored ? '#191719' : '#fff5dc')
     shade('transparent')
+    if (numbered) text(v, x, y, w * 0.46, colored ? cream : ink, 'bold SIZEpx "DejaVu Sans"')
     return
   }
   text(
@@ -281,7 +283,7 @@ function diagram(a, stage, count) {
                 .replace('·', '●'))
       if (a.jump && count < 2) col = 'RT'
     } else if (a.jump && count === 2 && i === 13) col = '×'
-    if (stones && k === 0 && count > 0) col = '●'
+    if (stones && k === 0 && count > 0 && !a.after?.[i]) col = '●'
     if (k >= 0 && count > 0 && k === (a.off ? 0 : count - 1) && stage !== 0)
       rect(x(i) - d * 0.5, y(i) - d * 0.5, d, d, 7, gold)
     token(col, x(i), y(i), d * 0.86, d * 0.86, stones)
