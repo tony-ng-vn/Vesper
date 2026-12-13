@@ -140,7 +140,7 @@ function board(t) {
 function ratings(t, policy) {
   const standings = board(t)
   const game = editions[t.config.edition - 1].heats[t.day - 1]
-  const forecast = prospects(standings, t.day, t.draw.pairs, game)
+  const forecast = prospects(standings, t.day, t.draw.pairs, game, t.draw.opalPriority)
   return (n, to, kind, asking = false) => {
     const history = t.draw.rows.map(({ accounts }) => accounts[n]?.signed)
     return policy(
@@ -259,6 +259,7 @@ export function prepareTable(t, m) {
       if (seed) m.s.drawSeat = m.ids.indexOf(seat(t, seed).id)
     }
   }
+  if (m.s.id === 'gems' && t.draw.stage === 'playoff' && t.draw.opalPriority) m.s.opalPriority = true
   let forecast
   function opalDraw(a) {
     if (t.phase === 'duel') return m.ids[0] === a.id ? 1 : -1

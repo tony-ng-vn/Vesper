@@ -18,6 +18,16 @@ export const editions = [
   },
 ]
 
+// In new edition III play-offs, equal points favour the first buyer.
+// Bids enter the public history only after both seats have locked.
+export function opalBuyer(reveals = []) {
+  for (const [a, b] of reveals) {
+    if (a > b) return 0
+    if (b > a) return 1
+  }
+  return -1
+}
+
 export const rankSeats = (a, b) =>
   Number(b.alive) - Number(a.alive) || b.pieces - a.pieces || b.wins - a.wins || a.seed - b.seed
 

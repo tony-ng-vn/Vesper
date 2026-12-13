@@ -1,6 +1,6 @@
 import { numbers } from './bots-common.js'
 import { sample } from './bots-mix.js'
-import { opal, railKey } from './opal.js'
+import { firstSale, opal, railKey } from './opal.js'
 import { prices } from './opal-book.js'
 
 const marks = ['☀', '♦', '●']
@@ -12,6 +12,8 @@ export function opalChoice(v, prior, { draw, facts }, curiosity, read = Math.ran
   const order = v.strip.map((c) => marks.indexOf(c.text))
   if (order.includes(-1)) return
   const lots = order.slice(prior.length)
+  if (v.firstBuyer === -1) return String(sample(firstSale(lots, draw).weights))
+  if (v.firstBuyer != null) draw = v.firstBuyer === v.seat ? 1 : -1
   if (a === 18 && b === 18 && lots.length >= 3) {
     const bids = prices[railKey(lots, draw)]
     if (bids) return String(sample(bids))

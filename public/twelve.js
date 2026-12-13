@@ -20,6 +20,8 @@ const stakes = {
   final:
     'A win earns two points and a draw earns one each. If the series ends level, the higher qualifier wins. The third game is skipped if the result is already certain.',
 }
+const opalCut =
+  'In the Opal Exchange play-off, a draw sends the first buyer through. If no jewel sells, the higher qualifier advances.'
 const tiebreak = 'Most pieces first. Ties go to more individual heat wins, then the lower seed.'
 const stageName = (s) =>
   ({
@@ -229,7 +231,7 @@ export function programme({
 
   const rule = (id, title, body) =>
     `<details data-fold="${id}"><summary>${title}</summary>${txt(body)}</details>`
-  function regulations() {
+  function regulations(opalPriority) {
     return group(
       'Season rules',
       rule(
@@ -255,7 +257,10 @@ export function programme({
           'cut',
           'Who goes through',
           'After day three the top four advance. The other eight duel for four places.' +
-            ' After day five, the top two advance and the bottom two are out. Third through sixth duel for the last two places. In elimination duels, the higher qualifier advances on a draw.',
+            ' After day five, the top two advance and the bottom two are out. Third through sixth duel for the last two places. ' +
+            (opalPriority
+              ? opalCut + ' On a draw in any other elimination duel, the higher qualifier advances.'
+              : 'In elimination duels, the higher qualifier advances on a draw.'),
         ) +
         rule(
           'cup',
@@ -279,7 +284,7 @@ export function programme({
         ${button('Try a season decision', 'twelveStudy', '', 'xii-sample')}
       </div>
       <div class="xii-route">${itinerary(edition)}</div>
-      ${regulations()}
+      ${regulations(edition === 3)}
     </div>`
     draw(
       'twelveSetup',
@@ -731,7 +736,13 @@ export function programme({
           })
           .join('')
         const draw = tied
-          ? hint(elimination ? 'Draw · ' + c.who(table.seeds[0]) + ' advances on rank.' : 'Draw')
+          ? hint(
+              table.firstBuyer
+                ? 'Draw · ' + c.who(table.firstBuyer) + ' advances as first buyer.'
+                : elimination
+                  ? 'Draw · ' + c.who(table.seeds[0]) + ' advances on rank.'
+                  : 'Draw',
+            )
           : ''
         return '<div class="xii-result">' + lines + draw + '</div>'
       })
@@ -773,6 +784,7 @@ export function programme({
   }
 
   function cost(s) {
+    if (s.stage === 'playoff' && s.opalPriority) return stakes.playoff + ' ' + opalCut
     if (s.stage !== 'heat')
       return (
         stakes[s.stage] + (s.stage === 'final' ? '' : ' A draw sends the higher qualifier through.')
@@ -875,7 +887,12 @@ export function programme({
       let tie = ''
       if (playing && s.stage !== 'heat') {
         const lead = s.stage === 'final' ? s.final[0].seed : assigned[0]
-        tie = hint((lead === c.own ? 'You hold' : c.who(lead) + ' holds') + ' the tiebreak.')
+        tie = hint(
+          s.stage === 'playoff' && s.opalPriority
+            ? (lead === c.own ? 'You advance' : c.who(lead) + ' advances') +
+                ' if every lot is discarded.'
+            : (lead === c.own ? 'You hold' : c.who(lead) + ' holds') + ' the tiebreak.',
+        )
       }
       const specific = s.stage === 'final' ? finalStakes(c, s) : ''
       left += group('At stake', txt(specific || cost(s)) + tie + watch(t.next))
@@ -952,7 +969,7 @@ export function programme({
     } else if (page === 'rules') {
       body = split(
         itinerary(t.config.edition, s),
-        regulations() +
+        regulations(s.opalPriority) +
           (done || t.running ? '' : button('Leave season', 'confirmEnd', '', 'xii-leave')),
       )
     } else body = today(c, t, s, assigned, playing, locked)

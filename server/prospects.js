@@ -8,15 +8,18 @@ const add = [0, 3 * piece, 6 * piece + win]
 const outcomes = [0, 1, 2]
 const priorDraw = { stairs: 0.14, claim: 0.04, gems: 0.4, small: 0.46, bid: 0.4, bingo: 0.18 }
 
-// A bye avoids an elimination duel. Higher seeds have draw protection.
+// A bye avoids an elimination duel. Higher qualifiers keep some advantage.
 // A place on the first board also carries its entire balance into day four.
-function value(day, ahead, money) {
+function value(day, ahead, money, opalPriority) {
   if (day <= 3) {
     const reach = ahead < 4 ? 1 : ahead < 8 ? 0.6 : 0.4
     return reach * (0.48 + money * 0.04)
   }
   if (ahead >= 6) return 0
   if (ahead < 2) return ahead ? 1 : 1.1
+  // The higher qualifier advances in about 56% of new Opal play-offs
+  // under optimal bidding, averaged over all public orders.
+  if (opalPriority) return ahead < 4 ? 0.56 : 0.44
   return ahead < 4 ? 0.62 : 0.38
 }
 
@@ -29,7 +32,7 @@ function combine(dist, count, one, two = 0) {
   }
 }
 
-export function prospects(standings, day, pairs, game) {
+export function prospects(standings, day, pairs, game, opalPriority = false) {
   const live = standings.map((p) => p.seed)
   const base = []
   const form = []
@@ -88,7 +91,7 @@ export function prospects(standings, day, pairs, game) {
         count += 2
       }
       for (let r = 0; r <= count; r++)
-        expected += next[k] * dist[r] * value(day, r, Math.round(mine / piece))
+        expected += next[k] * dist[r] * value(day, r, Math.round(mine / piece), opalPriority)
     }
     return expected
   }
@@ -169,7 +172,8 @@ export function prospects(standings, day, pairs, game) {
       let count = 0
       const likely = typical(mine)
       for (const who of live) if (who !== a && who !== b) combine(dist, count++, likely[who])
-      for (let j = 0; j <= count; j++) result += p * dist[j] * value(day, j + Number(theirs > mine))
+      for (let j = 0; j <= count; j++)
+        result += p * dist[j] * value(day, j + Number(theirs > mine), 0, opalPriority)
     }
     return result
   }

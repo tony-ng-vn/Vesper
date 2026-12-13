@@ -1,5 +1,7 @@
 # What is a draw worth at Opal Exchange?
 
+> This study measured the original play-off rule. See [first purchase](OPAL-CUT.md) for the subsequent change in new seasons. When replaying these earlier league commands on the later code, add `--noPriority=1`.
+
 ## Championship strategy, 13 December 2026
 
 A player can win a championship by drawing a table. The same bid can also waste a chance to reach the cut. In the third edition of the Twelve, residents now price this distinction at both Opal heats, the playoff and the last leg of a final. The existing rules, score, deal, available actions and standalone Expert remain unchanged. A table already under way without a saved draw estimate keeps its previous decision path.

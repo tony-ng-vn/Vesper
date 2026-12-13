@@ -2,7 +2,7 @@
 // In every variant the higher qualifier keeps any residual tie.
 import assert from 'node:assert/strict'
 import { winnerPays } from '../public/auction.js'
-import { opal } from '../server/opal.js'
+import { firstSale, opal } from '../server/opal.js'
 import { cpu, keyed, options } from './bot-tools.js'
 
 const sets = Array.from({ length: 64 }, (_, i) => [i & 3, (i >> 2) & 3, i >> 4])
@@ -79,6 +79,30 @@ function compare(lots, rule, draw) {
     const weights = new Float64Array(19)
     weights[0] = 1
     const expected = solve(k, 18, 18, 0, 0, 0, weights)
+    if (args.verify && rule === 'first') {
+      // Expand all pure counterbids against each live mixture. The
+      // reference tree tracks the buyer even after a purchase.
+      const tie = value(k + 1, 18, 18, 0, 0, 0)
+      const win = [0]
+      const lose = [0]
+      for (let i = 1; i <= 18; i++) {
+        win[i] = value(k + 1, 18 - i, 18, codes[k], 0, 1)
+        lose[i] = value(k + 1, 18, 18 - i, 0, codes[k], -1)
+      }
+      for (const colors of [lots, lots.map((x) => (x === 2 ? 2 : 1 - x))]) {
+        const live = firstSale(colors.slice(k), draw)
+        assert(Math.abs(expected - live.expected) < 1e-9)
+        assert(live.weights.every((p) => p >= 0))
+        assert(Math.abs(live.weights.reduce((a, b) => a + b) - 1) < 1e-9)
+        for (let j = 0; j <= 18; j++) {
+          const gain = live.weights.reduce(
+            (sum, p, i) => sum + p * (i === j ? tie : i > j ? win[i] : lose[j]),
+            0,
+          )
+          assert(gain >= expected - 1e-9)
+        }
+      }
+    }
     return { expected, weights }
   })
   return untouched
@@ -106,7 +130,8 @@ for (let k = rails.length - 1; k > 0; k--) {
   ;[rails[k], rails[j]] = [rails[j], rails[k]]
 }
 const result = { count, collections: ties() }
-for (const rule of ['first', 'last', 'cash', 'onyx', 'seed']) {
+const rules = ['first', 'last', 'cash', 'onyx', 'seed']
+for (const rule of args.verify === 'first' ? ['first'] : rules) {
   let sum = 0,
     low = 1,
     high = 0,

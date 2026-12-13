@@ -75,3 +75,24 @@ export function railKey(lots, draw) {
   }
   return n * 5 + 2 * (draw + 1)
 }
+
+// Before the first purchase, the two purses are full. A buyer gains
+// priority, so the value of selling to the rival is the opposite of
+// buying at that price. Only a discarded lot keeps the original rank.
+const openings = new Map()
+export function firstSale(lots, rank) {
+  const key = railKey(lots, rank)
+  if (openings.has(key)) return openings.get(key)
+  const tie = lots.length === 1 ? rank : firstSale(lots.slice(1), rank).expected
+  const solver = opal(lots, 1)
+  const jewel = 1 << (2 * lots[0])
+  const buy = (price) => solver.value(1, 18 - price, 18, jewel, 0)
+  const weights = new Float64Array(19)
+  weights[0] = 1
+  const expected = winnerPays(18, 18, tie, buy, (i) => -buy(i), weights)
+  // Only the public order and original rank are cached, at most 1,192
+  // small rows including suffixes. Discard the solver and its work here.
+  const row = { weights, expected }
+  openings.set(key, row)
+  return row
+}
