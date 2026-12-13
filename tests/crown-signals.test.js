@@ -155,3 +155,24 @@ test('Once only the crowns for one and four remain, the leader and D have four s
   }
   assert.deepEqual(stable, [8, 9, 12, 13])
 })
+
+test('D answers only the two exposed ranks, regardless of seating or sealed bids', () => {
+  for (const order of plans.filter((p) => p.endsWith('567'))) {
+    const [a, b, c, d] = Array.from(order.slice(0, 4), (x) => Number(x) - 1)
+    for (const first of '1234567')
+      for (const second of '1234567') {
+        const s = start('crown', ['West', 'South', 'East', 'North'])
+        s.pots = [3, 1, 4, -4, -2, 5, 2]
+        const choose = () => signal(view(s, d), s.recalled || [], 3, true, a, b)
+        assert.equal(choose(), '4')
+        assert(play(s, b, second))
+        assert(play(s, a, first))
+        assert.equal(choose(), '4')
+        assert(play(s, d, '4'))
+        assert(play(s, c, '3'))
+        const answer = first === '4' && second === '6'
+        assert.equal(choose(), answer ? '7' : '5')
+        assert.equal(signal(view(s, d), s.recalled, 3, false, a, b), '5')
+      }
+  }
+})
