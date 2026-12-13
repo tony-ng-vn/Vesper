@@ -101,6 +101,7 @@ Visit [http://localhost:3000](http://localhost:3000). The browser needs the runn
 * [Source research and differences for all three seasons](docs/RESEARCH.md)
 * [Architecture, persistence and adding a game](docs/ARCHITECTURE.md)
 * [Tests, validation record and open issues](docs/STATUS.md)
+* [Measured delivery and interaction](docs/BROWSER-PAIRS.md) · [Engineering scorecard](docs/ENGINEERING-EVIDENCE.md)
 * [Server and browser benchmarks](bench/README.md) · [100 guest storage tests](docs/STORAGE-PROFILE.md)
 
 Local play defaults to SQLite on disk. Existing JSON saves migrate on first use. For Vercel, configure a private PostgreSQL database with `DATABASE_URL` to share games across servers. A temporary preview can recover individual browser progress. See [storage and recovery](docs/VERCEL.md) before inviting a group.

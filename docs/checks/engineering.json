@@ -1,0 +1,732 @@
+{
+  "format": 1,
+  "scope": "Selected measurements of synthetic local tasks. Values retain run order. Nested Crown lists hold seven rounds per visit. Shader lists hold individual frames. Durations are in milliseconds unless marked Us (microseconds), Seconds or hours. Browser uses Chromium 156.0.8078.79 and ANGLE SwiftShader. JavaScript uses Node 24.22.3. See ENGINEERING-EVIDENCE.md for interpretation and differences from later releases.",
+  "lanternHuntOpening": {
+    "control": "3f78d92",
+    "change": "a4a5612",
+    "seed": 771,
+    "targets": 36,
+    "warmupBatches": 2,
+    "batches": 11,
+    "callsPerBatch": 720,
+    "distinct": 4,
+    "choiceSha256": "bac35b3b05a5348402e5baf54e58d69481c8ae6967bd5072d53a7ea9e5b1999c",
+    "beforeMedianWallUs": [
+      2246.248852777775,
+      2306.102729166666
+    ],
+    "afterMedianWallUs": [
+      7.404490277777774,
+      7.0156874999999745
+    ]
+  },
+  "twentyOneFixed": {
+    "control": "a63314a",
+    "change": "2395b07",
+    "seed": 283103,
+    "firstCard": 2,
+    "warmupBatches": 1,
+    "batches": 5,
+    "callsPerBatch": 2500,
+    "choiceSha256": "5705c22b64ed28513378162cb87a0115f0ba2e161760702c33c4fa72f658b94e",
+    "beforeMedianCpuUs": [
+      65.75,
+      76.468,
+      83.185
+    ],
+    "afterMedianCpuUs": [
+      1.609,
+      1.196,
+      1.466
+    ],
+    "beforeMedianWallUs": [
+      83.836,
+      91.367,
+      186.734
+    ],
+    "afterMedianWallUs": [
+      3.84,
+      4.306,
+      1.605
+    ]
+  },
+  "dealerTicks": {
+    "control": "3f78d92 plus private-event network from 6a83a68",
+    "change": "same control with a4a5612 dealer changes",
+    "seed": 619831,
+    "matchesInFullRun": 2747,
+    "movesInFullRun": 53430,
+    "recordSha256": "33993231356db326b939d43e0ecf16ebdf7adb4e671b23c9b476e31c9be4b853",
+    "subset": "96 busy ticks per process, 100 tables per tick. slowCpu and slowWall count ticks over 20 ms.",
+    "before": [
+      {
+        "n": 96,
+        "cpuUs": 1541023,
+        "slowCpu": 14,
+        "slowWall": 38,
+        "views": 46497
+      },
+      {
+        "n": 96,
+        "cpuUs": 2592797,
+        "slowCpu": 66,
+        "slowWall": 76,
+        "views": 46497
+      },
+      {
+        "n": 96,
+        "cpuUs": 2293941,
+        "slowCpu": 54,
+        "slowWall": 73,
+        "views": 46497
+      }
+    ],
+    "after": [
+      {
+        "n": 96,
+        "cpuUs": 1146552,
+        "slowCpu": 6,
+        "slowWall": 17,
+        "views": 15499
+      },
+      {
+        "n": 96,
+        "cpuUs": 1821610,
+        "slowCpu": 37,
+        "slowWall": 50,
+        "views": 15499
+      },
+      {
+        "n": 96,
+        "cpuUs": 1698619,
+        "slowCpu": 23,
+        "slowWall": 49,
+        "views": 15499
+      }
+    ]
+  },
+  "crownParty": {
+    "control": "a63314a",
+    "change": "grouped roster, wire 4 (3cc1655)",
+    "guests": 100,
+    "walkSteps": 4,
+    "walkIntervalMs": 100,
+    "tables": 50,
+    "responses": 700,
+    "before": [
+      {
+        "wire": 1,
+        "totalTcpBytes": 1137181077,
+        "walkTcpBytes": 753049930,
+        "nextGuestObservations": 100,
+        "responseMs": {
+          "count": 700,
+          "p50": 380.8,
+          "p95": 1146.95,
+          "max": 3027.58
+        }
+      }
+    ],
+    "after": [
+      {
+        "wire": 4,
+        "totalTcpBytes": 8666826,
+        "walkTcpBytes": 2051530,
+        "nextGuestObservations": 400,
+        "responseMs": {
+          "count": 700,
+          "p50": 35.19,
+          "p95": 65.95,
+          "max": 69.78
+        }
+      },
+      {
+        "wire": 4,
+        "totalTcpBytes": 8677732,
+        "walkTcpBytes": 2051530,
+        "nextGuestObservations": 400,
+        "responseMs": {
+          "count": 700,
+          "p50": 50.62,
+          "p95": 111.17,
+          "max": 119.38
+        }
+      },
+      {
+        "wire": 4,
+        "totalTcpBytes": 8663003,
+        "walkTcpBytes": 2051530,
+        "nextGuestObservations": 400,
+        "responseMs": {
+          "count": 700,
+          "p50": 31.09,
+          "p95": 62.13,
+          "max": 63.35
+        }
+      }
+    ]
+  },
+  "historicalVisits": {
+    "control": "a63314a (supplied 2.4 archive)",
+    "change": "42fb054",
+    "before": {
+      "totalTcpBytes": {
+        "desktop": [
+          10227509,
+          10227798,
+          10228183
+        ],
+        "phone": [
+          10117785,
+          10117840,
+          10117742
+        ],
+        "gardens": [
+          10819301,
+          10818118,
+          10818170
+        ],
+        "rooms": [
+          9599220,
+          9599418,
+          9598121
+        ],
+        "fallback": [
+          6019911,
+          6020347,
+          6020935
+        ]
+      },
+      "desktopSeatMs": [
+        1769.9,
+        2566.3,
+        2433.1
+      ],
+      "desktopColdInteractiveMs": [
+        7085,
+        5982,
+        6832
+      ],
+      "desktopCrownMs": [
+        [
+          327,
+          175.8,
+          275.2,
+          227.6,
+          196,
+          159.5,
+          160.1
+        ],
+        [
+          355.4,
+          182.1,
+          209.9,
+          143.3,
+          191.6,
+          301.7,
+          126.9
+        ],
+        [
+          1246.9,
+          307.7,
+          242.2,
+          243.7,
+          192,
+          172.5,
+          140.9
+        ]
+      ]
+    },
+    "after": {
+      "totalTcpBytes": {
+        "desktop": [
+          5416096,
+          5416708,
+          5411408
+        ],
+        "phone": [
+          5338614,
+          5339617,
+          5338436
+        ],
+        "gardens": [
+          6816743,
+          7199804,
+          6816170
+        ],
+        "rooms": [
+          2655439,
+          2657999,
+          2658224
+        ],
+        "fallback": [
+          2585407,
+          2583324,
+          2585048
+        ]
+      },
+      "desktopSeatMs": [
+        11237.3,
+        11125.2,
+        11603.3
+      ],
+      "desktopColdInteractiveMs": [
+        8057,
+        8218,
+        14438
+      ],
+      "desktopCrownMs": [
+        [
+          360.4,
+          235,
+          134.5,
+          212.5,
+          141.2,
+          213.3,
+          355.7
+        ],
+        [
+          475.6,
+          165.3,
+          439.8,
+          337.4,
+          142.4,
+          239,
+          110.3
+        ],
+        [
+          404.1,
+          297.7,
+          192.2,
+          206.6,
+          192.4,
+          344.7,
+          547
+        ]
+      ]
+    }
+  },
+  "desktopCrownMs": {
+    "control": "1e5c937",
+    "change": "42fb054",
+    "before": [
+      [
+        1757.6,
+        306.5,
+        1333,
+        1225,
+        791.7,
+        1170.3,
+        1038.5
+      ],
+      [
+        155.7,
+        1689.6,
+        453.3,
+        1309,
+        1226.4,
+        1057.2,
+        1092.3
+      ],
+      [
+        1174.2,
+        1580.3,
+        1892.2,
+        1302.8,
+        743.7,
+        1158.5,
+        1109.7
+      ]
+    ],
+    "after": [
+      [
+        421.4,
+        157,
+        186.1,
+        219,
+        145.4,
+        192.7,
+        107.8
+      ],
+      [
+        398.7,
+        398.4,
+        192.5,
+        409.1,
+        177.3,
+        195.1,
+        109
+      ],
+      [
+        368.9,
+        260.4,
+        185.7,
+        189,
+        142.4,
+        323.3,
+        143
+      ]
+    ]
+  },
+  "nearbySeat": {
+    "control": "1e5c937 plus public/world.js from 664e982",
+    "change": "add seating changes from ceb6761",
+    "before": {
+      "seatDomMs": [
+        5867.4,
+        4496.6,
+        6285.8
+      ],
+      "seatControllerMs": [
+        13907.2,
+        13466.4,
+        12561.9
+      ],
+      "coldCanvasMs": [
+        8851.2,
+        7841.2,
+        7185.7
+      ],
+      "coldInteractiveMs": [
+        14397,
+        13799,
+        12240
+      ],
+      "warmInteractiveMs": [
+        14376,
+        14413,
+        11964
+      ]
+    },
+    "after": {
+      "seatDomMs": [
+        119.2,
+        23.8,
+        519
+      ],
+      "seatControllerMs": [
+        123.1,
+        742.4,
+        532.5
+      ],
+      "coldCanvasMs": [
+        5948.3,
+        5081.2,
+        4447.7
+      ],
+      "coldInteractiveMs": [
+        9925,
+        8710,
+        8572
+      ],
+      "warmInteractiveMs": [
+        11961,
+        20826,
+        15806
+      ]
+    }
+  },
+  "returnVisit": {
+    "control": "ceb6761",
+    "change": "candidate preceding 6278caf, before stale prompt clearing and transfer grace adjustment",
+    "before": {
+      "seatDomMs": [
+        795.8,
+        779.7,
+        53,
+        767.1
+      ],
+      "seatControllerMs": [
+        804.3,
+        942.9,
+        994.3,
+        866.3
+      ],
+      "coldCanvasMs": [
+        7195,
+        6981.2,
+        5109.8,
+        7063.2
+      ],
+      "coldInteractiveMs": [
+        13624,
+        13714,
+        11618,
+        12804
+      ],
+      "warmInteractiveMs": [
+        12882,
+        17174,
+        17550,
+        17047
+      ]
+    },
+    "after": {
+      "seatDomMs": [
+        265.5,
+        796.5,
+        60.8,
+        921.7
+      ],
+      "seatControllerMs": [
+        272,
+        803.2,
+        110,
+        927
+      ],
+      "coldCanvasMs": [
+        7543.4,
+        6786,
+        8316.5,
+        6156
+      ],
+      "coldInteractiveMs": [
+        13037,
+        12051,
+        14038,
+        11183
+      ],
+      "warmInteractiveMs": [
+        12507,
+        12648,
+        14378,
+        12623
+      ]
+    }
+  },
+  "twelve": {
+    "control": "b8e1739, one inline and one shared visit",
+    "workers": 2,
+    "clients": 100,
+    "competitions": 8,
+    "activeSeats": 96,
+    "spectators": 4,
+    "reviewsPerVisit": 96,
+    "privateDenialsPerVisit": 8,
+    "units": "acts counts accepted decisions. Quantiles cover guest response times. bytes counts PostgreSQL traffic during queries. socketBytes counts guest TCP payload for the entire visit.",
+    "inline": {
+      "matches": 267,
+      "acts": 4012,
+      "duplicates": 236,
+      "p50": 267.72,
+      "p95": 646.6,
+      "p99": 866.2,
+      "max": 883.41,
+      "over20": 4012,
+      "over500": 419,
+      "competitionMs": 54120,
+      "bytes": 999977769,
+      "socketBytes": 23032731
+    },
+    "shared": {
+      "matches": 265,
+      "acts": 3965,
+      "duplicates": 233,
+      "p50": 137.03,
+      "p95": 304.01,
+      "p99": 455.9,
+      "max": 521.95,
+      "over20": 3965,
+      "over500": 7,
+      "competitionMs": 24407,
+      "bytes": 352843355,
+      "socketBytes": 22769555
+    },
+    "sharedLockReads": {
+      "n": 403,
+      "over20": 271
+    },
+    "sharedWriteExchanges": {
+      "n": 373,
+      "over20": 244
+    },
+    "earlierSeparateStudy": {
+      "source": "eed7e16 with mail and idle changes, two visits per condition. Quantiles pool guest responses.",
+      "inline": {
+        "visits": 2,
+        "decisions": 8049,
+        "ms": {
+          "p50": 183.37,
+          "p95": 357.67,
+          "p99": 482.03,
+          "max": 579.47
+        },
+        "pgBytes": 1982473701,
+        "guestBytes": 46069587
+      },
+      "shared": {
+        "visits": 2,
+        "decisions": 8107,
+        "ms": {
+          "p50": 81.05,
+          "p95": 188.12,
+          "p99": 307.76,
+          "max": 506.54
+        },
+        "pgBytes": 758684657,
+        "guestBytes": 46438877
+      },
+      "sharedWithNotifications": {
+        "visits": 2,
+        "decisions": 8077,
+        "ms": {
+          "p50": 104.76,
+          "p95": 247.38,
+          "p99": 427.31,
+          "max": 470.48
+        },
+        "pgBytes": 758482893,
+        "guestBytes": 46196347
+      }
+    }
+  },
+  "virtualCampaign": {
+    "source": "3f78d92",
+    "rulesets": 61,
+    "seed": 391831,
+    "build": "6959af4609bff168f504daabf07e805de438c82bf554560e2cb2356e376e63c5",
+    "hours": 100000,
+    "decisionWindowMs": [
+      1000,
+      88999
+    ],
+    "forcedMs": 0,
+    "deadlineMs": 90000,
+    "fullBotInterval": 8,
+    "restoreInterval": 32,
+    "wallSeconds": 674.4209687770001,
+    "cpuSeconds": 331.282476,
+    "fingerprint": "662f01ed07df606d90a0b9b601c777b55cca846ecb87b388cc32e2741dd3370a",
+    "totals": {
+      "matches": 454504,
+      "actions": 9964829,
+      "botActions": 1274230,
+      "forced": 1124747,
+      "revisions": 8616246,
+      "ms": 360000522518,
+      "overlapMs": 37884157020,
+      "privateChecks": 42159,
+      "restores": 14213,
+      "budgetChecks": 268230,
+      "resourceChecks": 81960
+    },
+    "resumeAfterMatches": 394000,
+    "sameCountersAndTrajectory": true
+  },
+  "realClock": {
+    "source": "Pre-Twelve protocol 2 fixture. sourceSha256 is the event log digest. The two workers, database and clients shared a logical CPU.",
+    "workerHeapMedianChangeBytes": [
+      92024,
+      34608
+    ],
+    "sourceSha256": "c38eeb535d74256c33b36ec562b477e233a1d8943c968760c8b27fdcd4f7bbad",
+    "completed": true,
+    "mode": "postgres",
+    "wire": 2,
+    "clients": 100,
+    "clock": "real",
+    "activeMs": 14400542,
+    "elapsedMs": 14403435,
+    "simulatedJumpMs": 0,
+    "samples": 121,
+    "lastObserved": {
+      "cycles": 120,
+      "decisions": 84000,
+      "duplicateSubmissions": 6120,
+      "staleSubmissions": 6000,
+      "completed": 6000,
+      "timeouts": 12,
+      "recoveredTimeouts": 0,
+      "reopens": 0,
+      "interruptedSeats": 120,
+      "unexpectedDisconnects": 0,
+      "walkCommands": 60000,
+      "rosterChecks": 36000,
+      "privateReviews": 12000,
+      "foreignDenied": 12000,
+      "wireReceived": 1308839297,
+      "wireSent": 25873604
+    },
+    "liveServerMsAfterCutoff": {
+      "first": 48,
+      "median": 48,
+      "p95": 120,
+      "max": 120,
+      "last": 49
+    },
+    "matchMs": {
+      "first": 2819,
+      "median": 2517,
+      "p95": 8971,
+      "max": 16655,
+      "last": 11726
+    },
+    "archive": {
+      "records": 6012,
+      "pending": 0,
+      "bytes": 25451039
+    },
+    "pendingOutbox": {
+      "first": 0,
+      "median": 0,
+      "p95": 1,
+      "max": 2,
+      "last": 0
+    }
+  },
+  "nativeShader": {
+    "control": "public/world.js at dcfe38c",
+    "change": "public/world.js at 8e9a864",
+    "width": 1240,
+    "height": 780,
+    "scope": "Nine fixed poses from Arena to Library. Each pose has two completed frames per build with order reversed. p95 uses linear interpolation. RGBA checks cover separate samples across two source snapshots.",
+    "beforeMs": [
+      4326,
+      4641.2,
+      4911.6,
+      3682.5,
+      3548.4,
+      3578.7,
+      3266.8,
+      2932.9,
+      3315.2,
+      3502.4,
+      4555.6,
+      5676.7,
+      3625.5,
+      3414,
+      3270.9,
+      2939.7,
+      2740.4,
+      3179.6
+    ],
+    "afterMs": [
+      4728.2,
+      3966.3,
+      5440.1,
+      3186.5,
+      3353,
+      3097.8,
+      3079.5,
+      2753,
+      2690.7,
+      4611.7,
+      4787.7,
+      5268.2,
+      2907.6,
+      2793.3,
+      2293.4,
+      1983.4,
+      1743.3,
+      2127.1
+    ],
+    "drawsPerBuild": 966,
+    "trianglesPerBuild": 2333380,
+    "rgba": {
+      "matched": 35,
+      "pixels": 33852000,
+      "changed": 0,
+      "alphaChanged": 0
+    }
+  }
+}
