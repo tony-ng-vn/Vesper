@@ -115,3 +115,43 @@ test('The runner-up can revisit each final leg with the actual cut and reversed 
     assert.equal(outcome.champion, row.advanced[0])
   }
 })
+
+test('practice cases preserve the actual cut and remove only the selected cover agreement', async () => {
+  const { books, problem } = await import('../public/study-books.js')
+  const trials = [
+    [2, 7, 10, 11, 5, 'Play-in', 13, 3, 'Through to Day 4'],
+    [5, 8, 4, 14, 6, 'Play-off', 12, 7, 'Out'],
+  ]
+  for (const [ordinal, book] of books.entries()) {
+    assert.doesNotMatch(
+      JSON.stringify(book),
+      /"(?:record|owner|id|events|secret|token|hands|sourceId|guestId|accounts)":/,
+    )
+    const [index, seed, peer, pieces, rank, decision, without, place, outcome] = trials[ordinal]
+    assert.equal(book.seed, seed)
+    const record = structuredClone(book)
+    const exercise = problem(book, (n) => book.members.find((m) => m.seed === n).name)
+    assert.equal(exercise.cut, index)
+    assert.doesNotMatch(exercise.prompt, /drew|lost|won/)
+    assert.equal(exercise.decide(true).pieces, pieces)
+    assert.equal(exercise.decide(false).decision, outcome)
+    assert.match(exercise.decide(false).payment, /would have paid/)
+    const row = book.rows[index]
+    const result = study(row, book.rows[index - 1].balances, seed)
+    assert.deepEqual(result.actual, { pieces, rank, decision })
+    assert.deepEqual(result.options[0], {
+      alone: true,
+      seed: peer,
+      pieces: without,
+      rank: place,
+      decision: outcome,
+    })
+    for (const [i, r] of book.rows.entries()) {
+      assert.equal(r.seq, i + 1)
+      assert.equal(r.balances.length, 12)
+      const comparison = study(r, book.rows[i - 1]?.balances || [], seed)
+      if (r.stage === 'heat' && comparison) assert.deepEqual(comparison.actual, actual(r, seed))
+    }
+    assert.deepEqual(book, record)
+  }
+})

@@ -275,6 +275,7 @@ export function programme({
       <div class="xii-cover">${crown}
         <h3>Choose your partner on day four. Face them on day five.</h3>
         ${txt('Twelve players enter. Eight survive the first cut, four reach the semi-finals and two play for the crown.')}
+        ${button('Try a season decision', 'twelveStudy', '', 'xii-sample')}
       </div>
       <div class="xii-route">${itinerary(edition)}</div>
       ${regulations()}
@@ -297,6 +298,70 @@ export function programme({
   function setup() {
     if (getState().season) return season()
     invitation()
+  }
+
+  // The only book behind a practice decision is a fixed synthetic season.
+  // It never goes to the server or replaces a guest’s own saved chronicle.
+  async function practice(ordinal) {
+    if (ordinal !== 0 && ordinal !== 1) return
+    const current = sheet
+    const owner = getState().me.id
+    const stillHere = () => current === sheet && current.root.isConnected && owner === getState().me.id
+    try {
+      const { books, problem } = await import('./study-books.js')
+      if (!stillHere()) return
+      const sample = books[ordinal]
+      const c = people(sample.members, sample.seed)
+      const { cut, row, before, peer, prompt, decide } = problem(sample, c.who)
+      const tabs = books
+        .map((b, i) =>
+          pressed(esc(b.members.find((m) => m.seed === b.seed).name), 'twelveTry', i, ordinal),
+        )
+        .join('')
+      const question =
+        group('Day ' + row.day + ' · ' + game(row.game), txt(prompt) + txt(cost(row))) +
+        group(
+          'Cover with ' + c.who(peer) + '?',
+          txt(terms.cover) +
+            hint('Decide before the duels. Both choices use the same recorded scores.'),
+        )
+      draw(
+        'twelveSetup',
+        'practice',
+        'Season practice · Simulation',
+        'Sign or play alone?',
+        'xii-practice',
+        ordinal,
+        tabs,
+        split(question, group('Before the duels', standings(c, before))),
+        button('Back', 'twelveSetup') +
+          button('Sign cover', 'twelveDecide', 'sign') +
+          button('Play alone', 'twelveDecide', 'alone'),
+      )
+      sheet.choose = (choice) => {
+        if (owner !== getState().me.id || !['sign', 'alone'].includes(choice)) return
+        const { decision, pieces, duels, payment } = decide(choice === 'sign')
+        const outcome = group(
+          choice === 'sign' ? 'You signed with ' + c.who(peer) : 'You played alone',
+          '<h3>' +
+            pieces +
+            ' pieces · ' +
+            decision +
+            '</h3>' +
+            txt(duels) +
+            txt(payment) +
+            hint('The recorded season includes the pact. Only this cut is recalculated.'),
+        )
+        book = { ...sample, exercise: { ordinal, cut, outcome } }
+        bookOwner = owner
+        returnTo = null
+        index = cut
+        sheet = null
+        chronicle()
+      }
+    } catch {
+      if (stillHere()) toast('Could not load the practice decision. Try again.')
+    }
   }
 
   function people(members, own, t) {
@@ -897,9 +962,15 @@ export function programme({
     const c = people(book.members, book.seed)
     const row = book.rows[index]
     const back = book.active && getState().season
+    const exercise = book.exercise
+    const decisionDay = exercise?.cut === index
     let body = txt('The first results will appear here when the tables finish.')
     let bar = ''
     let rail = button(back ? 'Back to season' : 'Back to profile', back ? 'interact' : 'profile')
+    if (exercise)
+      rail =
+        button('The Twelve', 'twelveSetup') +
+        button('Try the other seat', 'twelveTry', 1 - exercise.ordinal)
     if (row) {
       const jump = (label, delta) =>
         `<button data-do="twelveStep" data-v="${index + delta}" data-delta="${delta}"
@@ -937,8 +1008,13 @@ export function programme({
           '</summary><div></div></details>'
         : ''
       body = split(
-        summary + account(c, row, before) + trial + results(c, row) + privateNotes(c, row.desk),
-        group('After this round', standings(c, row.balances, before, winner)),
+        (decisionDay ? exercise.outcome + trial : summary + account(c, row, before) + trial) +
+          results(c, row) +
+          privateNotes(c, row.desk),
+        group(
+          exercise ? 'Recorded standings' : 'After this round',
+          standings(c, row.balances, before, winner),
+        ),
       )
       if (row.record)
         rail += button(icon('play') + ' Review my moves', 'twelveRecord', row.record, 'primary')
@@ -950,7 +1026,9 @@ export function programme({
     draw(
       'twelveBook',
       'chronicle',
-      'Season chronicle · ' + entry(book.edition),
+      exercise
+        ? 'Simulation · You are ' + esc(book.members.find((m) => m.seed === book.seed).name)
+        : 'Season chronicle · ' + entry(book.edition),
       row ? stageName(row) + ' · ' + game(row.game) : 'The Twelve',
       'xii-archive',
       replay ? 'replay' + index : index,
@@ -973,6 +1051,7 @@ export function programme({
         output.textContent = 'Comparison unavailable. Reopen this section to retry.'
       }
     }
+    if (decisionDay) fold.open = true
   }
 
   function archive(value) {
@@ -1013,7 +1092,13 @@ export function programme({
   function dispatch(verb, val) {
     if (verb === 'twelveBook') return send('seasonBook')
     if (!sheet?.root.isConnected) return
+    if (sheet.key === 'practice') {
+      if (verb === 'twelveTry') return practice(Number(val))
+      if (verb === 'twelveDecide') return sheet.choose(val)
+      return
+    }
     if (sheet.key === 'invitation') {
+      if (verb === 'twelveStudy') return practice(0)
       if (verb === 'twelveEdition' && editions[Number(val) - 1]) {
         edition = Number(val)
         return invitation()
@@ -1023,6 +1108,7 @@ export function programme({
     }
     if (sheet.key === 'chronicle') {
       if (!book || bookOwner !== getState().me.id) return
+      if (verb === 'twelveTry' && book.exercise) return practice(Number(val))
       if (verb === 'twelveGallery') return openFinal()
       if (verb === 'twelveResult') {
         chronicle()

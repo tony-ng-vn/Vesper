@@ -38,3 +38,14 @@ A fair draw is different from a fair game. Track wins by seating position and sp
 After any completed game of a new final, go to **Season chronicle → Watch the reveals**. Even after elimination, you can scrub through the public plays, check the score after each reveal and see what decided it. Arrow keys step through the rounds. Back to result returns to the same game. A finalist can also use **Review my moves** for their private decisions.
 
 Older seasons, partial records and forfeits retain the result without a reconstruction. See [the record boundary](RECORDS.md#final-table-reveals).
+
+### Try a season decision
+
+Open **The Twelve → Try a season decision**. Read the standings before the duels and either sign for cover or play alone. After choosing, compare your finish with the recorded deal. Both trials use the signed season for every later round. Only the current cut is recalculated. The sample chronicle never replaces a personal one.
+
+These are synthetic fixtures exported from the December 12 league experiment with its mixed roster, variant 1 and one season per seed. Each [sample](../public/study-books.js) is a single seat’s projection, with no private match identifiers or live accounts. To reproduce the captures at the experiment revision, run `node scripts/twelve-league.js --mode=mixed --seed=817015 --count=1 --variant=1 --book=7` or change the seed to 817412 and the seat to 8. Later revisions of the bots can produce different votes and bids. The two published projections and the live settlement in `node --test tests/recut.test.js` keep the original question reproducible.
+
+* Mercer faced Juno on day three. Signed cover dropped Mercer from third to fifth, so a 7–6 win still meant a play-in. The guest who received the pieces eventually won the season.
+* Iona faced Edda, her previous partner, on day five. Cover paid for by Juno raised Iona from seventh to sixth. The two met again in the semi-final.
+
+The other results stay fixed while you change the contract. A different bracket would need another set of games.
