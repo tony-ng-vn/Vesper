@@ -149,6 +149,15 @@ export function attachDatabase(io, house, emptyHouse) {
     nextSweep = 0
   const local = new Map(),
     worker = randomUUID()
+  // Optional on a direct, session-persistent PostgreSQL connection.
+  // The empty notification is a hint. Socket ownership, row locks and the
+  // periodic poll remain authoritative if a notice is late or lost.
+  let alert = process.env.VESPER_PG_WAKE === '1'
+  const listeners = new WeakSet()
+  function disableAlerts(error) {
+    alert = false
+    console.warn('Using periodic PostgreSQL delivery', error.code || error.name)
+  }
   function recipients() {
     return [...local.keys(), worker]
   }
@@ -227,6 +236,18 @@ export function attachDatabase(io, house, emptyHouse) {
     try {
       client = await pool.connect()
       const query = (sql, values) => client.query(sql, values)
+      if (alert && !listeners.has(client)) {
+        try {
+          const inbox = 'vesper_mail_' + worker
+          await query('LISTEN ' + pg.escapeIdentifier(inbox))
+          listeners.add(client)
+          client.on('notification', ({ channel }) => {
+            if (alert && local.size && !queue.length && channel === inbox) wake()
+          })
+        } catch (error) {
+          disableAlerts(error)
+        }
+      }
       const valid = cache?.client === client && cache.until > Date.now()
       if (!tasks.length && valid && cache.quiet > Date.now()) {
         if (!cache.pending) {
@@ -285,6 +306,7 @@ export function attachDatabase(io, house, emptyHouse) {
       // socket IDs, so a later arrival or replacement cannot inherit earlier
       // messages. Workers from older versions keep individual deliveries.
       const rosters = new WeakMap()
+      const alerts = alert ? new Set() : null
       function peer(id, user, owner) {
         return {
           id,
@@ -307,6 +329,8 @@ export function attachDatabase(io, house, emptyHouse) {
               group.to.push(id)
               return
             }
+            // Keep movement broadcasts on their normal coalescing interval.
+            if (owner && owner !== worker) alerts?.add(owner)
             // Capture now, before another command mutates this guest's
             // hand. The owner decodes in sequence after a successful commit.
             output.push({
@@ -390,6 +414,12 @@ export function attachDatabase(io, house, emptyHouse) {
       initialized = true
       dispatchCommitted(events)
       dispatchCommitted(output)
+      // Never make a game commit depend on notification queue capacity.
+      if (alerts?.size)
+        await query(
+          "SELECT pg_notify('vesper_mail_' || id::text, '') FROM unnest($1::uuid[]) AS t(id)",
+          [[...alerts]],
+        ).catch(disableAlerts)
     } catch (e) {
       await client?.query('ROLLBACK').catch(() => {})
       console.error('House transaction failed', e.code || e.name)
