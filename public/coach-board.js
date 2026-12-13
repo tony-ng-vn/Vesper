@@ -2,6 +2,7 @@
 // state or opposing hand, even for a masked or cooperative position.
 import { cellName as square } from './patterns.js'
 import { starEnds, starRoutes } from './stars.js'
+import { knightCounts } from './knight.js'
 import { ledgerMoves } from './ledger.js'
 import { fenceMoves } from './fence.js'
 import { lanternPlan } from './lantern.js'
@@ -652,7 +653,23 @@ function thread(b, k) {
   )
 }
 
+// With both endpoints already known, a tile with just two neighbours
+// must use both edges. A forced chain between the endpoints that misses
+// even one square proves a complete tour impossible.
+function trappedEnds(rest, near, ends) {
+  if (ends.length !== 2 || ends.some((j) => near[j].length !== 1)) return
+  const [a, b] = ends
+  const paths = new Map([[a, [a]]])
+  for (const [j, path] of paths) {
+    if (j === b) return path.length < rest.length ? path : undefined
+    for (const v of near[j])
+      if (!paths.has(v) && (near[j].length <= 2 || near[v].length <= 2)) paths.set(v, [...path, v])
+  }
+}
+
 function tour(b, k) {
+  const counts = knightCounts(b.cells)
+  if (counts?.[k] == null) return ''
   if (b.score[0] === 24) return 'This step visited the last square.'
   if (!b.score[0] && k % 2)
     return 'This start cannot cover all 25 squares. A knight alternates colours. Start on the colour of A1, which has 13 squares.'
@@ -660,29 +677,44 @@ function tour(b, k) {
   const neighbour = (a, j) =>
     ((a % 5) - (j % 5)) ** 2 + (Math.floor(a / 5) - Math.floor(j / 5)) ** 2 === 5
   const exits = rest.filter((j) => neighbour(k, j))
-  if (!exits.length) return 'This square had no unvisited knight exit.'
-  // Every remaining tile that touches at most one unvisited tile must
-  // start or end the remaining tour. At most two such ends can survive.
-  const ends = rest.filter((j) => rest.filter((t) => neighbour(j, t)).length <= 1)
-  if (ends.length > 2)
-    return (
-      'This left ' +
-      ends.length +
-      ' squares with at most one unvisited neighbour. Only the start and end of the remaining route can do that.'
-    )
+  const near = range(25).map((j) => rest.filter((t) => neighbour(j, t)))
+  const ends = rest.filter((j) => near[j].length <= 1)
+  if (!counts[k]) {
+    const options = squares(b).filter((j) => counts[j])
+    if (!options.length)
+      return 'No jump could complete a tour from here. Look back for the first move that lost every finish.'
+    const other = maxBy(options, (j) => counts[j])
+    const tryInstead =
+      ' ' + square(other, 5) + ' would have kept ' + word(counts[other], 'full tour') + '.'
+    const chain = trappedEnds(rest, near, ends)
+    if (chain && chain.length <= 8)
+      return (
+        'The two ends each had just one exit. Two-exit squares then forced ' +
+        chain.map((j) => square(j, 5)).join('–') +
+        ', leaving ' +
+        word(rest.length - chain.length, 'square') +
+        ' outside the path.' +
+        tryInstead
+      )
+    if (!exits.length) return 'This square had no unvisited knight exit.' + tryInstead
+    if (ends.length > 2)
+      return (
+        'This left ' +
+        ends.length +
+        ' squares with at most one unvisited neighbour. Only two can be ends.' +
+        tryInstead
+      )
+    return square(k, 5) + ' ruled out every full tour.' + tryInstead
+  }
+  const result = square(k, 5) + ' kept ' + word(counts[k], 'full tour') + '.'
   if (ends.length === 2) {
     const first = ends.filter((j) => exits.includes(j))
-    if (!first.length)
-      return (
-        'Both ends of the remaining tour are out of reach. A knight cannot get to ' +
-        ends.map((j) => square(j, 5)).join(' or ') +
-        ' from here in one move.'
-      )
     if (first.length === 1)
       return (
-        'Any full tour must continue to ' +
+        result +
+        ' Continue to ' +
         square(first[0], 5) +
-        ' next. The other end at ' +
+        '. The other end at ' +
         square(
           ends.find((j) => j !== first[0]),
           5,
@@ -690,11 +722,22 @@ function tour(b, k) {
         ' is out of reach this turn.'
       )
   }
-  return (
-    'This square left ' +
-    word(exits.length, 'unvisited knight move') +
-    '. Look for isolated squares before leaving a corner.'
-  )
+  if (exits.length > 1) {
+    const cells = [...b.cells]
+    cells[k] = b.score[0] + 1
+    const next = knightCounts(cells)
+    const viable = exits.filter((j) => next?.[j])
+    if (viable.length === 1)
+      return (
+        result +
+        ' Of the ' +
+        exits.length +
+        ' legal jumps, only ' +
+        square(viable[0], 5) +
+        ' could come next.'
+      )
+  }
+  return result + ' Check the corners before leaving a square that gives them an exit.'
 }
 
 function stars(b, k, seat, ends, shortest) {
