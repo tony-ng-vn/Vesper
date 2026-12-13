@@ -2,7 +2,7 @@ import { crownWinner } from './scoring.js'
 
 // At the sixth seal each rival has exactly two possible orders, both
 // deducible from the public reveals. Never accept a pending choice here.
-export function crownPair(score, seat, legal, strip, reveals) {
+export function crownPair(score, seat, legal, strip, reveals, { byPlace = false } = {}) {
   const n = score?.length
   if (
     !Array.isArray(score) ||
@@ -46,8 +46,8 @@ export function crownPair(score, seat, legal, strip, reveals) {
   // the reveals, and a changed prize or card invalidates the calculation.
   const key = prizes.join(',') + '/' + reveals.join('/')
   let table = endings.get(reveals)
-  if (table?.key !== key) {
-    table = { key, outcomes: scoreOrders(hands, score, prizes) }
+  if (table?.key !== key || table.byPlace !== byPlace) {
+    table = { key, byPlace, outcomes: scoreOrders(hands, score, prizes, byPlace) }
     endings.set(reveals, table)
   }
   const options = hands[seat].map((rank) => ({ rank, wins: 0, top: 0, low: 0 }))
@@ -73,7 +73,7 @@ export function crownPair(score, seat, legal, strip, reveals) {
 }
 
 const endings = new WeakMap()
-function scoreOrders(hands, score, prizes) {
+function scoreOrders(hands, score, prizes, byPlace) {
   // Bit i chooses which remaining rank seat i seals first. Completing
   // the second round is forced. There are at most 256 orders × 8 seats.
   const n = score.length,
@@ -95,11 +95,13 @@ function scoreOrders(hands, score, prizes) {
     if (b >= 0) result[b] += Math.abs(prizes[6])
     const hi = Math.max(...result),
       lo = Math.min(...result)
-    if (hi === lo) continue
-    // A shared lead earns the bonus. Preserve sole wins and avoid a
-    // last-place penalty. A fully tied table awards and takes nothing.
+    // Survival penalizes every shared low except a fully tied table.
+    // Reviews use competition ranks. Everyone tied is joint first, and
+    // only a single player below every rival occupies the final place.
+    if (hi === lo && !byPlace) continue
     const lead = result.indexOf(hi) === result.lastIndexOf(hi) ? 2 : 1
-    for (let i = 0; i < n; i++) rows[i][m] = result[i] === hi ? lead : result[i] === lo ? -1 : 0
+    const penalty = byPlace && result.indexOf(lo) !== result.lastIndexOf(lo) ? 0 : -1
+    for (let i = 0; i < n; i++) rows[i][m] = result[i] === hi ? lead : result[i] === lo ? penalty : 0
   }
   return rows
 }

@@ -158,6 +158,17 @@ export const stageName = (s, short = false) =>
     complete: 'Champion',
   })[s.stage]
 
+// The season may already be on a different day. If the old save has no
+// verified record for a completed table, show the edition alone.
+export function seasonTableTitle(match, season) {
+  const saved = match.twelve
+  if (!saved && !season?.sheet) return
+  const title = seasonTitle(saved || season.config)
+  if (!saved && match.over) return title
+  const stage = saved || { stage: season.sheet.stage, day: season.day, leg: season.sheet.leg }
+  return title + ' · ' + stageName(stage, true)
+}
+
 export function setting(id) {
   const r = room(id) || room(table(id)?.room)
   if (!r) return null
