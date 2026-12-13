@@ -74,8 +74,8 @@ async function exchange(query, peers, remote, text) {
       remote.map((m) => !!m.ordered),
       remote.map(({ event }) => (typeof event === 'string' ? event : JSON.stringify(event))).join('\n'),
     )
-    // Keep the exact field order for upgraded state recipients. Older
-    // peers and the shared roster still receive a normal JSONB array.
+    // Capable recipients decode JSON text. Older peers still receive a
+    // normal JSONB array, including any public roster addressed to them.
     steps.push(`sent AS (INSERT INTO vesper_outbox(socket,event)
       SELECT socket, CASE WHEN ordered THEN to_jsonb(packet) ELSE packet::jsonb END
       FROM unnest($${part}::uuid[], $${part + 1}::boolean[],
@@ -292,16 +292,17 @@ export function attachDatabase(io, house, emptyHouse) {
           owner,
           emit(event, value) {
             if (event === 'people' && owner) {
-              let batch = rosters.get(value)
-              if (!batch) {
-                batch = { people: structuredClone(value), groups: new Map() }
-                rosters.set(value, batch)
-              }
-              let group = batch.groups.get(owner)
+              // publish() builds fresh public projections after the last
+              // command. Keep that snapshot, never a live player object.
+              let groups = rosters.get(value)
+              if (!groups) rosters.set(value, (groups = new Map()))
+              let group = groups.get(owner)
               if (!group) {
-                group = { to: [], people: batch.people }
-                batch.groups.set(owner, group)
-                output.push({ socket: owner, event: ['roster', group] })
+                group = { to: [], people: value }
+                groups.set(owner, group)
+                // One socket advertising ordered JSON identifies the
+                // exact receiving worker as a text-capable reader.
+                output.push({ socket: owner, event: ['roster', group], ordered: ordered.has(id) })
               }
               group.to.push(id)
               return
