@@ -1,6 +1,6 @@
 // Only a completed public reveal belongs here. The same versioned facts
 // travel with that round in a player's review. No names or log parsing.
-import { card, guildMark, poker, pokerEdge, pokerNames } from './scoring.js'
+import { card, guildMark, poker, pokerEdge, pokerNames, sharedPick } from './scoring.js'
 import { cellName } from './patterns.js'
 import { rollGain } from './rolling.js'
 import { seals } from './seals.js'
@@ -53,7 +53,7 @@ function auction(id, i, r) {
   return ['What was the jewel worth?', `${bids} ${gems[lot]} scored 1 point. ${bonus}`]
 }
 
-function showdown(i, { flop, shown }) {
+function showdown(i, { flop, shown, overlapLow }) {
   if (
     !Array.isArray(flop) ||
     flop.length !== 3 ||
@@ -75,6 +75,18 @@ function showdown(i, { flop, shown }) {
       `${reveal} Both hands had ${type(a)} with identical ranks. Suits never break a tie.`,
     ]
   const edge = pokerEdge(Math.max(a, b), Math.min(a, b))
+  if (overlapLow) {
+    const shared = sharedPick(...shown)
+    const ranking = edge
+      ? `Both hands had ${type(a)}. The first different rank was ${edge.replace(' over ', ' against ')}.`
+      : `You had ${type(i ? b : a)}. Your rival had ${type(i ? a : b)}.`
+    return shared != null
+      ? [
+          'Why did the weaker hand win?',
+          `${reveal} ${ranking} Both picked ${cards([shared])}, so the weaker hand scored.`,
+        ]
+      : ['Which hand won?', `${reveal} ${ranking} No position matched, so the stronger hand scored.`]
+  }
   if (edge)
     return [
       'Which rank broke the tie?',

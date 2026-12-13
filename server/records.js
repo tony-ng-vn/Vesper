@@ -39,6 +39,7 @@ function observe(v) {
     hint,
     prompt,
     ...(v.splitLots ? { splitLots: true } : {}),
+    ...(v.overlapLow ? { overlapLow: true } : {}),
     prize,
     // Copy the mutable leaves of the seat view, including its private
     // clue list. Cell text, IDs, labels and memory symbols are primitives.

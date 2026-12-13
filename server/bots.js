@@ -5,6 +5,7 @@ import { crownPair } from '../public/crown-pair.js'
 import { seals } from '../public/seals.js'
 import { seenTiles } from '../public/patterns.js'
 import { choose, numbers, movementMemory } from './bots-common.js'
+import { memoryRead } from './bots-memory.js'
 import { duel } from './bots-duels.js'
 import { board } from './bots-boards.js'
 import { puzzle } from './bots-puzzles.js'
@@ -35,6 +36,8 @@ export function recall(s, i, id, shown, reveal) {
     }
     if (s.id === 'bingo') row.push(shown.cells.findIndex((c) => c.lit))
     ;(s.recalled ??= []).push(row)
+  } else if (reveal && s.id === 'memory' && shown.overlapLow) {
+    ;(s.recalled ??= []).push(memoryRead(shown, reveal))
   } else if (s.id === 'doubt') {
     // Keep one earlier public rank. The latest is still in the view.
     // Zero means this bid opened the round. A challenge starts fresh.

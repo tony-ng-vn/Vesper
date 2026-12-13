@@ -420,9 +420,29 @@ await page.route('**/main.js', async (route) => {
         if(Math.min(a.right,b.right)>Math.max(a.left,b.left)+2 && Math.min(a.bottom,b.bottom)>Math.max(a.top,b.top)+2)record('overlap',label.className,object.className)
       }
     }
+    const slots=all('[data-memory]')
+    const choices=acts.map(a=>a.dataset.v)
+    if (m.overlapLow && m.play && !root.querySelector('[data-do=hideCards]')) {
+      const seal=root.querySelector('.position-seal')
+      if(slots.length!==6||!seal?.disabled||acts.length)record('incomplete pair is live')
+      else {
+        for(let i=0;i<6;i++)for(let j=i+1;j<6;j++){
+          for(const [a,b] of [[i,j],[j,i]]){
+            slots[a].click()
+            if(!seal.disabled || seal.dataset.do)record('one card sealed')
+            slots[b].click()
+            if(seal.disabled || seal.dataset.do!=='act' || seal.dataset.v!==String(10*i+j))record('wrong seal',i,j)
+            if(a===i)choices.push(seal.dataset.v)
+            slots[a].click()
+            slots[b].click()
+          }
+        }
+        if(!seal.disabled || all('[data-memory][aria-pressed=true]').length)record('cannot clear picks')
+      }
+    }
     if(m.play && !root.querySelector('[data-do=hideCards]') &&
-       acts.map(a=>a.dataset.v).sort().join('|')!==m.actions.map(a=>a.id).sort().join('|')) record('incorrect actions')
-    const targets=acts.concat(all('.regalia [data-do=autoplay],[data-do=rematch],[data-do=review],[data-do=dismiss],[data-do=again],[data-do=hideCards]'))
+       choices.sort().join('|')!==m.actions.map(a=>a.id).sort().join('|')) record('incorrect actions')
+    const targets=acts.concat(slots,all('.position-seal,.regalia [data-do=autoplay],[data-do=rematch],[data-do=review],[data-do=dismiss],[data-do=again],[data-do=hideCards]'))
     for(const el of targets){
        const rect=r(el)
        if(rect.left<-.5||rect.top<-.5||rect.right>innerWidth+.5||rect.bottom>innerHeight+.5){
@@ -441,9 +461,9 @@ await page.route('**/main.js', async (route) => {
     if(m.play && root.classList.contains('inlaid')){
       const bottom=root.querySelector('.seatBottom button')
       if(bottom && r(bottom).bottom>innerHeight+.5)record('scroll to menu',Math.round(r(bottom).bottom-innerHeight))
-      if(acts.some(a=>Math.min(r(a).width,r(a).height)<23.9))record('small target')
+      if(acts.concat(slots).some(a=>Math.min(r(a).width,r(a).height)<23.9))record('small target')
       if(innerWidth===390&&innerHeight===844&&!['five','blind','seven'].includes(m.id)
-        &&acts.some(a=>Math.min(r(a).width,r(a).height)<43.9))record('phone touch target')
+        &&acts.concat(slots).some(a=>Math.min(r(a).width,r(a).height)<43.9))record('phone touch target')
       const tools=all('.matchTitle,.seatBottom,.hint,.hand,.grid .axis,.grid .sum-mark,.felt p,.seatTop .row')
       for(const [i,left] of tools.entries()){
         const a=r(left)

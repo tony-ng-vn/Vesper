@@ -2,7 +2,7 @@ import { dieFaces, courseMoves } from './rolling.js'
 // Live table finishing pass. The legal buttons, HUD, clock and actions all come
 // from matchView's private server projection. Artwork can fail independently.
 import { cellName } from './patterns.js'
-import { trio } from './scoring.js'
+import { card, sharedPick, trio } from './scoring.js'
 
 // Serve the same transparent piece in the doorway and on the actual
 // board. CSS sizes the artwork, so swapping density never moves a control.
@@ -870,6 +870,59 @@ function nameChoice(button, id, index, count) {
   if (label) button.setAttribute('aria-label', label)
 }
 
+// Only the final seal is a move. Keep a local draft across Rules and
+// redraws, scoped to one seat and deal. Never put the hidden faces in DOM.
+let memoryDraft
+function pickPositions(rack, m) {
+  const deal = [m.key, m.seat, m.round, m.rev].join('/')
+  if (memoryDraft?.deal !== deal) memoryDraft = { deal, picks: [] }
+  const { picks } = memoryDraft
+  const legal = new Map(m.actions.map((a) => [a.id, a]))
+  const seal = part('button', 'btn position-seal')
+  seal.type = 'button'
+  seal.setAttribute('aria-live', 'polite')
+  const slots = Array.from({ length: 6 }, (_, k) => {
+    const slot = part('button', 'position-card')
+    slot.type = 'button'
+    slot.dataset.memory = k + 1
+    slot.setAttribute('aria-label', 'Position ' + (k + 1))
+    slot.append(part('span', '', k + 1))
+    slot.addEventListener('click', () => {
+      if (seal.hasAttribute('aria-busy')) return
+      const index = picks.indexOf(k)
+      if (index !== -1) picks.splice(index, 1)
+      else {
+        if (picks.length === 2) picks.shift()
+        picks.push(k)
+      }
+      update()
+    })
+    return slot
+  })
+  function update() {
+    for (const [k, slot] of slots.entries()) slot.setAttribute('aria-pressed', picks.includes(k))
+    const [a, b] = [...picks].sort((x, y) => x - y)
+    const action = b != null && legal.get(String(10 * a + b))
+    seal.disabled = !action
+    seal.classList.toggle('primary', !!action)
+    if (action) {
+      seal.dataset.do = 'act'
+      seal.dataset.v = action.id
+      seal.textContent = 'Seal ' + (a + 1) + ' and ' + (b + 1)
+    } else {
+      delete seal.dataset.do
+      delete seal.dataset.v
+      seal.textContent = picks.length ? 'Choose one more' : 'Choose two cards'
+    }
+  }
+  update()
+  rack.classList.add('position-cards')
+  rack.setAttribute('role', 'group')
+  rack.setAttribute('aria-label', 'Face-down positions')
+  rack.replaceChildren(...slots)
+  rack.after(seal)
+}
+
 function hand(felt, m, actionFace) {
   const { id } = m
   if (id === 'recall' || (kinds.get(id) === 'question' && !['word', 'seven', 'bingo'].includes(id)))
@@ -877,6 +930,8 @@ function hand(felt, m, actionFace) {
   const buttons = Array.from(felt.querySelectorAll('.hand [data-do="act"]'))
   if (!m.play && !m.over) waiting(felt, m, actionFace)
   if (id === 'memory') {
+    if (m.overlapLow && buttons.length) return pickPositions(buttons[0].parentElement, m)
+    memoryDraft = undefined
     // Keep the position on the face until the player turns the cards over.
     for (const [k, c] of felt.querySelectorAll('.memorize .card').entries()) {
       const number = c.querySelector('small')
@@ -1001,6 +1056,23 @@ const guidance = {
 function dealer(root, felt, m, actionFace) {
   const ledger = root.querySelector('.seatBottom .logs')
   if (!ledger) return
+  if (m.overlapLow && m.ruling?.overlapLow && ledger.firstElementChild) {
+    const { gain, shown, round } = m.ruling
+    const shared = sharedPick(...shown)
+    const winner = gain[m.seat] ? 'You +1' : gain[1 - m.seat] ? 'Rival +1' : 'Tie'
+    const why =
+      winner === 'Tie'
+        ? 'Equal hands'
+        : shared == null
+          ? 'High hand'
+          : 'Low on ' + card(shared).replace(/^T/, '10')
+    const line = ledger.firstElementChild
+    line.textContent = 'R' + round + ' · ' + winner + ' · ' + why
+    if (m.over) {
+      const hand = (i) => shown[i].map((n) => card(n).replace(/^T/, '10')).join(' ')
+      line.append(part('div', '', 'You ' + hand(m.seat) + ' · Rival ' + hand(1 - m.seat)))
+    }
+  }
   if (m.course && m.ruling && ledger.firstElementChild) {
     // Keep the most recent public reveal legible in the short phone rail.
     // A player who sealed early still sees the preceding result here.
@@ -1043,6 +1115,7 @@ function dealer(root, felt, m, actionFace) {
   if (m.play) {
     if (!ledger.childElementCount && guidance[id]) {
       let tip = guidance[id]
+      if (m.overlapLow) tip = 'Same position? Weaker hand wins.'
       if (m.course) tip = 'Roll high alone. A dark dot marks a possible meeting. Low takes both.'
       if (id === 'bound' && m.splitLots)
         tip = 'High bid pays the gap. A tie splits the lot at your bid.'
@@ -1086,7 +1159,8 @@ function navigate(e) {
     !e.key.startsWith('Arrow')
   )
     return
-  const button = e.target.closest('[data-do="act"]')
+  const moves = ':is([data-do="act"], [data-memory]):not(:disabled)'
+  const button = e.target.closest(moves)
   if (!button) return
   const across = ['ArrowRight', 'ArrowLeft'].includes(e.key)
   const sign = ['ArrowLeft', 'ArrowUp'].includes(e.key) ? -1 : 1
@@ -1097,7 +1171,7 @@ function navigate(e) {
   const [x, y] = point(button)
   let next,
     nearest = Infinity
-  for (const b of e.currentTarget.querySelectorAll('[data-do="act"]:not(:disabled)')) {
+  for (const b of e.currentTarget.querySelectorAll(moves)) {
     if (b === button) continue
     const [xx, yy] = point(b)
     const advance = sign * (across ? xx - x : yy - y),
