@@ -4,7 +4,9 @@
 import { io } from 'socket.io-client'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
-import { delay, repeat, root, save, withHouse } from './local.mjs'
+import { delay, repeat, root, save, withHouse as ordinaryHouse } from './local.mjs'
+const withHouse =
+  process.env.STORAGE_PROFILE === '1' ? (await import('./storage-local.mjs')).withHouse : ordinaryHouse
 const { onStream, wire } = await import(join(root, 'public/stream.js'))
 const { tableArrival } = await import(join(root, 'public/plan.js'))
 const size = +(process.env.GUESTS || 100)

@@ -1,4 +1,5 @@
-import { crownWinner, poker, trio } from '../public/scoring.js'
+import { signalTruth, seals, claimLine } from '../public/seals.js'
+import { crownWinner, guildMark, poker, trio } from '../public/scoring.js'
 import {
   register,
   seq,
@@ -14,6 +15,11 @@ import {
   note,
 } from './engine.js'
 const versus = (s, x) => x.map((a, i) => s.names[i] + ' ' + a).join('  ·  ')
+// Only facts already disclosed at the reveal. Never save the incoming
+// commitment list wholesale: a prediction or discard can remain private.
+function ruling(s, shown, facts) {
+  s.ruling = { v: 1, round: s.round, shown, ...facts }
+}
 function sealed(id, title, genre, rules, n, g, options = {}) {
   register(
     id,
@@ -30,10 +36,13 @@ function sealed(id, title, genre, rules, n, g, options = {}) {
         g.deal?.(s)
       },
       view(s, i) {
-        return { of: n, ...g.show(s, i) }
+        return { of: n, ...g.show(s, i), ...(s.ruling ? { ruling: s.ruling } : {}) }
       },
       resolve(s, m) {
+        const left = s.score[0],
+          right = s.score[1]
         let desc = g.result(s, m.map(Number))
+        if (s.ruling?.round === s.round) s.ruling.gain = [s.score[0] - left, s.score[1] - right]
         note(s, 'R' + s.round + '  ·  ' + desc)
         if (s.round === n) finish(s)
         else {
@@ -112,6 +121,7 @@ sealed(
       remove(s, m)
       let small = Math.abs(m[0] - m[1]) === 1
       highest(s, small ? [...m].reverse() : m, small ? 3 : 2)
+      ruling(s, m, { consecutive: small })
       return versus(s, m)
     },
   },
@@ -143,6 +153,7 @@ sealed(
         if (v === s.dealer) s.score[i]++
         else if ((m[1 - i] % 2 === 1) === v > s.dealer) s.score[1 - i] += 2
       })
+      ruling(s, a, { dealer: s.dealer })
       return versus(s, a) + ' against ' + s.dealer
     },
   },
@@ -209,6 +220,7 @@ for (let [id, title, rules, n] of [
         ...(id === 'bingo'
           ? {
               cols: 3,
+              rivalCoins: s.money[1 - i],
               cells: s.b.map((v, j) => ({ text: v < 0 ? j + 1 : ['○', '●'][v], lit: j === p })),
             }
           : {
@@ -224,28 +236,21 @@ for (let [id, title, rules, n] of [
     result(s, m) {
       let w = bid(...m),
         p = s.lots[s.round - 1]
-      m.forEach((v, i) => {
-        if (i === w || id === 'bells' || id === 'bingo') s.money[i] -= v
-      })
+      const paid = m.map((v, i) => (i === w || id === 'bells' || id === 'bingo' ? v : 0))
+      paid.forEach((v, i) => (s.money[i] -= v))
+      const sale = { lot: p, paid }
       if (w !== -1) {
         s.b[p] = w
-        let lines = [
-          [0, 1, 2],
-          [3, 4, 5],
-          [6, 7, 8],
-          [0, 3, 6],
-          [1, 4, 7],
-          [2, 5, 8],
-          [0, 4, 8],
-          [2, 4, 6],
-        ]
-        s.score[w] +=
-          id === 'bingo'
-            ? 1 + 4 * lines.filter((l) => l.includes(p) && l.every((k) => s.b[k] === w)).length
-            : id === 'gems'
-              ? 1 + 2 * s.gems[w][p]++
-              : p
+        if (id === 'bingo') {
+          const mark = guildMark(s.b, p, w)
+          sale.lines = mark.lines
+          s.score[w] += mark.points
+        } else if (id === 'gems') {
+          sale.earlier = s.gems[w][p]++
+          s.score[w] += 1 + 2 * sale.earlier
+        } else s.score[w] += p
       }
+      ruling(s, m, sale)
       return versus(s, m) + (w < 0 ? '  /  Tie' : '  /  ' + s.names[w] + ' wins')
     },
   })
@@ -281,22 +286,21 @@ sealed(
       s.seal = dice(3) - 1
       // The claim is fixed at the deal, before either participant locks.
       // It may be true or false. Human Keepers speak for themselves.
-      s.declaration = (s.seal + (Math.random() < 0.46 ? 0 : dice(2))) % 3
+      s.declaration = (s.seal + (Math.random() < signalTruth ? 0 : dice(2))) % 3
     },
     show(s, i) {
       return {
         ...(s.botSeats?.[1 - (s.round % 2)] && s.declaration != null
           ? {
               declaration: s.declaration,
-              prompt:
-                'Keeper claims ' + ['Sun', 'Moon', 'Star'][s.declaration] + ' · They may be bluffing',
+              prompt: claimLine(s.declaration),
             }
           : {}),
         hint:
           s.round % 2 !== i
-            ? 'Keeper  ·  True seal ' + ['Sun', 'Moon', 'Star'][s.seal] + '  ·  Predict their guess'
+            ? 'Keeper  ·  True seal ' + seals[s.seal] + '  ·  Predict their guess'
             : 'Spy  ·  Guess the true seal',
-        actions: ['Sun', 'Moon', 'Star'].map((k, j) => act(j, k)),
+        actions: seals.map((k, j) => act(j, k)),
       }
     },
     result(s, m) {
@@ -304,12 +308,13 @@ sealed(
       if (m[i] === s.seal) s.score[i] += 3
       else s.score[1 - i]++
       if (m[0] === m[1]) s.score[1 - i]++
+      ruling(s, m, { spy: i, seal: s.seal })
       return (
-        ['Sun', 'Moon', 'Star'][s.seal] +
+        seals[s.seal] +
         '  ·  ' +
         versus(
           s,
-          m.map((v) => ['Sun', 'Moon', 'Star'][v]),
+          m.map((v) => seals[v]),
         )
       )
     },
@@ -333,8 +338,10 @@ sealed(
     },
     result(s, m) {
       remove(s, m)
-      let w = bid(...(sum(m) > s.limit ? [...m].reverse() : m))
+      const over = sum(m) > s.limit
+      let w = bid(...(over ? [...m].reverse() : m))
       if (w >= 0) s.score[w] += m[w]
+      ruling(s, m, { limit: s.limit, over })
       return versus(s, m) + '   /   Limit ' + s.limit
     },
   },
@@ -358,6 +365,7 @@ sealed(
     result(s, m) {
       let p = s.prices[(s.round - 1) % 3]
       m.forEach((v, i) => (s.score[i] += Math.floor(p[v] / (v === m[1 - i] ? 2 : 1))))
+      ruling(s, m, { values: m.map((v) => p[v]) })
       return (
         'Silk / Salt / Tea   ' +
         p.join(' · ') +
@@ -445,10 +453,12 @@ for (let id of ['river', 'memory'])
             ? s.deck.slice(3 + i * 3, 6 + i * 3).filter((_, j) => j !== v)
             : [s.deck[3 + Math.floor(v / 10)], s.deck[3 + (v % 10)]],
         )
+        const flop = s.deck.slice(0, 3)
         highest(
           s,
-          hands.map((h) => poker([...h, ...s.deck.slice(0, 3)])),
+          hands.map((h) => poker([...h, ...flop])),
         )
+        ruling(s, hands, { flop })
         return versus(
           s,
           hands.map((h) => h.map(card).join(' ')),

@@ -252,3 +252,82 @@ test('An evolving scoreboard stays private through reconnects, switched owners, 
   check(a, { ...state, season: null })
   check(a, { ...state, season: { key: 'EFGH', tables: [] } })
 })
+
+test('Twelve seats reconstruct the whole private sheet through every roster and table edit', () => {
+  const publish = createDelivery()
+  const current = client(publish)
+  const old = client(publish, 5)
+  const members = Array.from({ length: 12 }, (_, n) => ({
+    id: 'f08b342f-1ed8-4c14-b393-0cf1a453c7' + String(n).padStart(2, '0'),
+    name: 'Guest ' + (n % 3),
+    seed: n + 1,
+  }))
+  const makeTable = (n) => ({
+    names: ['Guest ' + n, 'Guest ' + (n + 1)],
+    score: [0, 0],
+    game: 'crown',
+    over: false,
+    deadline: 42000,
+  })
+  const season = {
+    key: 'room-A',
+    members,
+    ready: [],
+    waiting: [],
+    online: [],
+    tables: Array.from({ length: 6 }, (_, i) => makeTable(i)),
+    sheet: {
+      stage: 'heat',
+      last: { balances: members.map(({ seed }) => ({ seed, points: 0 })) },
+      desk: null,
+    },
+  }
+  const frame = {
+    now: 0,
+    me: { id: members[0].id, pieces: 4 },
+    season,
+    match: { key: 'one', rev: 1, score: [0, 0], sealed: false, strip: [], private: 'Mine' },
+  }
+  const tape = []
+  const send = () => {
+    const snapshot = copy(frame)
+    tape.push(snapshot)
+    current.send('state', frame)
+    old.send('state', frame)
+    assert.deepEqual(current.state, snapshot)
+    assert.deepEqual(old.state, snapshot)
+  }
+  send()
+  for (let step = 0; step < 120; step++) {
+    frame.now++
+    // Rotate the roster during the same update as the referenced IDs.
+    if (step % 7 === 0) members.unshift(members.pop())
+    if (step % 17 === 0) season.tables.reverse()
+    const row = season.tables[step % season.tables.length]
+    row.score[step % 2]++
+    row.deadline = step % 3 ? frame.now + 950 : null
+    if (step === 17) season.tables.length = 2
+    if (step === 44) season.tables.push(makeTable(8))
+    season.online = members.slice(step % 5).map((m) => m.id)
+    season.ready = members.slice(0, step % 12).map((m) => m.id)
+    season.waiting = season.online.filter((id) => !season.ready.includes(id))
+    if (step % 16 === 0) season.ready.push('late-resident')
+    if (step === 27) delete season.sheet.desk
+    if (step === 30) season.sheet.desk = { private: 'mine' }
+    if (step === 31) season.sheet.desk.private = 'new note'
+    if (step === 50) season.sheet = null
+    if (step === 62) season.sheet = { stage: 'last', desk: null }
+    if (step === 82) season.key = 'next'
+    if (step === 85) current.send('welcome', {})
+    if (step === 20) frame.match.strip.push('one')
+    if (step === 60) delete frame.match.private
+    if (step === 66) frame.match = null
+    if (step === 69) frame.match = { key: 'two', rev: 1 }
+    if (step === 78) frame.me.id = members[1].id
+    frame.me.pieces = step % 5
+    send()
+  }
+  // UI change detectors keep older frames to decide which effects to play.
+  assert.deepEqual(current.snapshots, tape)
+  assert.ok(current.bytes * 4 < old.bytes)
+})

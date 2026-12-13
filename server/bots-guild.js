@@ -1,16 +1,7 @@
 import { mixture, sample } from './bots-mix.js'
 import { range, margin, sum } from './bots-common.js'
-export const nineLines = [
-  [0, 1, 2],
-  [3, 4, 5],
-  [6, 7, 8],
-  [0, 3, 6],
-  [1, 4, 7],
-  [2, 5, 8],
-  [0, 4, 8],
-  [2, 4, 6],
-]
-const include = range(9).map((k) => nineLines.filter((line) => line.includes(k)))
+import { guildMark, nineLines } from '../public/scoring.js'
+export { nineLines }
 // Model each remaining coin as assigned independently to a future tile.
 // A side cannot claim more tiles than its budget, and a tie gives neither
 // side a tile. With no rival coins the most efficient win costs exactly one.
@@ -79,7 +70,7 @@ function projected(board, tile, remaining, own, rival) {
 }
 function place(board, k, w) {
   board[k] = w || 2
-  return w * (1 + 4 * include[k].filter((line) => line.every((j) => board[j] === w)).length)
+  return w ? w * guildMark(board, k, w).points : 0
 }
 const signs = [-1, 0, 1]
 // Score all nine win/tie/loss combinations for the last two tiles, including

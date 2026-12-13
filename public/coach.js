@@ -1,13 +1,7 @@
 // One coaching point, computed locally from a participant's own decision.
 // Do not use a later position or a hidden simulator state to judge a move.
-import {
-  cellName as square,
-  signal,
-  seenTiles,
-  oracleTests,
-  codeOptions,
-  codeGroups,
-} from './patterns.js'
+import { cellName as square, signal, seenTiles, oracleTests, codeOptions } from './patterns.js'
+import { compareProbes } from './code-probes.js'
 import { marks, nums, squares, word } from './counterplay.js'
 import { twinRisk } from './twins.js'
 import { formulaPlan } from './deduction.js'
@@ -114,25 +108,32 @@ function deduction(game, b, after, past) {
       progress + ' Every remaining option has ' + left[0][fixed] + ' in position ' + (fixed + 1) + '.'
     )
   if (b.round >= 8) return progress
-  // Minimize the largest group that any answer could leave. Only prior
-  // visible clues and the current reveal are available here.
-  let probe,
-    limit = left.length
-  for (const guess of left) {
-    const worst = Math.max(...codeGroups(guess, left, game === 'order'))
-    if (worst < limit) {
-      probe = guess
-      limit = worst
-    }
+  // An impossible probe uses an attempt. Only recommend one for a
+  // strict reduction in the largest group, with time left to answer.
+  const { choice, worst, direct } = compareProbes(game, left, [], b.round === 7)
+  const probe = worst?.guess || choice
+  if (!probe) return progress
+  if (worst?.outside && worst.max < direct) {
+    return (
+      progress +
+      ' ' +
+      probe.join('') +
+      ' is ruled out. Trying it leaves at most ' +
+      worst.max +
+      '. Any surviving guess can leave ' +
+      direct +
+      ' or more.'
+    )
   }
-  return probe
-    ? progress +
-        ' Trying ' +
-        probe.join(' ') +
-        ' next would leave at most ' +
-        word(limit, 'possibility', 'possibilities') +
-        '.'
-    : progress
+  if (b.round === 7) return progress + ' For the last attempt, ' + probe.join('') + ' still fits.'
+  return (
+    progress +
+    ' Trying ' +
+    probe.join(' ') +
+    ' next would leave at most ' +
+    word(worst?.max ?? 1, 'possibility', 'possibilities') +
+    '.'
+  )
 }
 
 const boardGames = new Set([

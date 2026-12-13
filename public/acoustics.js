@@ -825,13 +825,13 @@ export function houseAudio(c, settings = {}) {
       tone('effects', start, hz * 3.01, 0.012 * volume, 0.32, pan)
     })
   }
-  function playAction(match, value) {
+  function playAction(match, value, slot) {
     if (!match?.play || match.over || !enabled || !levels.effects) return
     const action = match.actions?.find((a) => a.id === String(value))
     if (!action) return
-    // Crown displays the remaining hand in the legal action order.
+    // A privately rearranged hand can put the sound on the opposite side.
     if (match.id === 'crown') {
-      const offset = match.actions.indexOf(action) - (match.actions.length - 1) / 2
+      const offset = (slot >= 0 ? slot : match.actions.indexOf(action)) - (match.actions.length - 1) / 2
       impact('card', limit(offset * 0.157, -0.55, 0.55))
       return
     }
@@ -884,6 +884,16 @@ export function houseAudio(c, settings = {}) {
         break
       case 'walk':
         break // Position changes, rather than key repeats, fire steps.
+      case 'lift':
+        hit('leaf', 0.26, 0, 0, 1.38 * tuned)
+        break
+      case 'riffle':
+        hit('click', 0.075, 0, 0, 1.45 * tuned)
+        break
+      case 'settle':
+        hit('card', 0.23, 0, 0, 1.14 * tuned)
+        hit('click', 0.12, 0.095, 0, 0.71 * tuned)
+        break
       case 'card':
         hit(card++ % 2 ? 'card' : 'leaf', 0.59, 0, -0.07, tuned)
         break

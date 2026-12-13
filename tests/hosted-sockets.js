@@ -152,6 +152,20 @@ const options = (origin) => ({
   forceNew: true,
   reconnection: false,
 })
+async function checkStatus() {
+  const endpoint = workers[0].url + '/api/house'
+  const response = await fetch(endpoint)
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get('cache-control'), 'no-store')
+  assert.deepEqual(await response.json(), {
+    game: 'Vesper',
+    transport: 'websocket',
+    storage: pg ? 'postgresql' : 'encrypted-browser-checkpoint',
+  })
+  const poll = await fetch(endpoint + '?EIO=4&transport=polling')
+  assert.equal(poll.status, 400)
+  await poll.body.cancel()
+}
 async function rejectWrongOrigin() {
   const c = io(workers[0].url, options('https://wrong.invalid'))
   try {
@@ -259,6 +273,7 @@ function sit(c) {
 }
 async function exercise() {
   await start()
+  await checkStatus()
   await rejectWrongOrigin()
   begin('admission')
   await admit()

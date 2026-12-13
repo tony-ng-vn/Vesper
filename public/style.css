@@ -2896,6 +2896,13 @@ footer {
 }
 #modal .bot-level select {min-width:0; padding:8px 10px; font-size:14px; width:100%; color:#fff1d6;min-height:40px}
 #modal .bot-level span {color:#dfd0b9;font-size:12px;line-height:1.38}
+#modal .bot-level.practice-order {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 12px;
+}
+#modal .practice-order label {display: grid; min-width: 0; gap: 4px}
+#modal .bot-level.practice-order select {min-height: 44px}
+#modal .practice-order span {grid-column: 1 / -1}
 #modal .sound-mix {border-block:1px solid var(--line);padding-block:9px}
 #modal .sound-mix label {display:grid;align-items:center;grid-template-columns:minmax(min-content, 9em) minmax(52px,1fr) 3.2em;gap:8px;color:#f4e9d4;font:400 14px VesperUI,sans-serif;min-height:40px}
 #modal .sound-mix output {color:#efd49f;text-align:right;font-variant-numeric:tabular-nums}

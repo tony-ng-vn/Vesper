@@ -911,8 +911,20 @@ export function programme({
       if (winner)
         summary += group('Champion', txt(c.who(winner)) + (row.final ? hint(decision(row)) : ''))
       const before = book.rows[index - 1]?.balances || []
+      const mine = row.tables.find((t) => t.seeds.includes(c.own))
+      let compare = ''
+      if (row.stage === 'final') compare = 'Try the other result'
+      if (row.stage === 'heat' && mine) {
+        if (row.day === 1) compare = new Set(mine.score).size > 1 ? 'Exchange two scores' : ''
+        else compare = row.day === 4 ? 'Switch partners' : 'Test a cover agreement'
+      }
+      const trial = compare
+        ? '<details class="xii-recut" data-fold="recut"><summary>' +
+          compare +
+          '</summary><div></div></details>'
+        : ''
       body = split(
-        summary + account(c, row, before) + results(c, row) + privateNotes(c, row.desk),
+        summary + account(c, row, before) + trial + results(c, row) + privateNotes(c, row.desk),
         group('After this round', standings(c, row.balances, before, winner)),
       )
       if (row.record)
@@ -929,6 +941,20 @@ export function programme({
       body,
       rail,
     )
+    const fold = sheet.page.querySelector('.xii-recut')
+    if (!fold) return
+    fold.ontoggle = async () => {
+      if (!fold.open || fold.querySelector('select')) return
+      const output = fold.querySelector('div')
+      output.textContent = 'Comparing scores…'
+      try {
+        const { display } = await import('./recut.js')
+        if (fold.isConnected && book?.rows[index] === row && bookOwner === getState().me.id)
+          display(output, row, book.rows[index - 1]?.balances || [], book)
+      } catch {
+        output.textContent = 'Comparison unavailable. Reopen this section to retry.'
+      }
+    }
   }
 
   function archive(value) {

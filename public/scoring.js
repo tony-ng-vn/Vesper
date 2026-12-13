@@ -66,3 +66,43 @@ export function poker(a) {
       : sum(groups.map((g, i) => g[1] * 14 ** (4 - i))))
   )
 }
+
+export const pokerNames = [
+  'high card',
+  'a pair',
+  'two pair',
+  'three of a kind',
+  'a straight',
+  'a flush',
+  'a full house',
+  'four of a kind',
+  'a straight flush',
+]
+// Within a category the first differing group decides the tie. Straights
+// store only the top rank, including five for an ace-low run.
+export function pokerEdge(a, b) {
+  if (Math.floor(a / 1e7) !== Math.floor(b / 1e7)) return
+  const rank = ['', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A']
+  for (let i = 4; i >= 0; i--) {
+    const digit = (n) => Math.floor((n % 1e7) / 14 ** i) % 14
+    if (digit(a) !== digit(b)) return rank[digit(a)] + ' over ' + rank[digit(b)]
+  }
+}
+
+// Guild Marks. Only lines through the proposed tile can score this turn.
+// Callers can supply numbered seats or the public marks on the board.
+export const nineLines = [
+  [0, 1, 2],
+  [3, 4, 5],
+  [6, 7, 8],
+  [0, 3, 6],
+  [1, 4, 7],
+  [2, 5, 8],
+  [0, 4, 8],
+  [2, 4, 6],
+].map(Object.freeze)
+const through = Array.from({ length: 9 }, (_, k) => nineLines.filter((line) => line.includes(k)))
+export function guildMark(board, tile, mark) {
+  const lines = through[tile].filter((line) => line.every((k) => k === tile || board[k] === mark))
+  return { lines, points: 1 + 4 * lines.length }
+}

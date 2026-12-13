@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { emptyHouse, house } from '../server/network.js'
 import { seatsAt, table } from '../public/plan.js'
-import { catalog } from '../server/games.js'
+import { catalog, start } from '../server/games.js'
+import { practiceRoles } from '../public/practice.js'
 import { playerRecord, decisions } from '../server/records.js'
 import { receipts } from '../server/vault.js'
 
@@ -452,12 +453,158 @@ test('a late resignation cannot change a turn already lost by the other player o
   assert.equal(a.state.match.winner, 0)
 })
 
-function takeSeat(p, game, mode = 'practice', skill) {
+function takeSeat(p, game, mode = 'practice', skill, practiceSeat) {
   const t = table(game)
   p.move(t.x, t.z + t.radius + 1.15)
-  p.send('create', { game, mode, skill })
+  p.send('create', { game, mode, skill, practiceSeat })
   return p.state.lobby?.key
 }
+
+test('practice offers each turn order or named role only when the opening changes', () => {
+  for (const g of catalog()) {
+    const alternating = !g.solo && !g.coop && start(g.id).turn === 0
+    assert.equal(!!practiceRoles(g.id), alternating || g.id === 'veil', g.id)
+  }
+  assert.deepEqual(practiceRoles('goats').slice(1), ['Goats', 'Tigers'])
+  assert.deepEqual(practiceRoles('claim').slice(1), ['Witness', 'Challenger'])
+  assert.deepEqual(practiceRoles('veil').slice(1), ['Keeper', 'Spy'])
+  assert.deepEqual(practiceRoles('fence').slice(1), ['First', 'Second'])
+})
+
+test('a guest can answer a resident opening, keep the seat on reconnect and return to first', (t) => {
+  const { connect, db, advance, h } = run(t)
+  // Fix a deal on which the opening search misses. Only this fixture knows the target.
+  t.mock.method(Math, 'random', () => 0.17)
+  let a = connect()
+  a.move(-4, 2)
+  a.send('partner', { to: 'bot0' })
+  takeSeat(a, 'hunt', 'practice', 'expert', 1)
+  const { key, partnerId, seat, names, play, deadline } = a.state.match
+  const m = db.matches[key]
+  const target = String(m.s.target)
+  assert.deepEqual([partnerId, seat, names[0], play, deadline], ['bot0', 1, 'Mara', false, null])
+  assert.deepEqual(m.ids, ['bot0', a.user])
+  a.act(target)
+  assert.equal(m.record.events.length, 0)
+  advance(1000)
+  assert.equal(m.record.events[0].source, 'bot')
+  a.disconnect()
+  a = a.reconnect()
+  assert.equal(a.state.match.seat, 1)
+  assert.equal(a.state.match.skill, 'expert')
+  assert.equal(a.state.match.play, true)
+  const rev = a.state.match.rev
+  a.send('act', { key, seat: 0, rev, id: target })
+  assert.equal(a.state.match.rev, rev)
+  a.send('act', { key, seat: 1, rev, id: target })
+  a.send('act', { key, seat: 1, rev, id: target })
+  assert.equal(a.state.match.winner, 1)
+  assert.equal(a.state.me.ledger.hunt.clean, 1)
+  assert.equal(a.state.me.ledger.hunt.skill, 'expert')
+  assert.equal(a.state.me.ledger.hunt.best, a.state.match.score[1])
+  assert.deepEqual(a.state.me.history.bot0, { played: 1, wins: 1, last: 'hunt' })
+  assert.equal(h.completed.length, 1)
+  const row = h.completed[0]
+  assert.deepEqual(row.owners, [null, a.user])
+  const review = playerRecord(row, a.user)
+  assert.deepEqual(review.seats, ['bot', 'human'])
+  assert.deepEqual([review.seat, review.winner, review.skill], [1, 1, 'expert'])
+  assert.deepEqual(
+    review.events.map((e) => [e.seat, e.source, e.id]),
+    [[1, 'human', target]],
+  )
+  assert.deepEqual(
+    Array.from(decisions(row), (e) => [e.seat, e.source]),
+    [[0, 'bot']],
+  )
+  a.send('dismiss', { key })
+  takeSeat(a, 'hunt')
+  assert.equal(a.state.match.seat, 0)
+  assert.equal(a.state.match.partnerId, 'bot0')
+  assert.equal(a.state.match.names[1], 'Mara')
+  a.send('resign')
+  assert.deepEqual(a.state.me.history.bot0, { played: 2, wins: 1, last: 'hunt' })
+})
+
+test('the Spy sees the public bot claim, never the true seal, even across a cold save', (t) => {
+  const { connect, db, vault, advance } = run(t, true)
+  const a = connect()
+  takeSeat(a, 'veil', 'practice', 'relaxed', 1)
+  const { key, seat, hint, prompt, partnerId } = a.state.match
+  assert.ok(partnerId.startsWith('bot'))
+  assert.equal(seat, 1)
+  assert.match(hint, /^Spy/)
+  assert.doesNotMatch(hint, /True seal/)
+  assert.match(prompt, /^Keeper claims/)
+  assert.deepEqual(db.matches[key].s.botSeats, [true, false])
+  const next = emptyHouse()
+  const owner = vault.recover(next, a.token, a.state.receipt)
+  assert.deepEqual(next.matches[owner.match].ids, [partnerId, owner.id])
+  assert.deepEqual(next.matches[owner.match].s.botSeats, [true, false])
+  a.act('0')
+  advance(1000)
+  assert.equal(a.state.match.round, 2)
+  assert.match(a.state.match.hint, /^Keeper.*True seal/)
+  assert.equal(a.state.match.prompt, undefined)
+  a.send('resign')
+  const review = a.records.at(-1).review
+  assert.equal(review.seat, 1)
+  assert.equal(review.events[0].before.prompt, prompt)
+  assert.ok(review.events.every((e) => e.seat === 1))
+})
+
+test('the same resident still remembers a betrayal after a change of sides', (t) => {
+  const { connect, db, advance } = run(t)
+  const a = connect()
+  a.move(-4, 2)
+  a.send('partner', { to: 'bot0' })
+  takeSeat(a, 'pact')
+  a.act('1')
+  advance(1000)
+  a.send('resign')
+  a.send('dismiss')
+  takeSeat(a, 'goats', 'practice', 'house', 1)
+  advance(1000)
+  assert.equal(a.state.match.play, true)
+  assert.match(a.state.match.hint, /Tigers/)
+  a.send('resign')
+  a.send('dismiss')
+  takeSeat(a, 'pact')
+  assert.deepEqual(db.matches[a.state.match.key].s.history, [1, 0])
+  assert.equal(a.state.me.history.bot0.played, 2)
+})
+
+test('only an explicit practice selection changes sides, never an invitation or sealed duel', (t) => {
+  const { connect, db } = run(t)
+  const a = connect(),
+    b = connect()
+  for (const [id, seat] of [
+    ['goats', '1'],
+    ['goats', true],
+    ['goats', 2],
+    ['goats', 0],
+    ['crown', 1],
+    ['pact', 1],
+    ['lock', 1],
+    ['constellation', 1],
+  ]) {
+    takeSeat(a, id, 'practice', 'relaxed', seat)
+    assert.equal(a.state.match.seat, 0, id)
+    a.send('resign')
+    a.send('dismiss')
+  }
+  takeSeat(a, 'goats', 'practice', 'expert', 1)
+  assert.match(a.state.match.hint, /Tigers/)
+  assert.equal(a.state.match.play, false)
+  a.send('resign')
+  a.send('dismiss')
+  const code = takeSeat(a, 'goats', 'private', 'expert', 1)
+  b.send('join', { code })
+  assert.deepEqual(db.matches[a.state.match.key].ids, [a.user, b.user])
+  assert.match(a.state.match.hint, /Goats/)
+  assert.equal(a.state.match.partnerId, null)
+  assert.equal(a.state.match.skill, undefined)
+})
 
 test('ledger counts each completed table once and never publishes personal progress', (t) => {
   const { connect, advance } = run(t)

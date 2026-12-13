@@ -1,3 +1,4 @@
+import { practiceRoles } from './practice.js'
 import { residentVoice } from './resident-voice.js'
 import { nameplates } from './nameplates.js'
 import { onStream, wire, bookFormat, installCatalog } from './stream.js'
@@ -12,7 +13,9 @@ import { dressTable, tableImage } from './tabletop.js'
 import { cellName, signal } from './patterns.js'
 import { seatResult } from './scoring.js'
 import { houseAudio } from './acoustics.js'
-import { reviews } from './review.js'
+import { reviews, scores } from './review.js'
+import { guildQuestion, scoreQuestion } from './ruling.js'
+import { cardHand } from './card-hand.js'
 import { crownTable } from './crown.js'
 import {
   headFor,
@@ -371,7 +374,26 @@ const difficulty = [
   ['house', 'House', 'Reads the table and plans ahead.'],
   ['expert', 'Expert', 'Plays for the endgame and learns from reveals.'],
 ]
-function skillSelector() {
+function skillSelector(id, practiceSeat) {
+  const roles = practiceRoles(id)
+  if (roles) {
+    const [label, first, second] = roles
+    return (
+      '<div class="bot-level practice-order"><label for="skill">Bot level' +
+      select('skill', difficulty, settings.skill) +
+      '</label><label for="practiceSeat">' +
+      label +
+      select(
+        'practiceSeat',
+        [
+          [0, first],
+          [1, second],
+        ],
+        practiceSeat,
+      ) +
+      '</label><span id="description"></span></div>'
+    )
+  }
   return (
     '<div class="bot-level"><label for="skill">Bot level</label>' +
     select('skill', difficulty, settings.skill) +
@@ -599,12 +621,16 @@ function frame(now, r, pose, heading = me.yaw, castMoved = false) {
     sync()
   }
   let deadline = data.match?.deadline || data.match?.expires
-  if (deadline && !data.match.over && mode === 'match') {
+  if (deadline && !data.match.over && (mode === 'match' || film.open)) {
     const timer = $('#timer'),
       left = Math.max(0, Math.ceil((deadline - clockNow()) / 1000))
     const label = Math.floor(left / 60) + '∶' + String(left % 60).padStart(2, '0')
     if (timer && timer.textContent !== label) timer.textContent = label
-    if (film.open && $('.filmhead p')) $('.filmhead p').textContent = 'Turn clock · ' + label
+    if (film.open) {
+      const clock = film.querySelector('.filmhead p')
+      const text = 'Turn clock · ' + label
+      if (clock && clock.textContent !== text) clock.textContent = text
+    }
   }
   if (mode === 'map') {
     const clock = $('#house-time')
@@ -887,9 +913,9 @@ function panel(id, tag, title, html, cls = '') {
   // force synchronous layout before the journal or review is populated.
   if (offset) modal.firstElementChild.scrollTop = offset
 }
-function approach(id) {
+function approach(id, practiceSeat = 0) {
   if (data.match || data.lobby || data.season) return resume()
-  if (seated()?.table === id) return seat(id)
+  if (seated()?.table === id) return seat(id, practiceSeat)
   if (id === 'eclipse' && !data.me.open) return toast('Find the locked gate in the Undercroft.')
   let t = table(id)
   if (!t) return
@@ -898,14 +924,14 @@ function approach(id) {
     roomAt(me.x, me.z).id === t.room &&
     sight(me, t, room(t.room))
   ) {
-    seat(id)
+    seat(id, practiceSeat)
     return
   }
   // The nearby "Take a seat" prompt is a local interaction. Map routes
   // and the journal's "Walk to table" still use the chosen travel mode.
   const takeSeat = !mode && !walkingTo() && near === t && id !== 'seal'
   close()
-  if (!walk(t, () => seat(id), data.me.open, { takeSeat })) toast('The path is closed.')
+  if (!walk(t, () => seat(id, practiceSeat), data.me.open, { takeSeat })) toast('The path is closed.')
 }
 const seats = (g) => (g.solo ? '1 player' : g.coop ? '2 players · Cooperative' : '2 players')
 const seating = (n, total) =>
@@ -982,7 +1008,7 @@ function updateChair() {
   label.textContent = place?.table === chosen ? place.label : ''
   label.hidden = !label.textContent
 }
-function seat(id) {
+function seat(id, practiceSeat) {
   dismissNotice('chair')
   chosen = id
   const spot = table(id)
@@ -1023,7 +1049,8 @@ function seat(id) {
     ) +
     '</p>' +
     learn(id) +
-    (g.solo || g.coop ? '' : skillSelector()) +
+    (id === 'doubt' ? button(icon('eye') + ' Masterclass · The masked rival', 'study') : '') +
+    (g.solo || g.coop ? '' : skillSelector(id, practiceSeat)) +
     '<div class="stack">' +
     button(
       (partner ? cameo(partner) : icon('diamond')) +
@@ -1054,7 +1081,8 @@ function seat(id) {
   if (table(id).room === 'library')
     content += button(icon('book') + ' Study all game rules', 'book', '', 'wide')
   content +=
-    '<p class="recording">Moves saved for review' +
+    '<p class="recording">' +
+    (id === 'doubt' ? 'Regular matches save moves for review' : 'Moves saved for review') +
     (data.receipt ? ' in this browser' : ' in your profile') +
     '.</p>'
   panel(
@@ -1960,6 +1988,28 @@ function seatMask(index) {
     '.webp)"></i>'
   )
 }
+// Load the archive and teaching cards only on request, including a
+// resumed practice. A late response cannot cover a different screen.
+let diceStudy, fetchingStudy
+function studyFor(show) {
+  if (diceStudy) return show(diceStudy)
+  const page = modal.firstElementChild
+  const here = () => page?.isConnected && page === modal.firstElementChild
+  fetchingStudy ??= import('./dice-study.js').then(({ studio }) =>
+    studio({ panel, button, actions, actionFace, tone }),
+  )
+  fetchingStudy.then(
+    (ui) => {
+      diceStudy = ui
+      if (here()) show(ui)
+    },
+    () => {
+      fetchingStudy = null
+      if (here()) toast('The masterclass could not load. Try again.')
+    },
+  )
+}
+const fan = cardHand(awaken)
 function matchView() {
   let m = data.match,
     g = games[m.id],
@@ -1968,7 +2018,7 @@ function matchView() {
   const where = data.season?.sheet
     ? seasonTitle(data.season.config) + ' · ' +
       (data.season.phase === 'final' ? 'Final ' + data.season.sheet.leg : 'Day ' + data.season.day)
-    : address(m.id)
+    : m.study ? 'Masterclass' : address(m.id)
   let group = m.names.length > 2
   let win = m.winner === (g.coop ? 0 : i),
     solo = g.solo
@@ -2029,7 +2079,9 @@ function matchView() {
   const sealed =
     m.id === 'dice' && m.sealedLabel ? 'Die ' + ('⚀⚁⚂⚃⚄⚅'.indexOf(m.sealedLabel) + 1) : m.sealedLabel
   let turn = m.over
-    ? m.summary
+    ? m.summary === m.score.join(' – ')
+      ? scores(m, m.score)
+      : m.summary
     : m.play
       ? m.turn === -1
         ? 'Seal your move'
@@ -2078,7 +2130,10 @@ function matchView() {
     center +=
       '<div class="rules"><h3>' +
       g.name +
-      '</h3><p>' +
+      '</h3>' +
+      guildQuestion(m, esc) +
+      (m.previousRules ? '' : scoreQuestion(m.id, i, m.over ? m.round : m.round - 1, m.ruling, esc)) +
+      '<p>' +
       (m.previousRules ? esc(m.previousRules) : g.rules) +
       '</p>' +
       (twelveUI?.scout(m) || '') +
@@ -2191,8 +2246,8 @@ function matchView() {
           '',
           next?.offered && next.online ? '' : 'primary',
         ),
-        button('Review moves', 'review', m.key),
-        again,
+        m.study ? button('Replay masterclass', 'repeatStudy') : button('Review moves', 'review', m.key),
+        m.study ? '' : again,
       )
   }
   let logs = '<div class="logs">' + m.log.map((x) => '<div>' + esc(x) + '</div>').join('') + '</div>'
@@ -2238,6 +2293,15 @@ function matchView() {
     '</div>'
   present(m, markup)
 }
+// On a short phone, a ruling near the bottom of a long review can open
+// below the fold. Move only as far as needed to read the answer.
+modal.addEventListener(
+  'toggle',
+  ({ target }) => {
+    if (target.matches('.score-question[open]')) target.scrollIntoView({ block: 'nearest' })
+  },
+  true,
+)
 function present(m, markup) {
   const previous = modal.querySelector('.tabletop')
   // A heartbeat or a move hidden from this seat can repeat the same view.
@@ -2261,6 +2325,8 @@ function present(m, markup) {
   // Complete all board and piece mutations in one pass before focus or a
   // nonzero scroll restoration needs the finished layout.
   dressTable(root, m, actionFace)
+  if (m.study && !guideOpen) studyFor((ui) => ui.mount(root, m))
+  if (m.id === 'crown') fan.deal(root, m)
   if (proposed) showProposal()
   if (scroll) root.scrollTop = scroll
   if (activeMove != null)
@@ -2387,7 +2453,7 @@ function resident(id) {
 }
 function dispatch(verb, val) {
   if (verb === 'act') {
-    if (data.match) awaken()?.playAction?.(data.match, val)
+    if (data.match) awaken()?.playAction?.(data.match, val, fan.index(val))
   } else if (verb !== 'sound') tone('click')
   if (life.dispatch(verb, val)) return
   if (verb === 'twelveSetup') return programmeFor((ui) => ui.setup())
@@ -2557,12 +2623,20 @@ function dispatch(verb, val) {
     case 'gift':
       send(verb, { to: val })
       break
+    case 'study':
+      return studyFor((ui) => ui.invite())
+    case 'repeatStudy':
+    case 'startStudy':
+      if (verb === 'repeatStudy' && !(data.match?.over && data.match.study && send('dismiss'))) return
+      sync()
+      return send('create', { mode: 'practice', game: 'doubt', study: true })
     case 'create':
       sync()
       send(verb, {
         mode: val,
         game: chosen,
         ...(val === 'practice' && $('#skill') ? { skill: $('#skill').value } : {}),
+        ...(val === 'practice' && $('#practiceSeat')?.value === '1' ? { practiceSeat: 1 } : {}),
       })
       break
     case 'join':
@@ -2608,10 +2682,10 @@ function dispatch(verb, val) {
       break
     }
     case 'again': {
-      let id = data.match.id
+      const { id, seat, partnerId } = data.match
       send('dismiss')
       close()
-      setTimeout(() => approach(id), 180)
+      setTimeout(() => approach(id, partnerId ? seat : 0), 180)
       break
     }
     case 'confirmEnd':
@@ -2686,6 +2760,11 @@ const historyView = reviews({
   name,
   toast,
 })
+// A failed first handshake never fires the normal disconnect event.
+// Keep the loading screen truthful while Socket.IO retries on its own.
+socket.on('connect_error', () => {
+  if (!loaded) $('#loading small').textContent = 'Trouble connecting. Retrying…'
+})
 socket.on('welcome', (welcome) => {
   const { token, feed } = welcome
   clearTimeout(reconnectNotice)
@@ -2753,8 +2832,16 @@ function receiveState(s) {
   historyView.connected(s.me.id, restored)
   refreshInvites()
   if (mode === 'profile' && old.me?.training !== s.me.training) profile()
-  if (film.open && s.match?.key !== old.match?.key) film.close()
+  const changedTable = s.match?.key !== old.match?.key
+  const settled = s.match?.over && !old.match?.over
+  // A match can end while the guide is open, without changing its key.
+  // Show the result instead of leaving a stopped turn clock over the table.
+  if (changedTable || settled) {
+    guideOpen = false
+    if (film.open) film.close()
+  }
   if (!loaded) {
+    $('#loading small').textContent = 'Entering the house'
     loaded = true
     if (!guest.saved) toast('Site storage unavailable. Keep this tab open to keep playing.')
     inspectLink()
@@ -2807,7 +2894,6 @@ function receiveState(s) {
       : s.me.rest
         ? 'Seated'
         : 'Exploring'
-  if (s.match?.key !== old.match?.key) guideOpen = false
   if (s.match && !old.match && (s.season || placeById(s.me.rest)?.table !== s.match.id)) {
     const dest = tableArrival(s.match.id, s.season ? undefined : me)
     if (dest) {
@@ -2826,13 +2912,8 @@ function receiveState(s) {
   }
   if (s.match?.reveal && s.match.round !== old.match?.round && !s.match.over && old.match)
     tone('reveal')
-  if (s.match?.over && !old.match?.over)
-    tone(seatResult(s.match.winner, s.match.seat, games[s.match.id]?.coop))
-  if (
-    s.match &&
-    (mode === 'match' || s.match.key !== old.match?.key || (s.match.over && !old.match.over))
-  )
-    matchView()
+  if (settled) tone(seatResult(s.match.winner, s.match.seat, games[s.match.id]?.coop))
+  if (s.match && (mode === 'match' || changedTable || settled)) matchView()
   else if (!s.match && s.lobby && (mode === 'lobby' || !old.lobby)) lobby()
   else if (
     !s.match &&
@@ -2930,7 +3011,10 @@ window.onkeydown = (e) => {
     else if (!mode || act === 'chat') dispatch(act)
   }
 }
-window.onkeyup = (e) => keys.delete(keyAlias[e.code] || e.code)
+// Returning false cancels the native Space action on buttons and checkboxes.
+window.onkeyup = (e) => {
+  keys.delete(keyAlias[e.code] || e.code)
+}
 window.onblur = () => stop()
 let drag = null,
   startX = 0,

@@ -1077,3 +1077,38 @@
     flex-grow: 1.25;
   }
 }
+
+.twelve .xii-recut {
+  margin-bottom: 1.3rem;
+  padding-block: 0.25rem;
+  border-block: 1px solid #edd39a29;
+}
+.twelve .xii-recut select {
+  min-width: 0;
+  max-width: 100%;
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 12px;
+  color: var(--gold);
+  background: #2a241d;
+  border: 1px solid #ecd19d54;
+  border-radius: 7px;
+  cursor: pointer;
+  font: inherit;
+}
+.twelve .xii-recut select:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.xii-recut output {
+  display: grid;
+  gap: 0.35rem;
+  padding-block: 1rem;
+  font-variant-numeric: tabular-nums;
+  color: #d8cebd;
+}
+.xii-recut output strong {
+  color: #ffe7af;
+  font-weight: 500;
+}
