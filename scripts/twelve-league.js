@@ -20,6 +20,7 @@ import { appetite } from '../server/rivals.js'
 import { prospects } from '../server/prospects.js'
 import { opalBuyer, rankSeats, settleHeat } from '../public/programme.js'
 import { cpu, keyed, options } from './bot-tools.js'
+import { repeatCuts } from './opal-repeat.js'
 
 const args = options()
 
@@ -30,6 +31,8 @@ const only = args.only || 'full'
 assert(['mixed', 'visitor', 'initiative', 'priority'].includes(mode))
 if (mode === 'priority')
   assert(+args.edition === 3 && only === 'full' && !args.noOpal && !args.noPriority)
+if (args.repeat) assert(mode === 'priority')
+const repeats = args.repeat && repeatCuts(Number(args.repeat))
 const cuts = [{}, {}]
 const changesBetweenSeasons = {}
 const previousLeg = {}
@@ -40,6 +43,22 @@ function compareSeason(variant, key, value) {
 assert(['desk', 'opening', 'full', 'opal'].includes(only))
 assert(!args.edition || [1, 2, 3].includes(+args.edition))
 assert(!args.noOpal || only !== 'opal')
+const neutral = args.neutral === '1' ? 'all' : args.neutral
+if (neutral) {
+  assert(only === 'opal' && mode === 'mixed' && +args.edition === 3 && !args.noOpal)
+  assert(['all', 'heats', 'elimination'].includes(neutral))
+}
+
+// Change the value of a draw for this one decision. A neutral bidder
+// ignores first-purchase priority too. Settlement always uses the real
+// rule, and the resident keeps every other element of its own plan.
+function control(s, seat, draw) {
+  return {
+    ...s,
+    ...(draw === 0 ? { opalPriority: false } : {}),
+    prepared: s.prepared.map((entry, k) => (k === seat ? { ...entry, draw } : entry)),
+  }
+}
 const opal = {}
 assert(seed > 0 && Number.isSafeInteger(seed) && Number.isSafeInteger(count) && count > 0)
 const digest = createHash('sha256')
@@ -228,6 +247,7 @@ function season(k, variant) {
       prepareTable(t, { s, ids })
       if (args.noOpal && game === 'gems')
         for (const plan of s.prepared || []) if (plan) delete plan.draw
+      const initial = repeats && variant && t.draw.stage === 'playoff' && structuredClone(s)
       const moves = []
       for (let tick = 0; !s.over; tick++) {
         assert(tick < 700)
@@ -239,11 +259,10 @@ function season(k, variant) {
           if (p === guest && mode === 'visitor' && t.seq === 1 && args.probe !== 'expert')
             move = sorted(view(s, i))
           else if (only === 'opal' && game === 'gems' && p.resident && !actor(p.seed)) {
-            // Same resident, same delivered notes, pre-Opal table policy.
-            const prepared = s.prepared.map((plan, k) =>
-              k === i ? { ...plan, draw: undefined } : plan,
-            )
-            move = bot({ ...s, prepared }, i)
+            const phase = t.phase === 'main' ? 'heats' : 'elimination'
+            if (!neutral) move = bot(control(s, i, undefined), i)
+            else if (neutral === 'all' || neutral === phase) move = bot(control(s, i, 0), i)
+            else move = bot(s, i)
           } else if (
             only === 'opal' ||
             (actor(p.seed) && only !== 'desk' && (t.seq === 1 || only !== 'opening'))
@@ -258,19 +277,15 @@ function season(k, variant) {
           }
           if (only === 'opal' && game === 'gems' && s.round === 1 && actor(p.seed)) {
             const plan = s.prepared[i]
-            const counter = {
-              ...s,
-              opalPriority: false,
-              prepared: s.prepared.map((entry, k) => (k === i ? { ...entry, draw: 0 } : entry)),
-            }
+            const counter = control(s, i, 0)
             Math.random = random('move', t.seq, j, p.seed)
-            const neutral = bot(counter, i)
+            const alternative = bot(counter, i)
             const phase = t.phase === 'main' ? 'day' + t.day : t.phase
             const info = (opal[phase + ':' + plan.draw] ??= {})
             add(info, 'openings')
-            add(info, 'different', Number(move !== neutral))
+            add(info, 'different', Number(move !== alternative))
             add(info, 'bidTotal', +move)
-            log('forecast', t.seq, p.seed, plan.draw, move, neutral)
+            log('forecast', t.seq, p.seed, plan.draw, move, alternative)
           }
           const rev = s.rev
           Math.random = deal
@@ -279,6 +294,7 @@ function season(k, variant) {
           if (s.rev !== rev && s.turn === -1) break
         }
       }
+      if (initial) repeats.replay(initial, s, players, random, t.seq, j)
       if (only === 'opal' && game === 'gems') {
         const picks = players.map((p) => actor(p.seed))
         const group = visitor
@@ -289,7 +305,9 @@ function season(k, variant) {
             ? 'cross'
             : picks[0]
               ? 'new'
-              : 'historical'
+              : neutral
+                ? 'control'
+                : 'historical'
         const key = group + ':' + t.phase
         const metric = (opal[key] ??= {})
         add(metric, 'tables')
@@ -458,6 +476,14 @@ for (const key of Object.keys(deltas)) {
     Math.sqrt(Math.max(0, (squares - (sum * sum) / count) / Math.max(1, count - 1) / count)) / scale
   deltas[key] = { mean, low: mean - 1.96 * se, high: mean + 1.96 * se }
 }
+if (neutral) {
+  assert.equal(summary[0].pieces, summary[1].pieces)
+  // When the policies diverge only after the fifth heat, both cohorts
+  // must have had identical routes to the play-off across the pair.
+  if (neutral === 'elimination')
+    for (const key of ['bye', 'survive', 'direct', 'cover', 'partner', 'reports'])
+      assert.equal(summary[0][key], summary[1][key])
+}
 if (!args.book)
   console.log(
     JSON.stringify({
@@ -467,7 +493,9 @@ if (!args.book)
       only,
       summary,
       ...(only === 'opal' ? { opal } : {}),
+      ...(neutral ? { neutral, priority: args.noPriority !== '1' } : {}),
       ...(mode === 'priority' ? { cuts, changesBetweenSeasons } : {}),
+      ...(repeats ? { repeats: repeats.results() } : {}),
       deltas,
       examples,
       partnerships,
