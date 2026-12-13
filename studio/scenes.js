@@ -361,12 +361,10 @@ export const films = {
     'Three solid dots open the lock',
   ],
   sow: [
-    'Sow in clockwise order',
-    '3 2 1 3',
-    'K0 T3 T2 G4',
-    'Empty the first pit and distribute',
-    '0 3 2 0 G+4:HARVEST',
-    'Collect the last four seeds',
+    'Sow clockwise   •   One turn each',
+    { pits: [3, 2, 1, 3, 2, 1, 2, 2, 1, 4, 2, 1], moves: [0, 4] },
+    'Take all 4 seeds in the last pit',
+    'Your rival starts the next round',
   ],
   hunt: [
     'Find the hidden lantern',

@@ -1,5 +1,6 @@
 // Small, shared observation and presentation helpers. All inputs are
 // immutable projections of one player's decision.
+import { perimeter as ring, harvestAgain, harvestTurn, pitAt, sowSeeds } from './granary.js'
 export const nums = (s) => String(s).match(/\d+/g)?.map(Number) || []
 export const piece = (i) => ['○', '●'][i]
 export const squares = (b) => (b.cellActions || b.legal).filter((id) => /^\d+$/.test(id)).map(Number)
@@ -10,23 +11,15 @@ export const marks = (v) => v.strip?.map((c) => c.text) || []
 // Public turn analysis for the finished-match review. Compare the score
 // from one legal move with the strongest one-turn reply. A good two-turn
 // exchange is not a claim about the rest of the game.
-const ring = [0, 1, 2, 3, 7, 11, 15, 14, 13, 12, 8, 4]
 const orthogonal = Array.from({ length: 36 }, (_, k) =>
   [k + 1, k - 1, k + 6, k - 6].filter((j) => j >= 0 && j < 36 && Math.abs((k % 6) - (j % 6)) <= 1),
 )
 const neighbours = (cells, k, owner) => orthogonal[k].filter((j) => cells[j] === owner).length
 
 function harvest(cells, k) {
-  const remaining = cells.map(Number)
-  let j = ring.indexOf(k)
-  const count = remaining[k]
-  remaining[k] = 0
-  for (let c = 0; c < count; c++) {
-    j = (j + 1) % 12
-    remaining[ring[j]]++
-  }
-  const gain = remaining[ring[j]]
-  remaining[ring[j]] = 0
+  const pits = ring.map((cell) => +cells[cell])
+  const gain = sowSeeds(pits, pitAt[k])
+  const remaining = pitAt.map((pit) => pits[pit] || 0)
   return { gain, remaining }
 }
 
@@ -80,9 +73,9 @@ function tile(game, cells, k, seat) {
   return { gain, remaining }
 }
 
-export function exchanges(game, { cells, legal, round }, seat) {
+export function exchanges(game, { cells, legal, round, score, harvestPick }, seat) {
   const sow = game === 'sow'
-  const last = round === (sow ? 12 : game === 'garden' ? 16 : 99)
+  const last = sow ? harvestTurn(round, harvestPick) === 12 : round === (game === 'garden' ? 16 : 99)
   const next = sow ? harvest : (c, k, i) => tile(game, c, k, i)
   return legal.map((id) => {
     const pick = +id
@@ -100,7 +93,9 @@ export function exchanges(game, { cells, legal, round }, seat) {
           reply = j
         }
       }
-    return { pick, gain, cost, reply, net: gain - cost }
+    const again =
+      sow && reply != null && harvestAgain(round, harvestPick, score?.[seat] + gain - score?.[1 - seat])
+    return { pick, gain, cost, reply, again, net: gain + (again ? cost : -cost) }
   })
 }
 

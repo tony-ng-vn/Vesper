@@ -8,6 +8,7 @@ export function curve(t) {
 
 // The same cue selects the frame and controls the still-frame cache.
 export function cue(shot, stage, t) {
+  if (shot.type === 'harvest') return stage === 1 ? Math.min(t, 0.71) : 0
   if (shot.type !== 'board') {
     const end = shot.prize || shot.type === 'flag' ? 0.27 : 0.85
     return Math.min(t, end)

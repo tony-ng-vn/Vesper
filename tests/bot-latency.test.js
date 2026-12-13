@@ -109,7 +109,8 @@ test('Crown final pair prices the last unspent ranks directly, including ash and
 test('Granary final turn scores the actual landing pit after wrapping around the board', () => {
   for (const seeds of [1, 11, 12, 13, 24, 25]) {
     const s = start('sow')
-    s.round = 12
+    s.round = 6
+    s.harvestPick = 2
     s.turn = 1
     s.b = [seeds, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]
     function score(id) {

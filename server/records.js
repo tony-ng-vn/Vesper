@@ -57,6 +57,7 @@ function observe(v) {
       if (v.cells[i].lit) observation.lit.push(i)
     }
   }
+  if (v.harvestPick) observation.harvestPick = v.harvestPick
   // Keep natural labels for hidden hands, bids and quiz choices. Grid
   // actions already have a stable square ID and need no duplicate strings.
   observation.legal = v.actions.map((a) => a.id)

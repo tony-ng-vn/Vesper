@@ -1,3 +1,4 @@
+import { harvestAgain, pitAt, sowSeeds } from '../public/granary.js'
 import { cellName, lineTotals } from '../public/patterns.js'
 import { seq, dice, register, act, shuffle, pick, sum, note, grid, finish } from './engine.js'
 const symbols = ['♠', '◆', '♣', '★', '☀', '☽', '✚', '▲']
@@ -410,34 +411,62 @@ register(
   'sow',
   'The Granary',
   'Strategy',
-  'Sow any occupied pit clockwise, one seed per pit. Start at the top left and follow the perimeter. Score the new number in your last pit, then empty it. Highest harvest after six turns apiece or an empty granary wins.',
+  'Empty a pit. Sow clockwise around the edge, one seed per pit, starting in the next pit. Take every seed in the last pit you reach. Each player sows once per round. The lower total opens the next round. On a tie, switch starters. Highest score wins after six rounds or when the pits are empty.',
   {
     setup(s) {
       s.b = set(12, () => dice(4))
+      s.harvestPick = 1
     },
-    view(s) {
-      let order = [0, 1, 2, 3, 11, -1, -1, 4, 10, -1, -1, 5, 9, 8, 7, 6]
+    view(s, i) {
+      const active = i === s.turn
       return {
-        hint: 'Select a pit  ·  Sow clockwise',
+        ...(s.harvestPick
+          ? { harvestPick: s.harvestPick, of: 6 }
+          : {
+              previousRules:
+                'Sow any occupied pit clockwise, one seed per pit. Start at the top left and follow the perimeter. Score the new number in your last pit, then empty it. Highest harvest after six turns apiece or an empty granary wins.',
+            }),
+        hint: !s.harvestPick
+          ? 'Select a pit  ·  Sow clockwise'
+          : s.harvestAgain
+            ? (active ? 'You go again' : 'Rival goes again') + '  ·  Clockwise'
+            : s.harvestPick === 1
+              ? 'Round opener  ·  Sow clockwise'
+              : s.round === 6
+                ? 'Final pick  ·  Sow clockwise'
+                : 'Second pick  ·  Sow clockwise',
         ...grid(
           4,
-          order.map((j) => s.b[j]),
-          seq(16).filter((k) => s.b[order[k]]),
+          pitAt.map((j) => s.b[j]),
+          seq(16).filter((k) => s.b[pitAt[k]]),
         ),
       }
     },
     move(s, i, id) {
-      let k = [0, 1, 2, 3, 11, -1, -1, 4, 10, -1, -1, 5, 9, 8, 7, 6][+id],
-        n = s.b[k]
-      s.b[k] = 0
-      while (n--) {
-        k = (k + 1) % 12
-        s.b[k]++
+      const gain = sowSeeds(s.b, pitAt[+id])
+      s.score[i] += gain
+      if (!s.harvestPick) {
+        s.turn = 1 - i
+        if (sum(s.b) === 0 || s.round++ === 12) finish(s)
+        return
       }
-      s.score[i] += s.b[k]
-      s.b[k] = 0
-      s.turn = 1 - i
-      if (sum(s.b) === 0 || s.round++ === 12) finish(s)
+      const picked = s.names[i] + ' took ' + gain
+      if (!sum(s.b) || (s.round === 6 && s.harvestPick === 2)) {
+        note(s, picked)
+        return finish(s)
+      }
+      const lead = s.score[i] - s.score[1 - i]
+      s.harvestAgain = harvestAgain(s.round, s.harvestPick, lead)
+      s.turn = s.harvestAgain ? i : 1 - i
+      if (s.harvestPick === 1) {
+        s.harvestPick = 2
+        note(s, picked + '  ·  ' + s.names[s.turn] + ' replies')
+      } else {
+        s.harvestPick = 1
+        s.round++
+        const why = lead ? ' trails and opens' : ' opens on a tie'
+        note(s, picked + '  ·  ' + s.names[s.turn] + why)
+      }
     },
   },
 )

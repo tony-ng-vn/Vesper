@@ -947,7 +947,9 @@ function dealer(root, felt, m, actionFace) {
       const tip =
         id === 'walls' && m.wallCredit
           ? 'The highest free neighbour scores for your rival.'
-          : guidance[id]
+          : id === 'sow' && m.harvestPick
+            ? 'Take the last pit. Lower score opens next round. Swap starters on ties.'
+            : guidance[id]
       const note = part('div', 'dealer-note', tip)
       note.setAttribute('role', 'note')
       note.setAttribute('aria-label', 'Dealer')
@@ -968,7 +970,7 @@ function dealer(root, felt, m, actionFace) {
   else if (id === 'pact') hint.textContent = 'Your decision'
   else if (id === 'memory') hint.textContent = 'Flop'
   else if (id === 'stairs') hint.textContent = 'Your card'
-  else if (id === 'sow') hint.textContent = 'Clockwise play'
+  else if (id === 'sow' && !m.harvestPick) hint.textContent = 'Clockwise play'
 }
 
 function navigate(e) {
