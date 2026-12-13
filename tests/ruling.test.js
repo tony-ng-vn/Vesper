@@ -119,6 +119,7 @@ test('Overloads, consecutive ranks and split odd prices use the resolved deal', 
   assert.match(settle(stairs, 3, 3), /Equal ranks/)
   assert.match(settle(stairs, 7, 2), /higher card/)
   const stocks = start('stock')
+  delete stocks.warrants
   stocks.prices = [
     [5, 9, 2],
     [9, 2, 5],

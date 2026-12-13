@@ -561,6 +561,50 @@ export function tableLesson(game, b, id, i, after, previous, complete, round) {
     case 'bound':
       return bid(game, b, k, i, after, previous)
     case 'stock': {
+      if (b.market) {
+        const { prices, warrants } = b.market
+        const firm = (n) => ['Silk', 'Salt', 'Tea'][prices.indexOf(n)]
+        if (round === 9) {
+          if (prices[k] === 9)
+            return warrants[1 - i]
+              ? 'The last 9 pays 18 or eight each if split. A rival warrant takes 22 instead.'
+              : 'With no rival warrants, the 9 guarantees at least eight on a split and pays 18 alone.'
+          if (prices[k] === 2)
+            return warrants[i]
+              ? 'Your last 2 can take 22 from a 9. Against the 5, you trail by six.'
+              : 'Without a warrant the 2 pays four at most. The 5 pays ten alone and avoids a catch.'
+          return 'At the final bell the 5 earns ten alone. That beats the 2 by six but trails the 9 by eight.'
+        }
+        if (prices[k] === 2 && warrants[i])
+          return (
+            'Your warrant could take all 11 against ' +
+            firm(9) +
+            '. Against ' +
+            firm(5) +
+            ' you get two and lose the warrant. A shared 2 costs it too.'
+          )
+        if (prices[k] === 9 && warrants[1 - i])
+          return (
+            firm(9) +
+            ' pays nine alone or four each on a split. A warrant on ' +
+            firm(2) +
+            ' takes all eleven. ' +
+            firm(5) +
+            ' avoids that risk.'
+          )
+        if (!warrants[1 - i])
+          return (
+            'Your rival is out of warrants. ' +
+            firm(9) +
+            ' can no longer be caught.' +
+            (warrants[i]
+              ? ' Your 2 can still catch their 9.'
+              : ' The 9 gives the best margin against any choice.')
+          )
+        return (
+          firm(5) + ' beats the 2 by three, even with a warrant, but trails ' + firm(9) + ' by four.'
+        )
+      }
       const rows = previous()
       const earlier = rows.find((e) => e.round === round - 3)
       const first = round <= 3

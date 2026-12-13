@@ -50,9 +50,10 @@ function observe(v) {
   }
   if (v.wallCredit) observation.wallCredit = true
   if (v.stackGuard) observation.stackGuard = v.stackGuard
+  if (v.market) observation.market = structuredClone(v.market)
   if (v.course) observation.course = structuredClone(v.course)
   if (v.stakes) observation.stakes = v.stakes
-  if (clueGames.has(v.id) && v.log.length) observation.log = v.log.slice()
+  if (!v.market && clueGames.has(v.id) && v.log.length) observation.log = v.log.slice()
   if (v.cells) {
     observation.cells = []
     observation.lit = []

@@ -1,3 +1,4 @@
+import { income, balance, quote } from './market.js'
 import { signalTruth, seals, claimLine } from '../public/seals.js'
 import {
   afterimage,
@@ -345,31 +346,62 @@ sealed(
     },
   },
 )
+const firms = ['Silk', 'Salt', 'Tea']
 sealed(
   'stock',
   'The Ticker',
   'Market',
-  'Invest in one of three firms. Their values follow a repeating rhythm over three days. If both choose a firm, split its value, rounding down. Study previous prices in the ledger.',
+  'Choose a firm at 2, 5 or 9. Different firms pay their prices. Share a firm and each gets half, rounded down. You start with three warrants. Buying the 2 spends one automatically, even on a split. A 2 backed by a warrant takes all 11 against a 9. With no warrants left, the 2 pays normally. Double all payouts on day nine after rounding.',
   9,
   {
     init(s) {
-      s.prices = seq(3, () => shuffle([2, 5, 9]))
+      s.prices = seq(3, () => shuffle(quote.slice()))
+      s.warrants = [3, 3]
     },
-    show() {
+    show(s, i) {
+      const actions = firms.map((k, j) => act(j, k))
+      if (!s.warrants)
+        return {
+          hint: 'Choose a firm before the closing bell',
+          previousRules:
+            'Invest in one of three firms. Their values follow a repeating rhythm over three days. If both choose a firm, split its value, rounding down. Study previous prices in the ledger. Players lock their choices privately. Highest score after 9 rounds wins. Equal totals draw.',
+          actions,
+        }
       return {
-        hint: 'Choose a firm before the closing bell',
-        actions: ['Silk', 'Salt', 'Tea'].map((k, j) => act(j, k)),
+        market: { prices: s.prices[(s.round - 1) % 3], warrants: s.warrants },
+        hint:
+          (s.round === 9 ? 'Final ×2  ·  ' : '') +
+          'Warrants  ·  You ' +
+          s.warrants[i] +
+          '  ·  Rival ' +
+          s.warrants[1 - i],
+        actions,
       }
     },
     result(s, m) {
-      let p = s.prices[(s.round - 1) % 3]
-      m.forEach((v, i) => (s.score[i] += Math.floor(p[v] / (v === m[1 - i] ? 2 : 1))))
-      ruling(s, m, { values: m.map((v) => p[v]) })
+      const p = s.prices[(s.round - 1) % 3]
+      const values = m.map((v) => p[v])
+      const [a, b] = s.warrants || []
+      const rate = s.warrants && s.round === 9 ? 2 : 1
+      s.score[0] += rate * income(values[0], values[1], a, b)
+      s.score[1] += rate * income(values[1], values[0], b, a)
+      if (!s.warrants) {
+        ruling(s, m, { values })
+        return 'Silk / Salt / Tea   ' + p.join(' · ') + '    /    ' + m.map((v) => firms[v]).join(' & ')
+      }
+      const before = s.warrants
+      s.warrants = values.map((v, i) => balance(v, before[i]))
+      const spent = before.map((v, i) => v - s.warrants[i])
+      ruling(s, m, { values, spent })
+      const caught = spent.some((x, i) => x && values[1 - i] === 9)
+      const play = m.map((v, i) => firms[v] + ' ' + p[v]).join(' / ')
       return (
-        'Silk / Salt / Tea   ' +
-        p.join(' · ') +
-        '    /    ' +
-        m.map((v) => ['Silk', 'Salt', 'Tea'][v]).join(' & ')
+        play +
+        (caught
+          ? '  ·  2 takes all ' + 11 * rate
+          : m[0] === m[1]
+            ? '  ·  ' + rate * (values[0] >> 1) + ' each'
+            : '')
       )
     },
   },

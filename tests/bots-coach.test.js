@@ -35,9 +35,19 @@ test('Ticker coaching distinguishes quoted prices from shared earnings and uncho
   const [a] = record(
     'stock',
     (s) => {
-      s.prices = [[5, 9, 2], [9, 2, 5], [2, 5, 9]]
+      delete s.warrants
+      s.prices = [
+        [5, 9, 2],
+        [9, 2, 5],
+        [2, 5, 9],
+      ]
     },
-    [[0, 1], [1, 1], [0, 1], [1, 2]],
+    [
+      [0, 1],
+      [1, 1],
+      [0, 1],
+      [1, 2],
+    ],
   )
   assert.deepEqual(a.events[0].after.score, [4, 4])
   assert.match(note(a), /Salt was quoted at nine.*four each when shared.*day 4/)

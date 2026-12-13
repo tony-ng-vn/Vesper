@@ -1,3 +1,4 @@
+import { invest } from './bots-market.js'
 import { sealWeights } from './bots-veil.js'
 import { mixture, sample } from './bots-mix.js'
 import { openings, reply } from './bots-crown.js'
@@ -663,6 +664,7 @@ export function duel(v, ctx) {
       return last
     }
     case 'stock': {
+      if (v.market) return invest(v, ctx)
       const prices = v.log[2]?.match(/Tea\s+(\d+) · (\d+) · (\d+)/)
       if (!prices) return choose([0, 1, 2])
       return prices.slice(1).indexOf(ctx.relaxed && Math.random() < 0.26 ? '5' : '9')

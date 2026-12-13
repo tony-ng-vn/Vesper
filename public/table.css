@@ -2706,6 +2706,33 @@ body:not(.still):has(#modal .regalia:not(.from-chair)) #view {
   text-shadow: 0 2px 2px #190500;
   width: min(24vw, 18dvh, 171px);
 }
+.inlaid[data-game='stock'] .hand .move.quoted {
+  gap: clamp(2px, 0.6dvh, 7px);
+  grid-template-columns: minmax(0, 1fr);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.inlaid[data-game='stock'] .hand .move.quoted .prop {
+  width: min(78%, 12dvh);
+}
+.market-price {
+  font-size: clamp(25px, 5.2dvh, 51px);
+  color: #ffda8c;
+}
+.inlaid[data-game='stock'] .seatBottom .logs:has(.dealer-note) {
+  height: 2lh;
+}
+.inlaid .move.quoted .market-term {
+  display:block;
+  text-transform: none;
+  white-space:nowrap;
+  letter-spacing:0;
+  font-weight:500;
+  min-height:1.35em;
+  line-height: 1.3;
+  color: #efdebe;
+  font-family: system-ui, sans-serif;
+  font-size: clamp(11px, min(3vw, 1.75dvh), 15px);
+}
 .inlaid:is([data-game='veil'], [data-game='stock']) .hand .move .prop {
   width: 80%;
   height: auto;

@@ -222,6 +222,39 @@ function decision(id, i, r) {
     case 'stock': {
       if (!pair(shown, 2) || !pair(r.values, 9)) return
       const firm = (seat) => firms[shown[seat]] + ' at ' + r.values[seat]
+      if (pair(r.spent, 1) && r.round === 9) {
+        const result = tied
+          ? 'You both chose ' +
+            firm(i) +
+            '. Each share rounds down to ' +
+            Math.floor(r.values[i] / 2) +
+            ' before doubling.'
+          : gain.includes(22)
+            ? 'A warrant on 2 took both prices. Eleven doubled to 22.'
+            : 'Each firm paid twice its price.'
+        return [
+          'What changed at the final bell?',
+          result +
+            (r.spent[i] ? ' You spent a warrant.' : r.spent[j] ? ' Your rival spent a warrant.' : ''),
+        ]
+      }
+      if (pair(r.spent, 1) && r.spent.some(Boolean)) {
+        const spent =
+          r.spent[i] && r.spent[j]
+            ? 'You each spent a warrant.'
+            : r.spent[i]
+              ? 'You spent a warrant.'
+              : 'Your rival spent a warrant.'
+        if (r.values.includes(9))
+          return [
+            'Why did the 2 take eleven?',
+            `You chose ${firm(i)} and your rival chose ${firm(j)}. ${spent} The backed 2 takes both prices.`,
+          ]
+        return [
+          'Where did the warrant go?',
+          `${spent} Buying the 2 always spends one while you have any. ${tied ? 'A shared 2 pays one each.' : 'Against the 5, both firms pay their prices.'}`,
+        ]
+      }
       if (tied) {
         const split = r.values[i] % 2 ? 'Each share rounded down to' : 'You each earned'
         return ['How was the value split?', `You both chose ${firm(i)}. ${split} ${gain[i]}.`]

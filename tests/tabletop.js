@@ -30,6 +30,13 @@ for (const { id, solo } of catalog()) {
   const s = start(id, ['Alexandra', 'Montgomery'])
   add(s, 'start')
   if (view(s, 0).memorize) add(s, 'flop')
+  if (id==='stock') {
+    const last=structuredClone(s)
+    while(last.round<9){assert(play(last,0,'0'));assert(play(last,1,'1'))}
+    add(last,'closing')
+    assert(play(last,0,'0'))
+    add(last,'last-seal')
+  }
   if (s.turn === -1) {
     assert.ok(play(s, 0, view(s, 0).actions[0].id))
     add(s, 'sealed')
@@ -268,6 +275,17 @@ await page.route('**/main.js', async (route) => {
     if(note && (m.log.length||!m.play||m.over))record('stale dealer note')
     if(step==='start'&&m.id==='lock'&&!note?.textContent.includes('Repeats are allowed'))record('lock guidance')
     if(step==='start'&&m.id==='cipher'&&!note?.textContent.includes('No repeats'))record('cipher guidance')
+    if (m.market && m.play) {
+      if(m.round===9 && !root.querySelector('.hint')?.textContent.includes('×2'))record('missing final multiplier')
+      const prices = all('.market-price')
+      if (prices.length!==3 || prices.map(x=>Number(x.textContent)).join()!==m.market.prices.join()) record('missing prices')
+      const rows=prices.map(el=>r(el).top)
+      if (Math.max(...rows)-Math.min(...rows)>1) record('uneven market row')
+      for(const term of all('.market-term')) {
+        if(term.scrollWidth>term.clientWidth+1 || term.scrollHeight>term.clientHeight+1)record('clipped term')
+      }
+      if(note && (note.scrollHeight>note.clientHeight+1 || r(note).bottom>r(note.parentElement).bottom+1)) record('truncated market advice')
+    }
     if (m.id === 'crown') {
       const faces = all('.royal-seat').map(seat => {
         const src = seat.querySelector('.seat-mask')?.style.getPropertyValue('--mask')

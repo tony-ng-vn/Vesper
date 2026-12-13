@@ -16,7 +16,11 @@ export function tableImage(name, kind = '') {
     variants =
       ' sizes="(max-width: 480px) and (max-height: 940px) 156px, ' +
       '(max-aspect-ratio: 5/4) and (min-height: 1920px) 624px, 312px"' +
-      ' srcset="' + compact + ' 312w, ' + full + ' 624w"'
+      ' srcset="' +
+      compact +
+      ' 312w, ' +
+      full +
+      ' 624w"'
   } else if (['timekeeper', 'balance', 'stakes'].includes(name)) {
     variants = ' srcset="' + compact + ' 1x, ' + full + ' 2x"'
   }
@@ -736,7 +740,14 @@ function waiting(felt, m, actionFace) {
       if (['sun', 'moon', 'star', 'tea', 'silk', 'salt'].includes(name)) {
         const art = prop(name, 'kept-seal')
         art.alt = label + ' sealed'
-        art.onload = () => back.replaceWith(art)
+        if (m.market) {
+          const value = m.market.prices[m.sealed]
+          back.replaceChildren(
+            art,
+            part('span', '', label + ' · ' + value),
+            part('small', '', value === 2 && m.market.warrants[m.seat] ? 'Warrant sealed' : 'Sealed'),
+          )
+        } else art.onload = () => back.replaceWith(art)
       }
     }
   }
@@ -964,6 +975,31 @@ function hand(felt, m, actionFace) {
     for (const button of buttons) {
       const name = button.textContent.toLowerCase()
       if (['sun', 'moon', 'star', 'tea', 'silk', 'salt'].includes(name)) button.prepend(prop(name))
+      if (m.market) {
+        const value = m.market.prices[button.dataset.v]
+        const backed = value === 2 && m.market.warrants[m.seat] > 0
+        button.classList.add('quoted')
+        button.append(
+          part('strong', 'market-price', String(value)),
+          part(
+            'small',
+            'market-term',
+            backed
+              ? 'Use warrant'
+              : value === 9 && m.market.warrants[1 - m.seat]
+                ? 'At risk'
+                : value === 5
+                  ? 'Beats 2'
+                  : value === 2
+                    ? 'No warrant'
+                    : 'No catch',
+          ),
+        )
+        button.setAttribute(
+          'aria-label',
+          name + ' at ' + value + (backed ? ', spends a warrant and takes eleven against nine' : ''),
+        )
+      }
     }
   }
   if (id === 'pact') {
@@ -1116,6 +1152,7 @@ function dealer(root, felt, m, actionFace) {
     if (!ledger.childElementCount && guidance[id]) {
       let tip = guidance[id]
       if (m.overlapLow) tip = 'Same position? Weaker hand wins.'
+      if (m.market) tip = 'A warrant on 2 takes all 11 against 9.'
       if (m.course) tip = 'Roll high alone. A dark dot marks a possible meeting. Low takes both.'
       if (id === 'bound' && m.splitLots)
         tip = 'High bid pays the gap. A tie splits the lot at your bid.'
@@ -1142,7 +1179,7 @@ function dealer(root, felt, m, actionFace) {
       hint.lastChild.data = m.hint.slice(0, split).trim()
   } else if (id === 'formula' && m.turn === -1) hint.textContent = m.hint.split('·')[0].trim()
   else if (id === 'dice') hint.textContent = validThrow(m.kept) ? throwClass(m.kept) : 'Discarded die'
-  else if (id === 'stock') hint.textContent = 'Your investment'
+  else if (id === 'stock' && !m.market) hint.textContent = 'Your investment'
   else if (id === 'pact') hint.textContent = 'Your decision'
   else if (id === 'memory') hint.textContent = 'Flop'
   else if (id === 'stairs') hint.textContent = 'Your card'

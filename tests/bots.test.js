@@ -86,7 +86,7 @@ test('Changing a hidden hand, secret or future lot order cannot alter a fixed pu
       'stock',
       0,
       (s) => {
-        s.prices = s.prices.map((a) => a.slice().reverse())
+        s.prices = s.prices.map((a, i) => (i ? a.slice().reverse() : a))
       },
     ],
     [
