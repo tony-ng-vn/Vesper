@@ -1,21 +1,23 @@
-// For a two-player simultaneous sale, the payoff is the expected match result.
-// A row picks a bid and a column counters it. At most five of each are legal.
-export function auctionGame() {
-  const table = new Float64Array(36)
-  const rows = new Int8Array(5),
-    columns = new Int8Array(5)
+// Two-player simultaneous choices, with payoffs in [−1, 1]. The input row
+// stride is the maximum number of actions per seat. The sale has five
+// possible bids. Other games can use their own width and private workspace.
+export function auctionGame(width = 5) {
+  const stride = width + 1
+  const table = new Float64Array(stride * stride)
+  const rows = new Int8Array(width),
+    columns = new Int8Array(width)
   const tolerance = 2e-12
   return solve
 
   function solve(matrix, n, m, policy) {
     // Translate to positive payoffs. The dual problem maximizes sum(y)
-    // subject to (matrix+2)y <= 1. A pivot exchanges a bid with one slack
+    // subject to (matrix+2)y <= 1. A pivot exchanges a choice with one slack
     // variable. The last row then contains the weights of the other seat.
-    const end = 6 * n
+    const end = stride * n
     for (let i = 0; i < n; i++) {
       rows[i] = m + i
-      const row = 6 * i
-      for (let j = 0; j < m; j++) table[row + j] = matrix[5 * i + j] + 2
+      const row = stride * i
+      for (let j = 0; j < m; j++) table[row + j] = matrix[width * i + j] + 2
       table[row + m] = 1
     }
     for (let j = 0; j < m; j++) {
@@ -46,19 +48,19 @@ export function auctionGame() {
       }
       let limit = Infinity
       for (let i = 0; i < n; i++)
-        if (table[6 * i + entry] > tolerance) {
-          const ratio = table[6 * i + m] / table[6 * i + entry]
+        if (table[stride * i + entry] > tolerance) {
+          const ratio = table[stride * i + m] / table[stride * i + entry]
           if (ratio < limit - tolerance || (ratio <= limit + tolerance && rows[i] < rows[exit])) {
             exit = i
             limit = ratio
           }
         }
       if (exit < 0) break
-      const pivot = 6 * exit,
+      const pivot = stride * exit,
         inv = 1 / table[pivot + entry]
       table[pivot + entry] = 1
       for (let j = 0; j <= m; ++j) table[pivot + j] *= inv
-      for (let row = 0; row <= end; row += 6) {
+      for (let row = 0; row <= end; row += stride) {
         if (row === pivot) continue
         const weight = table[row + entry]
         if (!weight) continue
