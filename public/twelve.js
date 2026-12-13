@@ -118,7 +118,13 @@ export function programme({
         if (e.target.matches('.xii-jump')) dispatch('twelveStep', e.target.value)
       })
       root.addEventListener('keydown', (e) => {
-        if (e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented || e.target.matches('select'))
+        if (
+          e.altKey ||
+          e.ctrlKey ||
+          e.metaKey ||
+          e.defaultPrevented ||
+          e.target.matches('select, input')
+        )
           return
         if (key === 'chronicle' && ['ArrowLeft', 'ArrowRight'].includes(e.key)) {
           e.preventDefault()
@@ -250,7 +256,12 @@ export function programme({
           'After day three the top four advance. The other eight duel for four places.' +
             ' After day five, the top two advance and the bottom two are out. Third through sixth duel for the last two places. In elimination duels, the higher qualifier advances on a draw.',
         ) +
-        rule('cup', 'The three-game final', stakes.final + ' The champion earns ten house pieces.'),
+        rule(
+          'cup',
+          'The three-game final',
+          stakes.final +
+            ' The champion earns ten house pieces. Everyone in the season can revisit the public reveals after each game in the final.',
+        ),
     )
   }
 
@@ -882,7 +893,7 @@ export function programme({
 
   // Read only the selected row and its predecessors. A later elimination or
   // the eventual champion must not be revealed in an earlier day's account.
-  function chronicle() {
+  function chronicle(replay) {
     const c = people(book.members, book.seed)
     const row = book.rows[index]
     const back = book.active && getState().season
@@ -910,6 +921,8 @@ export function programme({
       if (row.final?.length) summary = series(c, row.final)
       if (winner)
         summary += group('Champion', txt(c.who(winner)) + (row.final ? hint(decision(row)) : ''))
+      if (row.gallery?.length)
+        summary += button(icon('play') + ' Watch the reveals', 'twelveGallery', '', 'xii-call')
       const before = book.rows[index - 1]?.balances || []
       const mine = row.tables.find((t) => t.seeds.includes(c.own))
       let compare = ''
@@ -930,17 +943,22 @@ export function programme({
       if (row.record)
         rail += button(icon('play') + ' Review my moves', 'twelveRecord', row.record, 'primary')
     }
+    if (replay) {
+      body = '<div class="xf" role="region" aria-label="Public table replay"></div>'
+      rail = button('Back to result', 'twelveResult')
+    }
     draw(
       'twelveBook',
       'chronicle',
       'Season chronicle · ' + entry(book.edition),
       row ? stageName(row) + ' · ' + game(row.game) : 'The Twelve',
       'xii-archive',
-      index,
+      replay ? 'replay' + index : index,
       bar,
       body,
       rail,
     )
+    if (replay) return replay(sheet.page.querySelector('.xf'), row, row.tables[0].seeds.map(c.who))
     const fold = sheet.page.querySelector('.xii-recut')
     if (!fold) return
     fold.ontoggle = async () => {
@@ -974,6 +992,24 @@ export function programme({
     chronicle()
   }
 
+  async function openFinal() {
+    const row = book.rows[index],
+      current = sheet
+    if (!row?.gallery?.length) return
+    try {
+      const { watchFinal } = await import('./final-table.js')
+      if (
+        sheet === current &&
+        sheet.root.isConnected &&
+        book?.rows[index] === row &&
+        bookOwner === getState().me.id
+      )
+        chronicle(watchFinal)
+    } catch {
+      if (sheet === current && sheet.root.isConnected) toast('Replay unavailable. Try again.')
+    }
+  }
+
   function dispatch(verb, val) {
     if (verb === 'twelveBook') return send('seasonBook')
     if (!sheet?.root.isConnected) return
@@ -987,6 +1023,12 @@ export function programme({
     }
     if (sheet.key === 'chronicle') {
       if (!book || bookOwner !== getState().me.id) return
+      if (verb === 'twelveGallery') return openFinal()
+      if (verb === 'twelveResult') {
+        chronicle()
+        sheet.page.querySelector('[data-do=twelveGallery]')?.focus()
+        return
+      }
       if (verb === 'twelveStep' && book.rows[Number(val)]) {
         index = Number(val)
         return chronicle()

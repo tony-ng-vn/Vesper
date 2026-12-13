@@ -33,3 +33,9 @@ VESPER_SAVE=/private/house.sqlite npm run --silent export -- crown > crown.jsonl
 With a server-only DATABASE_URL the same command reads PostgreSQL. The exporter reads completed, nonpartial records. It excludes unresolved commitments and nonparticipating seats, player names, chat, guest tokens, future moves and the hidden deck. Action labels, score changes and the final result can be sensitive. Review the output and keep the file out of the served directories. An opaque match ID groups examples. Do not use it, the outcome or the next score as policy inputs.
 
 The [practice policies](BOTS.md) include three offline tables built with synthetic play and probability calculations. None of those tables use guest records. A future experiment using opted-in human choices should separate matches by ID across training and evaluation, filter out timeouts and concessions, use the legal-action mask and compare against the current bot with held-out deals. Inspect games individually. A strategy that wins a bidding contest has little relevance to a memory puzzle.
+
+### Final table reveals
+
+A new season opts into sharing resolved final rounds with its twelve entrants. A separate projection reads finished dealer records before disposal. One row holds the running scores, two public plays and the lot or limit, with separate layouts for the exposed hands and shared cards in Velvet River and the public declaration and witness in False Witness. The chronicle carries only these integers. It never gains another seat’s record handle, discarded cards, decision times or private notes. An honest eight pays eight through either reply, so the gallery leaves the reply undisclosed. Only complete final games with a matching score are included.
+
+The comparison in `tests/final-reveals.test.js` uses the public outcomes observed at both seats across 800 seeded matches. The receipt round trips in `tests/twelve-preview.test.js` cover solo recovery.

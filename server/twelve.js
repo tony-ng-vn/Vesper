@@ -43,7 +43,7 @@ export function openTwelve(players, roster, edition) {
     ready: [],
     log: [],
     running: false,
-    draw: { rows: [], final: [], leg: 0 },
+    draw: { rows: [], final: [], leg: 0, publicFinal: true },
   }
   begin(
     t,
@@ -273,11 +273,12 @@ export function twelveBook(t, id) {
     seed: mine.seed,
     members: t.members.map(({ seed, name }) => ({ seed, name })),
     winner: t.members.find((a) => a.id === t.winner)?.seed || 0,
-    rows: t.draw.rows.map(({ row, records, accounts }) => {
+    rows: t.draw.rows.map(({ row, records, accounts, gallery }) => {
       const i = row.tables.findIndex((x) => x.seeds.includes(mine.seed))
       const desk = accounts[mine.seed]
       return {
         ...row,
+        ...(gallery ? { gallery } : {}),
         ...(records[i] ? { record: records[i] } : {}),
         ...(desk ? { desk } : {}),
       }

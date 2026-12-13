@@ -41,7 +41,7 @@ const fit = async () => {
 try {
   const requests = []
   p.on('request', (r) => {
-    if (/\/(twelve\.(css|js)|programme\.js)$/.test(r.url())) requests.push(r.url())
+    if (/\/(twelve\.(css|js)|programme\.js|final-table\.js)$/.test(r.url())) requests.push(r.url())
   })
   await p.goto(root)
   await p.waitForSelector('#loading[hidden]', { state: 'attached' })
@@ -145,6 +145,36 @@ try {
   await fit()
   assert.equal(await p.locator('.xii-jump option').count(), stages)
   await shot('chronicle')
+  assert.equal(requests.filter((x) => x.endsWith('final-table.js')).length, 0)
+  const gameIndex = await p.locator('.xii-jump').inputValue()
+  await press('[data-do=twelveGallery]')
+  const progress = p.locator('.xf input')
+  await progress.waitFor()
+  await fit()
+  await shot('last-game')
+  await progress.press('ArrowRight')
+  assert.equal(await progress.inputValue(), '2')
+  assert.equal(await p.locator('.xii-jump').inputValue(), gameIndex)
+  await press('[aria-label="Previous reveal"]')
+  assert.equal(await progress.inputValue(), '1')
+  await progress.press('End')
+  assert.equal(await progress.inputValue(), await progress.getAttribute('max'))
+  if (p.viewportSize().height >= 568) {
+    const visible = await p.locator('.xii-page').evaluate((page) => {
+      const box = page.getBoundingClientRect()
+      return [
+        ...page.querySelectorAll('.xf-counter,.xf-controls,.xf-face,.xf-card,.xf-player span'),
+      ].every((el) => {
+        const { top, bottom, left, right } = el.getBoundingClientRect()
+        return left >= box.left && right <= box.right && top >= box.top && bottom <= box.bottom
+      })
+    })
+    assert.equal(visible, true, 'Every reveal face, label and playback control stays in view')
+  }
+  await shot('last-reveal')
+  await press('[data-do=twelveResult]')
+  await p.waitForSelector('[data-do=twelveGallery]')
+  assert.equal(await p.locator('.xii-jump').inputValue(), gameIndex)
   for (const i of [stages - 1, 1, 2]) {
     await p.selectOption('.xii-jump', String(i))
     const form = p.locator('.xii-recut')

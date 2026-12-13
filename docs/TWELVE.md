@@ -32,3 +32,9 @@ Ready closes unanswered invitations involving your seat. A signed agreement surv
 - `node --test tests/twelve.test.js` checks payouts and offers, paired fixtures, invalid results, the privacy of notes, stale reports and all final continuations. The total of all tournament pieces is 36 after the first day, 108 after day three and 156 at the end.
 
 A fair draw is different from a fair game. Track wins by seating position and split ties out of win rates. To assess the social experience, play a session with familiar rivals, record what you expected a signed offer would change, and compare that expectation with the chronicle. Only the participants can say whether they want to meet for another season.
+
+### The gallery
+
+After any completed game of a new final, go to **Season chronicle → Watch the reveals**. Even after elimination, you can scrub through the public plays, check the score after each reveal and see what decided it. Arrow keys step through the rounds. Back to result returns to the same game. A finalist can also use **Review my moves** for their private decisions.
+
+Older seasons, partial records and forfeits retain the result without a reconstruction. See [the record boundary](RECORDS.md#final-table-reveals).
