@@ -519,6 +519,22 @@ function mover(id, b, k, seat) {
     return ''
   }
   if (b.cells[k] === piece(1 - seat)) {
+    // Placement and any removal share a turn. White places its ninth
+    // stone on turn 17 and black on 18, so an earlier low count alone
+    // cannot establish a win or the right to fly.
+    if (Number.isInteger(b.round) && b.round >= 19 - seat) {
+      const taken = 'Removing ' + square(k, 7)
+      if (b.score[1 - seat] === 3)
+        return taken + ' left two opposing stones and none in reserve. You won the match.'
+      if (b.score[1 - seat] === 4)
+        return (
+          taken +
+          ' left three opposing stones. ' +
+          (b.round < 180
+            ? 'Your rival could now fly any of them to an open intersection.'
+            : 'The turn limit ended play before your rival could fly.')
+        )
+    }
     const removable = squares(b)
     let alternative = ''
     for (const [a, z] of b.lines) {
