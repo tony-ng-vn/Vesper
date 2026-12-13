@@ -131,11 +131,14 @@ export function deskView(t, n) {
   }
 }
 
-function ratings(t, policy) {
-  const standings = t.members
+function board(t) {
+  return t.members
     .filter((p) => p.alive)
     .sort(rankSeats)
     .map(({ seed, pieces, wins }) => ({ seed, pieces, wins }))
+}
+function ratings(t, policy) {
+  const standings = board(t)
   const game = editions[t.config.edition - 1].heats[t.day - 1]
   const forecast = prospects(standings, t.day, t.draw.pairs, game)
   return (n, to, kind, asking = false) => {
@@ -256,14 +259,27 @@ export function prepareTable(t, m) {
       if (seed) m.s.drawSeat = m.ids.indexOf(seat(t, seed).id)
     }
   }
+  let forecast
+  function opalDraw(a) {
+    if (t.phase === 'duel') return m.ids[0] === a.id ? 1 : -1
+    if (t.phase === 'final') {
+      const seed = clinched(t.draw.final, t.draw.leg)
+      return seed == null ? 0 : seed === a.seed ? 1 : -1
+    }
+    forecast ??= prospects(board(t), t.day, t.draw.pairs, 'gems')
+    const signed = other(t.draw.desk.signed, a.seed)
+    // Coarse estimates avoid false precision about the rest of the field.
+    return Math.round(2 * forecast(a.seed, signed, 'draw')) / 2 || 0
+  }
   const prepared = m.ids.map((id) => {
     const a = t.members.find((p) => p.id === id)
     if (!a.resident) return null
     if (m.s.id === 'crown' && m.ids.length === 4) return { name: a.name, game: 'crown', facts: [] }
     const report = t.draw.desk && reports(t, a.seed)
-    if (report && report.game === m.s.id && m.ids.includes(seat(t, report.subject).id))
-      return { name: a.name, game: report.game, facts: report.facts }
-    return m.s.id === 'small' ? { name: a.name, game: 'small', facts: [] } : null
+    const facts =
+      report && report.game === m.s.id && m.ids.includes(seat(t, report.subject).id) ? report.facts : []
+    if (m.s.id === 'gems') return { name: a.name, game: 'gems', facts, draw: opalDraw(a) }
+    return m.s.id === 'small' || facts.length ? { name: a.name, game: m.s.id, facts } : null
   })
   if (prepared.some(Boolean)) m.s.prepared = prepared
 }

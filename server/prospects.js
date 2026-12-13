@@ -92,6 +92,22 @@ export function prospects(standings, day, pairs, game) {
     }
     return expected
   }
+  // A draw can be close to a win or to a loss on this board. Condition on
+  // each result here, average every other fixture, and apply only my own
+  // contract. With no contract any other fixture can be singled out.
+  function draw(a, signed) {
+    const b = signed ?? live.find((i) => i !== a && i !== rival[a])
+    const [lose, tie, win] = outcomes.map((x) => {
+      let total = 0
+      for (const y of outcomes) {
+        const shift = signed && Math.abs(x - y) === 2 ? (y - x) * piece : 0
+        total += chances[b][y] * rank(a, b, x, y, shift)
+      }
+      return total
+    })
+    if (win - lose < 1e-9) return 0
+    return Math.max(-1, Math.min(1, (2 * tie - win - lose) / (win - lose)))
+  }
   function cover(a, b) {
     const saved = rank(a, b, 0, 2, 2 * piece) - rank(a, b, 0, 2, 0)
     const lost = rank(a, b, 2, 0, 0) - rank(a, b, 2, 0, -2 * piece)
@@ -165,6 +181,7 @@ export function prospects(standings, day, pairs, game) {
     return lookup.get(key)
   }
   return (a, b, kind) => {
+    if (kind === 'draw') return draw(a, b)
     if (kind !== 'partner') return estimate(a, b, kind)
     const field = live.filter((i) => i !== a).map((i) => estimate(a, i, kind))
     return estimate(a, b, kind) - field.reduce((x, y) => x + y, 0) / field.length

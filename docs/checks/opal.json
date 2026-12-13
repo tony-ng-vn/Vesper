@@ -1,0 +1,816 @@
+{
+  "date": "2026-12-13",
+  "runtime": "Linux / Node 24.22.3",
+  "base": "e97ffd2 plus resident policy",
+  "prices": {
+    "rails": 593,
+    "rows": 2965,
+    "maxRisk": 0.11999399193750018,
+    "base64Bytes": 46448,
+    "pureOpenings": {
+      "0": 0,
+      "1": 97,
+      "-1": 97,
+      "-0.5": 132,
+      "0.5": 132
+    },
+    "fileSha256": "e9c1fd14df4b862ad33f107525448edb3b8f8efc0bddcb839a1e6dc676c8e7ef"
+  },
+  "rules": {
+    "count": 280,
+    "collections": {
+      "feasible": 600,
+      "tied": 48,
+      "differentSets": 0,
+      "onyx": 24
+    },
+    "first": {
+      "mean": 0.5569808598989138,
+      "low": 0.5178786522621625,
+      "high": 0.6228787977713528,
+      "fixed": 147,
+      "meanBid": 5.567665030436049,
+      "firstTie": 0.6647648301900699,
+      "initialDiscards": 1.2434002674564306,
+      "empty": 0.0166846873273552,
+      "cpuUs": 9101741
+    },
+    "last": {
+      "mean": 0.5545071271361058,
+      "low": 0.509182486077089,
+      "high": 0.6257701209952926,
+      "fixed": 156,
+      "meanBid": 3.9944285305035154,
+      "firstTie": 0.7021419036084557,
+      "initialDiscards": 1.7451195538507867,
+      "empty": 0.010537082460701354,
+      "cpuUs": 6980302
+    },
+    "cash": {
+      "mean": 0.622989446494575,
+      "low": 0.5653209307663641,
+      "high": 0.7589684996398199,
+      "fixed": 153,
+      "meanBid": 4.478874363357875,
+      "firstTie": 0.6783048758445548,
+      "initialDiscards": 1.4692201837065926,
+      "empty": 0.029079537405853582,
+      "cpuUs": 13447534
+    },
+    "onyx": {
+      "mean": 0.6724134004809844,
+      "low": 0.5930138616899359,
+      "high": 0.7730834086156835,
+      "fixed": 137,
+      "meanBid": 4.298449433370549,
+      "firstTie": 0.6603319838492641,
+      "initialDiscards": 1.3910497091478689,
+      "empty": 0.004564421532091548,
+      "cpuUs": 6059010
+    },
+    "seed": {
+      "mean": 0.8214699227183512,
+      "low": 0.68692709636134,
+      "high": 0.9113816830224536,
+      "fixed": 97,
+      "meanBid": 4.425515999349562,
+      "firstTie": 0.5451505520737591,
+      "initialDiscards": 1.012889349054946,
+      "empty": 0.0004352777059250483,
+      "cpuUs": 9092154
+    }
+  },
+  "challenges": {
+    "seed": 2000011,
+    "count": 320,
+    "result": {
+      "old/old": {
+        "wins": 164,
+        "draws": 312,
+        "empty": 4,
+        "discards": 1848,
+        "bids": {
+          "0": 2,
+          "1": 3,
+          "2": 76,
+          "3": 109,
+          "4": 369,
+          "5": 80,
+          "6": 1
+        },
+        "cpuUs": 1388823
+      },
+      "strict/strict": {
+        "wins": 0,
+        "draws": 640,
+        "empty": 8,
+        "discards": 3728,
+        "bids": {
+          "3": 72,
+          "4": 264,
+          "5": 304
+        },
+        "cpuUs": 1956061
+      },
+      "resident/resident": {
+        "wins": 99,
+        "draws": 442,
+        "empty": 2,
+        "discards": 1870,
+        "bids": {
+          "2": 30,
+          "3": 98,
+          "4": 273,
+          "5": 196,
+          "6": 43
+        },
+        "cpuUs": 5097552
+      },
+      "resident/strict": {
+        "wins": 69,
+        "draws": 416,
+        "empty": 0,
+        "discards": 1841,
+        "bids": {
+          "2": 30,
+          "3": 98,
+          "4": 273,
+          "5": 196,
+          "6": 43
+        },
+        "cpuUs": 5731950
+      },
+      "resident/old": {
+        "wins": 299,
+        "draws": 270,
+        "empty": 0,
+        "discards": 1327,
+        "bids": {
+          "2": 30,
+          "3": 98,
+          "4": 273,
+          "5": 196,
+          "6": 43
+        },
+        "cpuUs": 2685120
+      },
+      "resident/house": {
+        "wins": 412,
+        "draws": 156,
+        "empty": 0,
+        "discards": 1216,
+        "bids": {
+          "2": 30,
+          "3": 98,
+          "4": 273,
+          "5": 196,
+          "6": 43
+        },
+        "cpuUs": 2354737
+      },
+      "resident/pace": {
+        "wins": 382,
+        "draws": 197,
+        "empty": 0,
+        "discards": 889,
+        "bids": {
+          "2": 30,
+          "3": 98,
+          "4": 273,
+          "5": 196,
+          "6": 43
+        },
+        "cpuUs": 3929315
+      },
+      "resident/sets": {
+        "wins": 599,
+        "draws": 41,
+        "empty": 0,
+        "discards": 397,
+        "bids": {
+          "2": 30,
+          "3": 98,
+          "4": 273,
+          "5": 196,
+          "6": 43
+        },
+        "cpuUs": 3747164
+      },
+      "resident/repeat": {
+        "wins": 524,
+        "draws": 112,
+        "empty": 0,
+        "discards": 1273,
+        "bids": {
+          "2": 30,
+          "3": 98,
+          "4": 273,
+          "5": 196,
+          "6": 43
+        },
+        "cpuUs": 3869671
+      },
+      "resident/old/1": {
+        "wins": 143,
+        "draws": 455,
+        "empty": 0,
+        "discards": 1284,
+        "bids": {
+          "3": 84,
+          "4": 250,
+          "5": 296,
+          "6": 10
+        },
+        "cpuUs": 3226195
+      },
+      "resident/old/-1": {
+        "wins": 345,
+        "draws": 125,
+        "empty": 0,
+        "discards": 1359,
+        "bids": {
+          "2": 3,
+          "3": 101,
+          "4": 345,
+          "5": 151,
+          "6": 40
+        },
+        "cpuUs": 2092608
+      },
+      "resident/resident/1": {
+        "wins": 270,
+        "draws": 260,
+        "empty": 0,
+        "discards": 1809,
+        "bids": {
+          "3": 84,
+          "4": 250,
+          "5": 296,
+          "6": 10
+        },
+        "cpuUs": 2532999
+      }
+    },
+    "hash": "04c86c54c38c95edb4504d677b2802bf01909389e8d5a503ad7438214934947c"
+  },
+  "mixed": {
+    "seed": 2521001,
+    "count": 1200,
+    "mode": "mixed",
+    "only": "opal",
+    "summary": [
+      {
+        "entered": 14400,
+        "rank4": 1987,
+        "sole": 3177,
+        "burn": 55308,
+        "blank": 176,
+        "rank3": 1813,
+        "rank6": 2828,
+        "rank7": 4283,
+        "pieces": 43200,
+        "cover": 8269,
+        "reports": 20548,
+        "bye": 3291,
+        "survive": 8697,
+        "partner": 2977,
+        "direct": 1645,
+        "semi": 3163,
+        "rank5": 2204,
+        "rank2": 1223,
+        "sent": 658,
+        "final": 1600,
+        "received": 960,
+        "winner": 640,
+        "saved2": 37,
+        "saved6": 120,
+        "rank1": 62,
+        "saved4": 86,
+        "lost2": 18,
+        "lost4": 3,
+        "lost6": 4
+      },
+      {
+        "entered": 14400,
+        "rank6": 2828,
+        "sole": 3177,
+        "burn": 55308,
+        "blank": 176,
+        "rank7": 4283,
+        "rank4": 1987,
+        "rank5": 2204,
+        "rank2": 1223,
+        "pieces": 43200,
+        "cover": 10303,
+        "reports": 22420,
+        "bye": 6309,
+        "survive": 10503,
+        "direct": 3155,
+        "semi": 6437,
+        "final": 3200,
+        "winner": 1760,
+        "rank3": 1813,
+        "received": 813,
+        "partner": 3033,
+        "sent": 1115,
+        "saved6": 125,
+        "rank1": 62,
+        "lost2": 30,
+        "saved2": 81,
+        "saved4": 48,
+        "lost6": 8,
+        "lost4": 11
+      }
+    ],
+    "opal": {
+      "day2:-0.5": {
+        "openings": 5983,
+        "different": 3055,
+        "bidTotal": 26187
+      },
+      "cross:main": {
+        "tables": 15624,
+        "draws": 5634,
+        "empty": 0,
+        "wins": 7764
+      },
+      "day2:0": {
+        "openings": 8417,
+        "different": 0,
+        "bidTotal": 35732
+      },
+      "new:main": {
+        "tables": 6588,
+        "draws": 3866,
+        "empty": 11
+      },
+      "historical:main": {
+        "tables": 6588,
+        "draws": 3182,
+        "empty": 26
+      },
+      "day3:-0.5": {
+        "openings": 7624,
+        "different": 3857,
+        "bidTotal": 33136
+      },
+      "day3:0": {
+        "openings": 3869,
+        "different": 0,
+        "bidTotal": 16343
+      },
+      "day3:0.5": {
+        "openings": 2876,
+        "different": 1347,
+        "bidTotal": 12731
+      },
+      "duel:1": {
+        "openings": 2859,
+        "different": 1216,
+        "bidTotal": 12660
+      },
+      "cross:duel": {
+        "tables": 2604,
+        "draws": 1313,
+        "empty": 0,
+        "wins": 855,
+        "protected": 1487,
+        "protectedWin": 1379,
+        "needed": 1117,
+        "neededWin": 531
+      },
+      "historical:duel": {
+        "tables": 824,
+        "draws": 426,
+        "empty": 1
+      },
+      "final:1": {
+        "openings": 928,
+        "different": 398,
+        "bidTotal": 4136
+      },
+      "final:-1": {
+        "openings": 935,
+        "different": 462,
+        "bidTotal": 4037
+      },
+      "new:final": {
+        "tables": 586,
+        "draws": 256,
+        "empty": 0
+      },
+      "duel:-1": {
+        "openings": 2489,
+        "different": 1205,
+        "bidTotal": 10759
+      },
+      "new:duel": {
+        "tables": 1372,
+        "draws": 608,
+        "empty": 0
+      },
+      "cross:final": {
+        "tables": 691,
+        "draws": 308,
+        "empty": 0,
+        "wins": 260,
+        "needed": 349,
+        "neededWin": 185,
+        "protected": 342,
+        "protectedWin": 312
+      },
+      "historical:final": {
+        "tables": 127,
+        "draws": 65,
+        "empty": 0
+      },
+      "day3:-1": {
+        "openings": 31,
+        "different": 13,
+        "bidTotal": 134
+      }
+    },
+    "deltas": {
+      "pieces": {
+        "mean": 0,
+        "low": 0,
+        "high": 0
+      },
+      "bye": {
+        "mean": 0.20958333333333334,
+        "low": 0.1991936899574091,
+        "high": 0.21997297670925758
+      },
+      "survive": {
+        "mean": 0.12541666666666668,
+        "low": 0.11411722007142747,
+        "high": 0.13671611326190589
+      },
+      "direct": {
+        "mean": 0.10486111111111111,
+        "low": 0.09652043604072605,
+        "high": 0.11320178618149618
+      },
+      "semi": {
+        "mean": 0.22736111111111112,
+        "low": 0.21696280993043437,
+        "high": 0.23775941229178787
+      },
+      "final": {
+        "mean": 0.1111111111111111,
+        "low": 0.10254803996456888,
+        "high": 0.11967418225765333
+      },
+      "winner": {
+        "mean": 0.07777777777777778,
+        "low": 0.07200922980109195,
+        "high": 0.08354632575446361
+      }
+    },
+    "cpuUs": 360672066,
+    "hash": "9ad8c6bef9780e3e15d071baf423264ba838489b40f64466f13ea982f9b7f196",
+    "edition": 3,
+    "tables": 80604,
+    "moves": 1356864,
+    "byName": {
+      "Iris": [
+        {
+          "entered": 1200,
+          "bye": 272,
+          "semi": 257,
+          "winner": 72
+        },
+        {
+          "entered": 1200,
+          "bye": 523,
+          "semi": 523,
+          "winner": 142
+        }
+      ],
+      "Edda": [
+        {
+          "entered": 1200,
+          "bye": 278,
+          "semi": 275,
+          "winner": 51
+        },
+        {
+          "entered": 1200,
+          "bye": 526,
+          "semi": 551,
+          "winner": 150
+        }
+      ],
+      "Rook": [
+        {
+          "entered": 1200,
+          "bye": 312,
+          "semi": 283,
+          "winner": 50
+        },
+        {
+          "entered": 1200,
+          "bye": 548,
+          "semi": 544,
+          "winner": 149
+        }
+      ],
+      "Sable": [
+        {
+          "entered": 1200,
+          "bye": 300,
+          "semi": 282,
+          "winner": 50
+        },
+        {
+          "entered": 1200,
+          "bye": 536,
+          "semi": 533,
+          "winner": 116
+        }
+      ],
+      "Sol": [
+        {
+          "entered": 1200,
+          "bye": 275,
+          "semi": 259,
+          "winner": 64
+        },
+        {
+          "entered": 1200,
+          "bye": 497,
+          "semi": 536,
+          "winner": 156
+        }
+      ],
+      "Mercer": [
+        {
+          "entered": 1200,
+          "bye": 270,
+          "semi": 258,
+          "winner": 61
+        },
+        {
+          "entered": 1200,
+          "bye": 545,
+          "semi": 537,
+          "winner": 147
+        }
+      ],
+      "Iona": [
+        {
+          "entered": 1200,
+          "bye": 262,
+          "semi": 256,
+          "winner": 49
+        },
+        {
+          "entered": 1200,
+          "bye": 512,
+          "semi": 517,
+          "winner": 157
+        }
+      ],
+      "Perrin": [
+        {
+          "entered": 1200,
+          "bye": 244,
+          "semi": 260,
+          "winner": 49
+        },
+        {
+          "entered": 1200,
+          "bye": 564,
+          "semi": 554,
+          "winner": 152
+        }
+      ],
+      "Silas": [
+        {
+          "entered": 1200,
+          "bye": 271,
+          "semi": 277,
+          "winner": 54
+        },
+        {
+          "entered": 1200,
+          "bye": 538,
+          "semi": 563,
+          "winner": 145
+        }
+      ],
+      "Noor": [
+        {
+          "entered": 1200,
+          "bye": 287,
+          "semi": 262,
+          "winner": 57
+        },
+        {
+          "entered": 1200,
+          "bye": 480,
+          "semi": 513,
+          "winner": 148
+        }
+      ],
+      "Juno": [
+        {
+          "entered": 1200,
+          "bye": 253,
+          "semi": 234,
+          "winner": 43
+        },
+        {
+          "entered": 1200,
+          "bye": 508,
+          "semi": 519,
+          "winner": 148
+        }
+      ],
+      "Mara": [
+        {
+          "entered": 1200,
+          "bye": 267,
+          "semi": 260,
+          "winner": 40
+        },
+        {
+          "entered": 1200,
+          "bye": 532,
+          "semi": 547,
+          "winner": 150
+        }
+      ]
+    },
+    "bySeat": {
+      "1": [
+        {
+          "entered": 1200,
+          "bye": 309,
+          "semi": 270,
+          "winner": 56
+        },
+        {
+          "entered": 1200,
+          "bye": 541,
+          "semi": 551,
+          "winner": 169
+        }
+      ],
+      "2": [
+        {
+          "entered": 1200,
+          "bye": 290,
+          "semi": 289,
+          "winner": 61
+        },
+        {
+          "entered": 1200,
+          "bye": 533,
+          "semi": 542,
+          "winner": 170
+        }
+      ],
+      "3": [
+        {
+          "entered": 1200,
+          "bye": 289,
+          "semi": 277,
+          "winner": 63
+        },
+        {
+          "entered": 1200,
+          "bye": 561,
+          "semi": 555,
+          "winner": 182
+        }
+      ],
+      "4": [
+        {
+          "entered": 1200,
+          "bye": 290,
+          "semi": 274,
+          "winner": 54
+        },
+        {
+          "entered": 1200,
+          "bye": 515,
+          "semi": 543,
+          "winner": 138
+        }
+      ],
+      "5": [
+        {
+          "entered": 1200,
+          "bye": 294,
+          "semi": 257,
+          "winner": 47
+        },
+        {
+          "entered": 1200,
+          "bye": 534,
+          "semi": 543,
+          "winner": 141
+        }
+      ],
+      "6": [
+        {
+          "entered": 1200,
+          "bye": 264,
+          "semi": 233,
+          "winner": 58
+        },
+        {
+          "entered": 1200,
+          "bye": 534,
+          "semi": 514,
+          "winner": 140
+        }
+      ],
+      "7": [
+        {
+          "entered": 1200,
+          "bye": 252,
+          "semi": 254,
+          "winner": 43
+        },
+        {
+          "entered": 1200,
+          "bye": 534,
+          "semi": 576,
+          "winner": 145
+        }
+      ],
+      "8": [
+        {
+          "entered": 1200,
+          "bye": 249,
+          "semi": 242,
+          "winner": 56
+        },
+        {
+          "entered": 1200,
+          "bye": 529,
+          "semi": 543,
+          "winner": 139
+        }
+      ],
+      "9": [
+        {
+          "entered": 1200,
+          "bye": 273,
+          "semi": 268,
+          "winner": 60
+        },
+        {
+          "entered": 1200,
+          "bye": 523,
+          "semi": 514,
+          "winner": 137
+        }
+      ],
+      "10": [
+        {
+          "entered": 1200,
+          "bye": 262,
+          "semi": 264,
+          "winner": 39
+        },
+        {
+          "entered": 1200,
+          "bye": 495,
+          "semi": 532,
+          "winner": 144
+        }
+      ],
+      "11": [
+        {
+          "entered": 1200,
+          "bye": 248,
+          "semi": 274,
+          "winner": 56
+        },
+        {
+          "entered": 1200,
+          "bye": 500,
+          "semi": 514,
+          "winner": 127
+        }
+      ],
+      "12": [
+        {
+          "entered": 1200,
+          "bye": 271,
+          "semi": 261,
+          "winner": 47
+        },
+        {
+          "entered": 1200,
+          "bye": 510,
+          "semi": 510,
+          "winner": 128
+        }
+      ]
+    }
+  }
+}

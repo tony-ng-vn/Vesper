@@ -1,3 +1,4 @@
+import { opalChoice } from './opal-policy.js'
 import { overUnder } from './over-under.js'
 import { opening } from './opening.js'
 import { prospects } from './prospects.js'
@@ -66,6 +67,7 @@ export function studyChoice(v, prior, plan) {
   const { facts = [], name } = plan
   const weight = profile(name)[2]
   if (v.id === 'small') return overUnder(v, prior, facts, weight)
+  if (v.id === 'gems' && plan.draw != null) return opalChoice(v, prior, plan, weight)
   if (!facts.length) return
   const rival = 1 - v.seat
   const legal = (n) => v.actions.some((a) => a.id === String(n))
