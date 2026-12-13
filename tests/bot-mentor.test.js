@@ -90,6 +90,7 @@ test('House Covenant residents differ on opening trust and cover a last-round le
 })
 test('Gold Standard can counter a steady low bid but cannot see a sealed change of plan', () => {
   const m = match('bound')
+  delete m.s.splitLots // Resuming an original table with odd lot sizes.
   m.s.lots = [
     [0, 9],
     [1, 8],

@@ -132,7 +132,13 @@ function audit(s, ids, old, prize, answer, budget, m) {
   if (budget) {
     const balance = s.money || s.coins
     for (let i = 0; i < 2; i++) {
-      const cost = s.id === 'bells' || s.id === 'bingo' || +ids[i] > +ids[1 - i] ? +ids[i] : 0
+      const cost = s.splitLots
+        ? ids[i] === ids[1 - i]
+          ? +ids[i]
+          : Math.max(0, ids[i] - ids[1 - i])
+        : s.id === 'bells' || s.id === 'bingo' || +ids[i] > +ids[1 - i]
+          ? +ids[i]
+          : 0
       assert.equal(balance[i], budget[i] - cost, 'Auction ledger')
       assert.ok(balance[i] >= 0)
       if (s.id === 'gems') assert.equal(z[i], sum(s.gems[i].map((x) => x * x)))

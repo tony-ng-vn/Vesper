@@ -447,12 +447,12 @@ export const films = {
     'Add four to your score',
   ],
   bound: [
-    'Bid for all three colors',
-    'R◆ B◆ G◆',
-    'R5:RED B8:BLUE G6:YELLOW',
-    'Smallest collection   •   Five',
-    '5 × 2 + 3 T13',
-    'Add your remaining coins',
+    'The higher bid pays the difference',
+    'T3:YOU R4:RED B2:RIVAL',
+    'T2:YOU B6:BLUE G2:RIVAL',
+    'A tie   •   Pay two each and take three each',
+    'R4:RED B3:BLUE G6:YELLOW T5:SAVED G11:SCORE',
+    'Double the smallest total   •   Add saved coins',
   ],
   route: [
     'Jump the printed distance',

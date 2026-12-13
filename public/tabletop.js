@@ -945,9 +945,11 @@ function dealer(root, felt, m, actionFace) {
   if (m.play) {
     if (!ledger.childElementCount && guidance[id]) {
       const tip =
-        id === 'walls' && m.wallCredit
-          ? 'The highest free neighbour scores for your rival.'
-          : guidance[id]
+        id === 'bound' && m.splitLots
+          ? 'High bid pays the gap. A tie splits the lot at your bid.'
+          : id === 'walls' && m.wallCredit
+            ? 'The highest free neighbour scores for your rival.'
+            : guidance[id]
       const note = part('div', 'dealer-note', tip)
       note.setAttribute('role', 'note')
       note.setAttribute('aria-label', 'Dealer')

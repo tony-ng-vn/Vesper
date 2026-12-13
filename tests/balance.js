@@ -227,7 +227,13 @@ function run(trial, trace) {
           .map((e) => +e.id)
         const payAll = ['bells', 'bingo'].includes(g.id)
         for (const j of [0, 1]) {
-          const cost = payAll || ids[j] > ids[1 - j] ? ids[j] : 0
+          const cost = s.splitLots
+            ? ids[0] === ids[1]
+              ? ids[j]
+              : Math.max(0, ids[j] - ids[1 - j])
+            : payAll || ids[j] > ids[1 - j]
+              ? ids[j]
+              : 0
           assert.equal(latest[j], balances.at(-1)[j] - cost, 'Budget mismatch')
           assert(latest[j] >= 0, 'Budget below zero')
         }

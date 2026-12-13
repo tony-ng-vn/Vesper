@@ -242,6 +242,72 @@ function bid(game, b, k, seat, after, previous) {
       's have no value after this turn.'
     )
   }
+  if (game === 'bound' && b.splitLots) {
+    const lot = b.strip?.[b.round - 1]?.text
+    if (!/^[RBY][468]$/.test(lot)) return ''
+    const held = nums(b.hint)
+    if (held.length !== 3) return ''
+    const j = 'RBY'.indexOf(lot[0]),
+      amount = Number(lot[1])
+    const before = Math.min(...held)
+    held[j] += amount / 2
+    const split = 2 * (Math.min(...held) - before)
+    held[j] += amount / 2
+    const full = 2 * (Math.min(...held) - before)
+    const label = ['red', 'blue', 'yellow'][j]
+    if (k > max + 1)
+      return (
+        'Bidding ' +
+        (max + 1) +
+        ' always took the whole lot against this purse. The extra ' +
+        word(k - max - 1, 'coin') +
+        ' could have stayed in yours.'
+      )
+    if (!max)
+      return (
+        'Your rival could only bid zero. Matching takes ' +
+        amount / 2 +
+        ' ' +
+        label +
+        ' free (+' +
+        split +
+        ').' +
+        (own ? ' Bidding one takes all ' + amount + ' for a net ' + (full - 1) + ' points.' : '')
+      )
+    if (k > max)
+      return (
+        'You could secure all ' +
+        amount +
+        ' ' +
+        label +
+        '. The price ranges from one against a bid of ' +
+        max +
+        ' to ' +
+        k +
+        ' against zero.'
+      )
+    const half =
+      'A matching ' +
+      k +
+      ' gives you ' +
+      amount / 2 +
+      ' ' +
+      label +
+      ' for ' +
+      k +
+      ' and adds ' +
+      split +
+      ' to your set bonus.'
+    if (k === 0) return half + ' A higher rival bid costs you nothing but leaves them the whole lot.'
+    return (
+      half +
+      ' Against ' +
+      (k - 1) +
+      ' you take the whole lot, pay one and add ' +
+      full +
+      ' to the bonus.'
+    )
+  }
   if (k > max + 1)
     return (
       'Even ' +
