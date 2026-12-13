@@ -147,12 +147,12 @@ export const films = {
     'On overload the lighter weight wins',
   ],
   stock: [
-    'Pick a firm',
-    '2 5 G9',
-    'T↘:YOU G9:VALUE R↙:RIVAL',
-    'Split the same investment',
+    'Share a 9   •   Four each',
     'T4:YOU K1:LOST R4:RIVAL',
-    'Different choices earn full value',
+    'T2:YOU G11:TAKE R9:RIVAL',
+    'A warrant takes the 9',
+    'T2:YOU R5:RIVAL',
+    'Five beats two   •   Day 9 pays double',
   ],
   dice: [
     'Keep three dice',

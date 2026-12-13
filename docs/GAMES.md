@@ -165,7 +165,7 @@ Bid from 15 coins for a changing lot. Higher bidder alone pays and claims it. Ti
 
 Duel · Market · `stock`
 
-Invest in one of three firms. Their values follow a repeating rhythm over three days. If both choose a firm, split its value, rounding down. Study previous prices in the ledger. Players lock their choices privately. Highest score after 9 rounds wins. Equal totals draw.
+Choose a firm at 2, 5 or 9. Different firms pay their prices. Share a firm and each gets half, rounded down. You start with three warrants. Buying the 2 spends one automatically, even on a split. A 2 backed by a warrant takes all 11 against a 9. With no warrants left, the 2 pays normally. Double all payouts on day nine after rounding. Players lock their choices privately. Highest score after 9 rounds wins. Equal totals draw.
 
 
 ## IX · Mosaic Hall · Vesper · Season 2 · The Council

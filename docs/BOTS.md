@@ -1,5 +1,7 @@
 # Practice opponents and decision review
 
+[The Ticker](TICKER.md) now uses a finite nine-day match policy. Earlier result tables describe the hidden-price game.
+
 Choose **Relaxed** to learn a table, **House** for the regular residents or **Expert** to practise under pressure. Every seat uses the same rules, available moves and scoring. A stronger opponent can still lose a match or make a mistake. These scores measure synthetic practice matches.
 
 | Setting | How it plays |

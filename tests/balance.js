@@ -112,7 +112,7 @@ function pressure(v, actions) {
     case 'weights':
       return nearest(Math.floor(numbers(v.hint)[0] / 2))
     case 'stock': {
-      const quotes = numbers(v.log[2]).slice(-3)
+      const quotes = v.market?.prices ?? numbers(v.log[2]).slice(-3)
       return quotes.length ? String(quotes.indexOf(9)) : pick(actions)
     }
     default:

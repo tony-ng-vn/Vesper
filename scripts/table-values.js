@@ -181,6 +181,7 @@ export function tickerValue() {
       const outcomes = []
       for (let a = 0; a < 3; a++) {
         const s = start('stock')
+        delete s.warrants // The original hidden-price game, still supported in saved matches.
         s.prices = [p, p, p]
         sealed(s, a, b)
         const delta = s.score[0] - s.score[1]
