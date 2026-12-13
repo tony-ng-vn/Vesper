@@ -818,14 +818,15 @@
   .twelve > small {
     font-size: 10px;
     letter-spacing: 0.09em;
-    margin-inline: 24px;
+    margin-inline: 34px;
+    text-wrap: balance;
   }
   .twelve > small::before,
   .twelve > small::after {
     display: none;
   }
   #modal > .twelve > h2 {
-    margin: 6px 17px 3px;
+    margin: 6px 33px 3px;
     font-size: clamp(21px, 5.7vw, 29px);
   }
   #modal > .twelve.xii-setup > h2 {
@@ -1335,4 +1336,11 @@
     align-items: center;
     padding-block: 7px;
   }
+}
+
+.twelve .xii-sample {
+  grid-column: 1/-1;
+  min-height: 44px;
+  color: var(--gold);
+  margin: auto;
 }
