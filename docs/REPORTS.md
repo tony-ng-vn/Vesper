@@ -76,7 +76,7 @@ cmp /tmp/reports.json docs/checks/twelve-reports.json
 node scripts/twelve-swarm.js --streams=legacy --seed=31 --count=3 --replay=yes
 ```
 
-On the current code, `node scripts/report-trial.js` uses the earlier Procession decision rule to recover both published examples. To replay the underlying season add `--earlierRanks=1` to the single-season command above. The flag selects only the former rank player in offline measurements. Reports still use a separate stream in matched trials. Other games and residents can also change over time.
+On the current code, `node scripts/report-trial.js` uses the earlier Procession decision rule to recover both published examples. To replay the underlying season add `--earlierRanks=1` to the single-season command above. The flag restores the former rank player and its adviser for offline measurements. Reports still use a separate stream in matched trials. See [how residents now use the first four ranks](PROCESSION-NOTE.md). Other games and residents can also change over time.
 
 The default `--streams=legacy` preserves the prior scheduling convention and transcript format. Reproducing an older run also requires its original policies. `--policy=no-study` removes the evidence from **all** exchanged reports, retaining ordinary decision profiles and draw incentives. `--policy=silent` suppresses voluntary agreements as well. Either can change the field and future table assignments. These full-season comparisons answer a different question from muting one report at one table.
 

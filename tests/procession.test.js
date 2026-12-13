@@ -73,24 +73,24 @@ test('An exchanged report still has its own decision before ordinary rank play',
   for (const seat of [0, 1]) {
     const s = start('stairs')
     assert.equal(
-      atRoll(0, () => bot(s, seat, 'expert')),
-      '1',
+      atRoll(0.48, () => bot(s, seat, 'expert')),
+      '4',
     )
     s.prepared = []
     s.prepared[seat] = { game: 'stairs', name: 'Noor', facts: [6] }
     assert.equal(
-      atRoll(0, () => bot(s, seat, 'expert')),
+      atRoll(0.48, () => bot(s, seat, 'expert')),
       '5',
     )
     assert(play(s, 1 - seat, '1'))
     assert.equal(
-      atRoll(0, () => bot(s, seat, 'expert')),
+      atRoll(0.48, () => bot(s, seat, 'expert')),
       '5',
     )
     s.prepared[seat].facts = []
     assert.equal(
-      atRoll(0, () => bot(s, seat, 'expert')),
-      '1',
+      atRoll(0.48, () => bot(s, seat, 'expert')),
+      '4',
     )
   }
 })
