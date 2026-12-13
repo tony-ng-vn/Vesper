@@ -1,4 +1,4 @@
-// Four matched full seasons. The named opening roles replace just
+// Matched full seasons. The named opening roles replace just
 // one table on day one. All twelve use their ordinary resident policies
 // from then on, including in two-player Crown & Ash.
 import assert from 'node:assert/strict'
@@ -18,15 +18,26 @@ for (const n of [seed, count, edition]) assert(Number.isSafeInteger(n) && n > 0)
 assert(edition <= 3)
 const digest = createHash('sha256')
 const note = (...row) => digest.update(JSON.stringify(row) + '\n')
-const cases = ['neither', 'A', 'B', 'both']
-const scores = [
-  [1, 4, 6, 1],
-  [1, 4, 1, 6],
-  [1, 4, 6, 1],
-  [4, 6, 1, 1],
-]
+const reply = args.reply === '1'
+if (args.reply !== undefined) assert(reply)
+const cases = reply ? ['both', 'answer'] : ['neither', 'A', 'B', 'both']
+const scores = reply
+  ? [
+      [4, 6, 1, 1],
+      [1, 6, 1, 4],
+    ]
+  : [
+      [1, 4, 6, 1],
+      [1, 4, 1, 6],
+      [1, 4, 6, 1],
+      [4, 6, 1, 1],
+    ]
+const example = reply && count === 1 ? [] : undefined
 let tables = 0
 function run(k, mode) {
+  // Bits 0 to 3 represent A to D. In the reply comparison A and B
+  // have already adopted. Only D changes.
+  const changes = reply ? (mode ? 0b1011 : 0b0011) : mode
   const rng = (...parts) => keyed(['crown-coalition.1', edition, k, ...parts])
   Math.random = rng('roster')
   const t = openTwelve([], roster, edition)
@@ -70,7 +81,14 @@ function run(k, mode) {
           if (!active(s, i)) continue
           Math.random = streams[i]
           const action = override
-            ? signal(view(s, i), s.recalled || [], slots[i], Boolean(mode & (1 << slots[i])), seatA)
+            ? signal(
+                view(s, i),
+                s.recalled || [],
+                slots[i],
+                Boolean(changes & (1 << slots[i])),
+                seatA,
+                slots.indexOf(1),
+              )
             : bot(s, i)
           const rev = s.rev
           Math.random = deal
@@ -88,6 +106,17 @@ function run(k, mode) {
         s.score,
         s.winner,
       )
+      if (override && example) {
+        const byRole = (values) => [0, 1, 2, 3].map((role) => values[slots.indexOf(role)])
+        example.push({
+          seeds: quartet,
+          names: byRole(s.names),
+          pots: s.pots,
+          reveals: s.recalled.map(byRole),
+          points: byRole(s.score),
+          laterMatchesForD: [],
+        })
+      }
       tables++
       return { ids, score: s.score, winner: s.winner, observed: s.recalled }
     })
@@ -96,6 +125,24 @@ function run(k, mode) {
     Math.random = rng('resolve', t.seq)
     resolveTwelve(t, results)
     const row = t.draw.rows.at(-1).row
+    if (example && day > 1) {
+      const d = quartet[3]
+      const match = row.tables.find((table) => table.seeds.includes(d))
+      if (match) {
+        const pos = match.seeds.indexOf(d)
+        const opponent = match.seeds[1 - pos]
+        example[mode].laterMatchesForD.push({
+          day,
+          stage,
+          game,
+          opponent: t.members[opponent - 1].name,
+          score: [match.score[pos], match.score[1 - pos]],
+          pieces: t.members[d - 1].pieces,
+          qualifyingPlace:
+            stage === 'heat' && row.advanced.length ? row.advanced.indexOf(d) + 1 || null : undefined,
+        })
+      }
+    }
     if (stage === 'heat' && day === 1) {
       const pieces = quartet.map((n) => t.members[n - 1].pieces)
       assert.deepEqual(pieces, scores[mode])
@@ -126,7 +173,7 @@ try {
     const rows = cases.map((_, m) => run(k, m))
     for (let i = 0; i < 4; i++)
       for (const key of metrics)
-        for (let m = 0; m < 4; m++) {
+        for (let m = 0; m < cases.length; m++) {
           const value = rows[m][i][key]
           assert([0, 1].includes(value))
           const row = sums[m][i]
@@ -156,6 +203,7 @@ console.log(
     scores,
     sums,
     pairs,
+    example,
     tables,
     cpuUs: cpu() - started,
     hash: digest.digest('hex'),

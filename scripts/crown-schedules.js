@@ -220,14 +220,10 @@ function verifySignals() {
     for (const [line, result] of expected.entries()) {
       const state = start('crown', ['A', 'B', 'C', 'D'])
       state.pots = rail.map((slot) => prizes[slot])
-      const mode = Math.min(3, line)
-      for (const slot of rail) {
+      const mode = line === 4 ? 0b1011 : line
+      for (let round = 0; round < 7; round++) {
         for (const i of [0, 1, 2, 3]) {
-          const prior = state.recalled || []
-          const answer = i === 3 && line === 4 && prior[0]?.[0] === 4 && prior[0][1] === 6
-          const bid = answer
-            ? '2176453'[slot]
-            : signal(view(state, i), prior, i, Boolean(mode & (1 << i)), 0)
+          const bid = signal(view(state, i), state.recalled || [], i, Boolean(mode & (1 << i)), 0, 1)
           assert(play(state, i, bid))
         }
       }

@@ -1,0 +1,653 @@
+{
+  "date": "2026-12-13",
+  "runtime": "Linux / Node 24.22.3",
+  "residentRevision": "1072cd5f83d954dbe3297529fa0af3d2b34f1ab5",
+  "study": {
+    "seed": 4420001,
+    "count": 1200,
+    "edition": 2,
+    "cases": [
+      "both",
+      "answer"
+    ],
+    "scores": [
+      [
+        4,
+        6,
+        1,
+        1
+      ],
+      [
+        1,
+        6,
+        1,
+        4
+      ]
+    ],
+    "sums": [
+      [
+        {
+          "bye": 404,
+          "survive": 832,
+          "semi": 432,
+          "final": 223,
+          "winner": 110
+        },
+        {
+          "bye": 713,
+          "survive": 983,
+          "semi": 630,
+          "final": 288,
+          "winner": 144
+        },
+        {
+          "bye": 273,
+          "survive": 680,
+          "semi": 266,
+          "final": 130,
+          "winner": 60
+        },
+        {
+          "bye": 273,
+          "survive": 696,
+          "semi": 293,
+          "final": 148,
+          "winner": 66
+        }
+      ],
+      [
+        {
+          "bye": 286,
+          "survive": 692,
+          "semi": 291,
+          "final": 139,
+          "winner": 64
+        },
+        {
+          "bye": 724,
+          "survive": 987,
+          "semi": 630,
+          "final": 327,
+          "winner": 164
+        },
+        {
+          "bye": 271,
+          "survive": 651,
+          "semi": 268,
+          "final": 136,
+          "winner": 57
+        },
+        {
+          "bye": 394,
+          "survive": 857,
+          "semi": 454,
+          "final": 234,
+          "winner": 128
+        }
+      ]
+    ],
+    "pairs": {
+      "answer vs both": [
+        {
+          "bye": {
+            "gain": 0,
+            "lost": 118
+          },
+          "survive": {
+            "gain": 132,
+            "lost": 272
+          },
+          "semi": {
+            "gain": 89,
+            "lost": 230
+          },
+          "final": {
+            "gain": 82,
+            "lost": 166
+          },
+          "winner": {
+            "gain": 47,
+            "lost": 93
+          }
+        },
+        {
+          "bye": {
+            "gain": 53,
+            "lost": 42
+          },
+          "survive": {
+            "gain": 81,
+            "lost": 77
+          },
+          "semi": {
+            "gain": 189,
+            "lost": 189
+          },
+          "final": {
+            "gain": 175,
+            "lost": 136
+          },
+          "winner": {
+            "gain": 110,
+            "lost": 90
+          }
+        },
+        {
+          "bye": {
+            "gain": 14,
+            "lost": 16
+          },
+          "survive": {
+            "gain": 127,
+            "lost": 156
+          },
+          "semi": {
+            "gain": 119,
+            "lost": 117
+          },
+          "final": {
+            "gain": 90,
+            "lost": 84
+          },
+          "winner": {
+            "gain": 46,
+            "lost": 49
+          }
+        },
+        {
+          "bye": {
+            "gain": 121,
+            "lost": 0
+          },
+          "survive": {
+            "gain": 276,
+            "lost": 115
+          },
+          "semi": {
+            "gain": 257,
+            "lost": 96
+          },
+          "final": {
+            "gain": 174,
+            "lost": 88
+          },
+          "winner": {
+            "gain": 112,
+            "lost": 50
+          }
+        }
+      ]
+    },
+    "tables": 80345,
+    "cpuUs": 47423743,
+    "hash": "213bd8bf36a5d17856d352a2605e9235a450150608de5aa4b6526bfb9690675a"
+  },
+  "selectedDraw": {
+    "seed": 4420612,
+    "count": 1,
+    "edition": 2,
+    "cases": [
+      "both",
+      "answer"
+    ],
+    "scores": [
+      [
+        4,
+        6,
+        1,
+        1
+      ],
+      [
+        1,
+        6,
+        1,
+        4
+      ]
+    ],
+    "sums": [
+      [
+        {
+          "bye": 1,
+          "survive": 1,
+          "semi": 1,
+          "final": 0,
+          "winner": 0
+        },
+        {
+          "bye": 0,
+          "survive": 0,
+          "semi": 0,
+          "final": 0,
+          "winner": 0
+        },
+        {
+          "bye": 1,
+          "survive": 1,
+          "semi": 0,
+          "final": 0,
+          "winner": 0
+        },
+        {
+          "bye": 1,
+          "survive": 1,
+          "semi": 0,
+          "final": 0,
+          "winner": 0
+        }
+      ],
+      [
+        {
+          "bye": 1,
+          "survive": 1,
+          "semi": 0,
+          "final": 0,
+          "winner": 0
+        },
+        {
+          "bye": 0,
+          "survive": 0,
+          "semi": 0,
+          "final": 0,
+          "winner": 0
+        },
+        {
+          "bye": 1,
+          "survive": 1,
+          "semi": 1,
+          "final": 1,
+          "winner": 0
+        },
+        {
+          "bye": 1,
+          "survive": 1,
+          "semi": 1,
+          "final": 1,
+          "winner": 1
+        }
+      ]
+    ],
+    "pairs": {
+      "answer vs both": [
+        {
+          "bye": {
+            "gain": 0,
+            "lost": 0
+          },
+          "survive": {
+            "gain": 0,
+            "lost": 0
+          },
+          "semi": {
+            "gain": 0,
+            "lost": 1
+          },
+          "final": {
+            "gain": 0,
+            "lost": 0
+          },
+          "winner": {
+            "gain": 0,
+            "lost": 0
+          }
+        },
+        {
+          "bye": {
+            "gain": 0,
+            "lost": 0
+          },
+          "survive": {
+            "gain": 0,
+            "lost": 0
+          },
+          "semi": {
+            "gain": 0,
+            "lost": 0
+          },
+          "final": {
+            "gain": 0,
+            "lost": 0
+          },
+          "winner": {
+            "gain": 0,
+            "lost": 0
+          }
+        },
+        {
+          "bye": {
+            "gain": 0,
+            "lost": 0
+          },
+          "survive": {
+            "gain": 0,
+            "lost": 0
+          },
+          "semi": {
+            "gain": 1,
+            "lost": 0
+          },
+          "final": {
+            "gain": 1,
+            "lost": 0
+          },
+          "winner": {
+            "gain": 0,
+            "lost": 0
+          }
+        },
+        {
+          "bye": {
+            "gain": 0,
+            "lost": 0
+          },
+          "survive": {
+            "gain": 0,
+            "lost": 0
+          },
+          "semi": {
+            "gain": 1,
+            "lost": 0
+          },
+          "final": {
+            "gain": 1,
+            "lost": 0
+          },
+          "winner": {
+            "gain": 1,
+            "lost": 0
+          }
+        }
+      ]
+    },
+    "example": [
+      {
+        "seeds": [
+          12,
+          10,
+          9,
+          11
+        ],
+        "names": [
+          "Sable",
+          "Mercer",
+          "Juno",
+          "Mara"
+        ],
+        "pots": [
+          3,
+          5,
+          -2,
+          -4,
+          2,
+          1,
+          4
+        ],
+        "reveals": [
+          [
+            4,
+            6,
+            3,
+            4
+          ],
+          [
+            7,
+            5,
+            7,
+            3
+          ],
+          [
+            2,
+            1,
+            2,
+            1
+          ],
+          [
+            1,
+            2,
+            1,
+            2
+          ],
+          [
+            3,
+            4,
+            6,
+            6
+          ],
+          [
+            6,
+            3,
+            5,
+            5
+          ],
+          [
+            5,
+            7,
+            4,
+            7
+          ]
+        ],
+        "points": [
+          1,
+          3,
+          0,
+          0
+        ],
+        "laterMatchesForD": [
+          {
+            "day": 2,
+            "stage": "heat",
+            "game": "claim",
+            "opponent": "Perrin",
+            "score": [
+              24,
+              17
+            ],
+            "pieces": 7
+          },
+          {
+            "day": 3,
+            "stage": "heat",
+            "game": "claim",
+            "opponent": "Mercer",
+            "score": [
+              21,
+              15
+            ],
+            "pieces": 13,
+            "qualifyingPlace": 4
+          },
+          {
+            "day": 4,
+            "stage": "heat",
+            "game": "bid",
+            "opponent": "Silas",
+            "score": [
+              9,
+              7
+            ],
+            "pieces": 19
+          },
+          {
+            "day": 5,
+            "stage": "heat",
+            "game": "bid",
+            "opponent": "Sable",
+            "score": [
+              9,
+              12
+            ],
+            "pieces": 19,
+            "qualifyingPlace": null
+          },
+          {
+            "day": 5,
+            "stage": "playoff",
+            "game": "hunt",
+            "opponent": "Edda",
+            "score": [
+              0,
+              1
+            ],
+            "pieces": 19
+          }
+        ]
+      },
+      {
+        "seeds": [
+          12,
+          10,
+          9,
+          11
+        ],
+        "names": [
+          "Sable",
+          "Mercer",
+          "Juno",
+          "Mara"
+        ],
+        "pots": [
+          3,
+          5,
+          -2,
+          -4,
+          2,
+          1,
+          4
+        ],
+        "reveals": [
+          [
+            4,
+            6,
+            3,
+            4
+          ],
+          [
+            7,
+            5,
+            7,
+            3
+          ],
+          [
+            2,
+            1,
+            2,
+            1
+          ],
+          [
+            1,
+            2,
+            1,
+            2
+          ],
+          [
+            3,
+            4,
+            6,
+            6
+          ],
+          [
+            6,
+            3,
+            5,
+            7
+          ],
+          [
+            5,
+            7,
+            4,
+            5
+          ]
+        ],
+        "points": [
+          0,
+          7,
+          0,
+          1
+        ],
+        "laterMatchesForD": [
+          {
+            "day": 2,
+            "stage": "heat",
+            "game": "claim",
+            "opponent": "Perrin",
+            "score": [
+              24,
+              17
+            ],
+            "pieces": 10
+          },
+          {
+            "day": 3,
+            "stage": "heat",
+            "game": "claim",
+            "opponent": "Mercer",
+            "score": [
+              21,
+              15
+            ],
+            "pieces": 16,
+            "qualifyingPlace": 1
+          },
+          {
+            "day": 4,
+            "stage": "heat",
+            "game": "bid",
+            "opponent": "Rook",
+            "score": [
+              10,
+              10
+            ],
+            "pieces": 16
+          },
+          {
+            "day": 5,
+            "stage": "heat",
+            "game": "bid",
+            "opponent": "Sable",
+            "score": [
+              7,
+              6
+            ],
+            "pieces": 20,
+            "qualifyingPlace": 2
+          },
+          {
+            "day": 5,
+            "stage": "semi",
+            "game": "doubt",
+            "opponent": "Iona",
+            "score": [
+              2,
+              0
+            ],
+            "pieces": 20
+          },
+          {
+            "day": 5,
+            "stage": "final",
+            "game": "claim",
+            "opponent": "Juno",
+            "score": [
+              24,
+              20
+            ],
+            "pieces": 20
+          },
+          {
+            "day": 5,
+            "stage": "final",
+            "game": "bid",
+            "opponent": "Juno",
+            "score": [
+              0,
+              0
+            ],
+            "pieces": 20
+          }
+        ]
+      }
+    ],
+    "tables": 66,
+    "cpuUs": 184467,
+    "hash": "5fd98f16ea645268043f9be242b527f33c45a256fac4301b0b468e2d942fa210"
+  }
+}
