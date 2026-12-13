@@ -103,6 +103,46 @@ test('Board tips respect turn order, masked ownership, board edges and stack hei
   ])
   assert.match(note(stack), /stack to 2/)
 })
+test('Bagh-Chal reviews a fifth capture only when the tiger commits to a destination', () => {
+  const moves = []
+  for (const from of [0, 2, 0, 2]) moves.push([0, 1], [1, from], [1, 2 - from])
+  moves.push([0, 1], [1, 4], [1, 'back'])
+  for (const [tiger, to, tip] of [
+    [4, 9, /tiger on A1.*jumping to C1.*won.*fifth/],
+    [0, 5, /jump to C1.*won.*fifth/],
+    [0, 2, /goat at B1.*fifth capture won/],
+  ]) {
+    const [goats, tigers] = record('goats', () => {}, [...moves, [1, tiger], [1, to]])
+    const last = tigers.events.length - 1
+    for (const i of [last - 3, last - 2, last - 1]) assert.equal(note(tigers, i), '')
+    assert.match(note(tigers, last), tip)
+    assert.equal(coach(goats, tigers.events[last], last), '')
+    if (tiger === 4) {
+      const before = tigers.events[last].before
+      before.legal = before.legal.filter((k) => k !== 'back')
+      assert.equal(note(tigers, last), '')
+    }
+  }
+})
+test('An unconnected diagonal cannot win Bagh-Chal', () => {
+  const [, tigers] = record(
+    'goats',
+    (s) => {
+      s.turn = 1
+      s.b[0] = -1
+      s.b[1] = 1
+      s.b[7] = 0
+      s.score = [1, 4]
+      s.reserve[0] = 15
+    },
+    [
+      [1, 4],
+      [1, 9],
+    ],
+  )
+  // B1, C2 and D3 line up, but B1 has no diagonal route.
+  assert.equal(note(tigers, 1), '')
+})
 test('Nonterminal maze endpoints, taking a goat, and full-set arithmetic use the actual phase', () => {
   const [tour] = record('tour', () => {}, [[0, 24]])
   assert.doesNotMatch(note(tour), /reached the goal/)

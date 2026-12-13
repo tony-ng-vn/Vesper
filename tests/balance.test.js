@@ -36,6 +36,20 @@ test('Bagh-Chal records public destinations only and takes a fifth goat immediat
     move(resumed, 2)
     assert.equal(resumed.winner, 1)
     assert.equal(resumed.score[1], 5)
+    // Earlier games kept the last selected tiger on the empty source.
+    for (const ended of [resumed, { ...resumed, from: 0 }]) {
+      for (const seat of [0, 1]) {
+        const last = view(ended, seat)
+        assert.equal(last.cells[0].text, '·')
+        assert.equal(last.cells[2].text, '♜')
+        assert.equal(
+          last.cells.some((c) => c.lit),
+          false,
+        )
+        assert.deepEqual(last.actions, [])
+        assert.equal(last.hint, 'Five goats captured')
+      }
+    }
   }
   assert.equal(JSON.stringify(s), snapshot)
 })

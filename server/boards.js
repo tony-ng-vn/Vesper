@@ -310,7 +310,7 @@ function mover(goat) {
       if (goat) for (let a of [0, 4, 20, 24]) s.b[a] = 1
     },
     view(s, i) {
-      let state = s.take
+      const state = s.take
         ? 'Remove an enemy'
         : s.reserve[i]
           ? 'Place from reserve (' + s.reserve[i] + ')'
@@ -321,7 +321,7 @@ function mover(goat) {
         decor = {}
       points.forEach((k, j) => {
         values[k] = s.b[j] < 0 ? '·' : (goat ? ['♙', '♜'] : tokens)[s.b[j]]
-        decor[k] = { lit: j === s.from }
+        decor[k] = { lit: !s.over && j === s.from }
       })
       let out = grid(
         goat ? 5 : 7,
@@ -336,7 +336,7 @@ function mover(goat) {
         // Return mutable copies of the static graph so a view cannot
         // mutate another caller's available lines.
         lines: connections.map((edge) => edge.slice()),
-        hint: (goat ? ['Goats ♙', 'Tigers ♜'][i] : tokens[i]) + ' · ' + state,
+        hint: s.over ? s.summary : (goat ? ['Goats ♙', 'Tigers ♜'][i] : tokens[i]) + ' · ' + state,
       }
     },
     move(s, i, id) {
@@ -363,17 +363,13 @@ function mover(goat) {
             s.b[(s.from + k) / 2] = -1
             s.score[1]++
             s.score[0]--
-            if (s.score[1] === 5) {
-              s.b[s.from] = -1
-              s.b[k] = 1
-              return finish(s, 1, 'Five goats captured')
-            }
           }
           s.b[s.from] = -1
           s.from = null
           s.quiet = captured ? 0 : s.quiet + 1
         }
         s.b[k] = i
+        if (goat && s.score[1] === 5) return finish(s, 1, 'Five goats captured')
         if (!goat && inMill(s, i, k) && s.score[1 - i]) {
           s.take = true
           return
