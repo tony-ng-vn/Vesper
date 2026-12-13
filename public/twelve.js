@@ -309,7 +309,7 @@ export function programme({
   // The only book behind a practice decision is a fixed synthetic season.
   // It never goes to the server or replaces a guest’s own saved chronicle.
   async function practice(ordinal) {
-    if (![0, 1, 2].includes(ordinal)) return
+    if (![0, 1, 2, 3].includes(ordinal)) return
     const request = ++attempt
     let current = sheet
     const owner = getState().me.id
@@ -323,9 +323,12 @@ export function programme({
           .map((b, i) =>
             pressed(esc(b.members.find((m) => m.seed === b.seed).name), 'twelveTry', i, ordinal),
           )
-          .join('') + pressed('Read a report', 'twelveTry', 2, ordinal)
-      if (ordinal === 2) {
-        const { exercise } = await import('./report-hand.js')
+          .join('') +
+        pressed('Read a report', 'twelveTry', 2, ordinal) +
+        pressed('Juno’s bid', 'twelveTry', 3, ordinal)
+      if (ordinal === 2 || ordinal === 3) {
+        const { exercise } =
+          ordinal === 2 ? await import('./report-hand.js') : await import('./juno-bid.js')
         if (!stillHere()) return
         return exercise({
           button,
@@ -351,7 +354,9 @@ export function programme({
             sheet.choose = (value) => {
               if (stillHere()) return choose(value)
             }
-            sheet.page.querySelector('[data-report-result]')?.focus({ preventScroll: true })
+            sheet.page
+              .querySelector('[data-report-result], [data-bid-result]')
+              ?.focus({ preventScroll: true })
           },
         })
       }
