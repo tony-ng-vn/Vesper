@@ -311,7 +311,7 @@ A secret sequence contains 1–5 once each. Build a guess by choosing digits. Ea
 
 Duel · Arithmetic · `formula`
 
-You each get five digits and a target. Pick a digit, then operations and unused digits. Calculate strictly left to right. You may bank after three digits. Closest to the target wins a point, ties score nothing. Play three rounds.
+Start with three private digits. Both players see a target and two pairs. Claim one pair in secret. Different choices give each player their pair. If both choose the same pair, neither gets extra digits. Take turns building a total from left to right. Use each tile at most once. Bank after at least three digits or use them all. Closest to the target earns one point. Fewer digits break ties. A full tie scores nothing. Most points after three rounds wins.
 
 ### The Oracle
 

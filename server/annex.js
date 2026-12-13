@@ -1,4 +1,5 @@
 import { cellName, oracleTests } from '../public/patterns.js'
+import { formulaRank } from '../public/formula-pairs.js'
 import { starEnds } from '../public/stars.js'
 import { starDeals } from './star-deals.js'
 // Additional rooms use the same server-authoritative contract as the central arena.
@@ -66,24 +67,64 @@ register(
   'formula',
   'Golden Mean',
   'Arithmetic',
-  'You each get five digits and a target. Pick a digit, then operations and unused digits. Calculate strictly left to right. You may bank after three digits. Closest to the target wins a point, ties score nothing. Play three rounds.',
+  'Start with three private digits. Both players see a target and two pairs. Claim one pair in secret. Different choices give each player their pair. If both choose the same pair, neither gets extra digits. Take turns building a total from left to right. Use each tile at most once. Bank after at least three digits or use them all. Closest to the target earns one point. Fewer digits break ties. A full tie scores nothing. Most points after three rounds wins.',
   {
     setup(s) {
       s.target = 10 + dice(37)
-      s.h = seq(2, () => seq(5, () => dice(9)))
+      // A saved five-digit game predates the offers. Keep its original
+      // dealing and scoring even when setup runs between later rounds.
+      if (!s.h || s.offers) {
+        const a = dice(9),
+          b = dice(8)
+        s.offers = [a, b >= a ? b + 1 : b].sort((x, y) => x - y)
+        s.turn = -1
+        s.size = 3
+      }
+      s.h = seq(2, () => seq(s.size || 5, () => dice(9)))
       s.val = [null, null]
       s.op = ''
-      s.used = []
+    },
+    resolve(s, moves) {
+      const pair = moves.map((id) => Number(id.at(-1)))
+      s.turn = 0
+      if (pair[0] === pair[1]) {
+        note(s, 'Both claimed ' + pair[0] + ' & ' + pair[0] + '  ·  No extra digits')
+        return
+      }
+      s.size = 5
+      for (const [i, d] of pair.entries()) s.h[i].push(d, d)
+      note(s, 'Pairs split  ·  ' + pair.map((d) => d + ' & ' + d).join(' versus '))
     },
     view(s, i) {
-      let a = s.h[i],
-        choosing = i === s.turn && a.length !== 5 && !s.op
+      const hand = s.h[i]
+      const strip = hand.map((v) => ({ text: v }))
+      const target = 'Target ' + s.target + '  ·  '
+      if (s.turn === -1)
+        return {
+          of: 3,
+          hint: target + 'Pairs',
+          strip,
+          actions: s.offers.map((d) => act('pair' + d, d + ' & ' + d)),
+        }
+      const used = (s.size || 5) - hand.length
+      const choosing = i === s.turn && used > 0 && !s.op
       return {
-        hint: 'Target ' + s.target + '  ·  Total ' + (s.val[i] ?? '—') + ' ' + s.op,
-        strip: a.map((v) => ({ text: v })),
+        ...(s.offers
+          ? { of: 3 }
+          : {
+              previousRules:
+                'You each get five digits and a target. Pick a digit, then operations and unused digits. Calculate strictly left to right. You may bank after three digits. Closest to the target wins a point, ties score nothing. Play three rounds.',
+            }),
+        hint:
+          target +
+          'Total ' +
+          (s.val[i] ?? '—') +
+          (i === s.turn && s.op ? ' ' + s.op : '') +
+          (s.offers ? '  ·  ' + used + ' of ' + s.size : ''),
+        strip,
         actions: choosing
-          ? [...['+', '−', '×'].map((v) => act(v, v)), ...(a.length <= 2 ? [act('bank', 'Bank')] : [])]
-          : a.map((v, k) => act(k, v)),
+          ? [...['+', '−', '×'].map((v) => act(v, v)), ...(used >= 3 ? [act('bank', 'Bank')] : [])]
+          : hand.map((v, k) => act(k, v)),
       }
     },
     move(s, i, id) {
@@ -101,9 +142,22 @@ register(
         s.turn = 1
         return
       }
-      let [a, b] = s.val.map((v) => Math.abs(s.target - v))
+      const used = s.h.map((hand) => (s.size || 5) - hand.length)
+      const [a, b] = s.val.map((v, j) => formulaRank(s.target, v, s.offers ? used[j] : 3))
       if (a !== b) s.score[+(a > b)]++
-      note(s, 'Target ' + s.target + '  ·  ' + s.val.join(' versus '))
+      const totals = s.val.map((value, j) => (s.offers ? value + ' in ' + used[j] : value))
+      note(
+        s,
+        'Target ' +
+          s.target +
+          '  ·  ' +
+          totals.join(' versus ') +
+          (s.offers && a === b
+            ? '  ·  Tie'
+            : s.offers && Math.floor(a / 3) === Math.floor(b / 3)
+              ? '  ·  Fewer digits'
+              : ''),
+      )
       if (s.round === 3) finish(s)
       else {
         s.turn = 0

@@ -405,12 +405,12 @@ export const films = {
     '175   •   Check both columns',
   ],
   formula: [
-    'Build the target from left to right',
-    'G20:TARGET 2 3 4',
-    '2 + 3 T5 × 4',
-    'Start with two plus three',
-    '5 × 4 G20:BANK',
-    'Use at least three digits',
+    'Choose one pair in secret',
+    'G20:TARGET T2 T3:YOURS T4 B5 B5 W8 W8',
+    'R8 R8 T2 + T3 G5:TOTAL',
+    'Both picked the eights   •   Neither gets them',
+    'T5 × T4 G20:TOTAL',
+    'Same distance?   Fewer digits win',
   ],
   oracle: [
     'Narrow the range',

@@ -466,11 +466,12 @@ test('practice offers each turn order or named role only when the opening change
     const alternating = !g.solo && !g.coop && start(g.id).turn === 0
     assert.equal(
       !!practiceRoles(g.id),
-      alternating || g.id === 'veil' || g.id === 'constellation',
+      alternating || ['veil', 'constellation', 'formula'].includes(g.id),
       g.id,
     )
   }
   assert.deepEqual(practiceRoles('constellation').slice(1), ['Suns', 'Moons'])
+  assert.deepEqual(practiceRoles('formula'), ['Build order', 'First', 'Second'])
   assert.deepEqual(practiceRoles('goats').slice(1), ['Goats', 'Tigers'])
   assert.deepEqual(practiceRoles('claim').slice(1), ['Witness', 'Challenger'])
   assert.deepEqual(practiceRoles('veil').slice(1), ['Keeper', 'Spy'])
@@ -574,6 +575,47 @@ test('a guest can answer a resident opening, keep the seat on reconnect and retu
   assert.equal(a.state.match.names[1], 'Mara')
   a.send('resign')
   assert.deepEqual(a.state.me.history.bot0, { played: 2, wins: 1, last: 'hunt' })
+})
+
+test('Claim together then build second in all three rounds of Golden Mean', (t) => {
+  const { connect, db, advance, h } = run(t)
+  t.mock.method(Math, 'random', () => 0.51)
+  let a = connect()
+  takeSeat(a, 'formula', 'practice', 'expert', 1)
+  const { key, seat, turn, play } = a.state.match
+  assert.deepEqual([seat, turn, play], [1, -1, true])
+  const first = a.state.match.actions[0].id
+  a.act(first)
+  a.disconnect()
+  a = a.reconnect()
+  assert.equal(a.state.match.sealed, first)
+  assert.equal(a.state.match.play, false)
+  let steps = 0
+  while (!a.state.match.over) {
+    assert(++steps <= 80)
+    const m = a.state.match
+    if (!m.play) {
+      if (m.turn === 0) assert.doesNotMatch(m.hint, /[+−×]/)
+      advance(1000)
+      continue
+    }
+    if (m.turn === -1) {
+      const previous = structuredClone(m.actions)
+      advance(1000)
+      assert.equal(a.state.match.rev, m.rev)
+      assert.equal(a.state.match.sealed, undefined)
+      assert.deepEqual(a.state.match.actions, previous)
+      assert.ok(db.matches[key].s.pending[0])
+    }
+    a.act((m.actions.find((a) => a.id === 'bank') || m.actions[0]).id)
+  }
+  const review = playerRecord(h.completed[0], a.user)
+  assert.equal(review.seat, 1)
+  assert.ok(review.events.every((e) => e.seat === 1))
+  assert.deepEqual(
+    review.events.filter((e) => e.before.turn === -1).map((e) => e.round),
+    [1, 2, 3],
+  )
 })
 
 test('the Spy sees the public bot claim, never the true seal, even across a cold save', (t) => {

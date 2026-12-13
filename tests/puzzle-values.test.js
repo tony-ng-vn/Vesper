@@ -13,6 +13,8 @@ import { coach } from '../public/coach.js'
 test('Three to five ordered digit expressions agree with live Golden Mean play', () => {
   for (const seed of [11, 23, 37, 41, 73]) {
     const s = seeded(seed, () => start('formula'))
+    assert(play(s, 0, 'pair' + s.offers[0]))
+    assert(play(s, 1, 'pair' + s.offers[1]))
     // A terminal comparison preserves both banked totals.
     s.round = 3
     for (let i = 0; i < 2; i++) {

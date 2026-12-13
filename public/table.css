@@ -2881,6 +2881,32 @@ body:not(.still):has(#modal .regalia:not(.from-chair)) #view {
     0 5px 8px #12060196,
     inset 0 1px #ffdbc455;
 }
+.inlaid[data-game='formula'] .formula-private {
+  font-size: 14px;
+  color: #f4d6a8;
+}
+#modal .inlaid[data-game='formula'] .operators .move.bank {
+  min-height: 44px;
+}
+#modal .inlaid[data-game='formula'] .hand.formula-offers .move {
+  display: inline-flex;
+  gap: 4px;
+  padding: 5px 7px;
+  border-radius: 10px;
+  min-height: 52px;
+}
+.inlaid[data-game='formula'] .formula-offers .move span {
+  display: grid;
+  place-items: center;
+  width: clamp(30px, min(11vw, 6.5dvh), 58px);
+  aspect-ratio: 0.76;
+  background: #f8e3bd url(/materials/ivory-card.webp) 39.158788% 43% / 104.125% 104% no-repeat;
+  color: #3c1b0d;
+  border-radius: 6%;
+  text-shadow: none;
+  box-shadow: 0 2px #8b673e;
+  font: 600 clamp(22px, min(6vw, 4dvh), 34px)/1 VesperSerif, serif;
+}
 .inlaid[data-game='formula'] .hand.digits .move {
   min-width: 0;
   display: grid;

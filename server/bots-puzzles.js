@@ -1,3 +1,5 @@
+import { pairOffer } from '../public/formula-pairs.js'
+import { claimPair } from './formula-strategy.js'
 import { twinRisk } from '../public/twins.js'
 import { lanternPlan } from '../public/lantern.js'
 import { formulaPlan, lightPlan } from '../public/deduction.js'
@@ -193,12 +195,18 @@ export function puzzle(v, ctx) {
       })
       return 'q' + choose(available)
     }
-    case 'formula':
+    case 'formula': {
+      const offer = pairOffer(
+        v.hint,
+        v.actions.map((a) => a.id),
+      )
+      if (offer) return claimPair(v, offer, ctx.expert)
       return formulaPlan(
         v.hint,
         v.strip.map((c) => +c.text),
         ctx.expert,
       )
+    }
     case 'cipher':
     case 'lock':
     case 'order':
