@@ -5,7 +5,19 @@ import { formulaRank } from '../public/formula-pairs.js'
 import { starEnds } from '../public/stars.js'
 import { starDeals } from './star-deals.js'
 // Additional rooms use the same server-authoritative contract as the central arena.
-import { register, seq, pick, shuffle, dice, act, sum, grid, finish, note } from './engine.js'
+import {
+  register,
+  seq,
+  pick,
+  shuffle,
+  dice,
+  act,
+  sum,
+  grid,
+  finish,
+  note,
+  seatLabel,
+} from './engine.js'
 const arr = (n) => seq(n, (i) => i + 1)
 const cardinal = (k, n) =>
   [k - n, k + 1, k + n, k - 1].filter((j) => j >= 0 && j < n * n && Math.abs((k % n) - (j % n)) <= 1)
@@ -356,9 +368,9 @@ register(
           s,
           cellName(at[0], 5) +
             '  ·  ' +
-            (shown[0] === shown[1] ? 'Both +' + gain[0] : s.names[win] + ' takes ' + gain[win]),
+            (shown[0] === shown[1] ? 'Both +' + gain[0] : seatLabel(win) + ' takes ' + gain[win]),
         )
-      } else note(s, s.names.map((name, j) => name + ' +' + gain[j]).join('  ·  '))
+      } else note(s, gain.map((value, j) => seatLabel(j) + ' +' + value).join('  ·  '))
       if (s.round === 8) finish(s)
       else s.round++
     },
@@ -443,7 +455,7 @@ register(
         const lot = 'RBY'[j] + v + '   ·   '
         const result = tied
           ? 'Split ' + v / 2 + ' each for ' + price
-          : s.names[w] + ' won ' + m[w] + '–' + m[1 - w] + ' for ' + price
+          : seatLabel(w) + ' won ' + m[w] + '–' + m[1 - w] + ' for ' + price
         note(s, lot + result + (price === 1 ? ' coin' : ' coins'))
       } else note(s, 'Bids   ' + m.join('  ·  '))
       if (s.round === 6) finish(s)

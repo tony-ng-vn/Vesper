@@ -4,7 +4,7 @@ import { seatResult } from '../public/scoring.js'
 // Authoritative decisions only. Never serialize the engine, its random deck,
 // or a second player's information set into an observation.
 import { randomUUID } from 'node:crypto'
-import { games, play, playBot } from './games.js'
+import { games, play, playBot, reviewNote } from './games.js'
 
 export function beginRecord(match, users) {
   return {
@@ -71,12 +71,6 @@ function observe(v) {
   }
   return observation
 }
-function anonymize(text, names) {
-  if (!text) return
-  const namesByLength = names.map((n, i) => [n, i]).sort((a, b) => b[0].length - a[0].length)
-  for (const [name, i] of namesByLength) if (name) text = text.replaceAll(name, 'Seat ' + (i + 1))
-  return text
-}
 export function control(m, seat, action) {
   const { started, events } = m.record
   events.push({
@@ -97,10 +91,9 @@ export function recordBotMove(m, seat, source = 'bot') {
 function recordAction(m, seat, source, requested) {
   const { s, record } = m
   if (!record) return false
-  let before, prior, priorCount, answer, id, label
+  let before, priorCount, answer, id, label
   function capture(v, choice) {
     before = observe(v)
-    prior = v.log[0]
     priorCount = v.log.length
     answer = s.q ? s.answer : undefined
     id = choice.id
@@ -127,17 +120,17 @@ function recordAction(m, seat, source, requested) {
     // pending choice is visible to any earlier decision in this batch.
     // The Oracle's questions and replies are private to the asking seat.
     // Do not copy either player's raw notebook into the other's review.
-    const clues = clueGames.has(s.id)
-    const log = s.id === 'oracle' ? s.notes[seat] : s.log
-    const changed =
-      log.length !== priorCount ||
-      log[0] !== prior ||
-      (clues && s.id !== 'oracle' && (s.round !== before.round || s.over))
+    const privateLog = s.id === 'oracle' && s.notes[seat]
+    const notice = privateLog
+      ? privateLog.length > priorCount
+        ? privateLog[0]
+        : undefined
+      : reviewNote(s, before.rev)
     const effect = {
       score: [...s.score],
       ...(s.ruling?.round === before.round ? { ruling: structuredClone(s.ruling) } : {}),
       answer,
-      note: changed ? (clues ? log[0] : anonymize(log[0], s.names)) : undefined,
+      note: notice,
       reveal:
         s.id === 'crown'
           ? { ...structuredClone(s.reveal), ash: s.pots[s.reveal.round - 1] < 0 }

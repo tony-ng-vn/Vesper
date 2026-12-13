@@ -54,8 +54,18 @@ export function finish(s, winner = leader(s.score), text = '') {
   s.winner = winner
   s.summary = text || s.score.join(' – ')
 }
+// Rules refer to seats. Only the live log substitutes player names, once.
+// Keep the exact notice for this revision outside the saved state. Two
+// consecutive resolutions may print the same text once the log is full.
+const latest = new WeakMap()
+export const seatLabel = (i) => 'Seat ' + (i + 1)
+export function reviewNote(s, rev) {
+  const line = latest.get(s)
+  if (line && line.rev === rev) return line.text
+}
 export function note(s, text) {
-  s.log.unshift(text)
+  latest.set(s, { rev: s.rev, text })
+  s.log.unshift(text.replace(/\bSeat (\d+)\b/g, (label, seat) => s.names[seat - 1] ?? label))
   s.log.length = Math.min(6, s.log.length)
 }
 export const active = (s, i) =>

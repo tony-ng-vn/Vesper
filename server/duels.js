@@ -13,8 +13,9 @@ import {
   matchPoint,
   finish,
   note,
+  seatLabel,
 } from './engine.js'
-const versus = (s, x) => x.map((a, i) => s.names[i] + ' ' + a).join('  ·  ')
+const versus = (x) => x.map((a, i) => seatLabel(i) + ' ' + a).join('  ·  ')
 // Only facts already disclosed at the reveal. Never save the incoming
 // commitment list wholesale: a prediction or discard can remain private.
 function ruling(s, shown, facts) {
@@ -99,7 +100,7 @@ sealed(
       s.awards[s.round] = w
       s.reveal = { round: s.round, ranks: m, winner: w, points: Math.abs(p) }
       matchPoint(s, w, Math.abs(p))
-      return versus(s, m) + '   /   ' + (w < 0 ? 'Tie' : s.names[w] + ' +' + Math.abs(p))
+      return versus(m) + '   /   ' + (w < 0 ? 'Tie' : seatLabel(w) + ' +' + Math.abs(p))
     },
   },
   { style: 'crown' },
@@ -122,7 +123,7 @@ sealed(
       let small = Math.abs(m[0] - m[1]) === 1
       highest(s, small ? [...m].reverse() : m, small ? 3 : 2)
       ruling(s, m, { consecutive: small })
-      return versus(s, m)
+      return versus(m)
     },
   },
 )
@@ -154,7 +155,7 @@ sealed(
         else if ((m[1 - i] % 2 === 1) === v > s.dealer) s.score[1 - i] += 2
       })
       ruling(s, a, { dealer: s.dealer })
-      return versus(s, a) + ' against ' + s.dealer
+      return versus(a) + ' against ' + s.dealer
     },
   },
 )
@@ -251,7 +252,7 @@ for (let [id, title, rules, n] of [
         } else s.score[w] += p
       }
       ruling(s, m, sale)
-      return versus(s, m) + (w < 0 ? '  /  Tie' : '  /  ' + s.names[w] + ' wins')
+      return versus(m) + (w < 0 ? '  /  Tie' : '  /  ' + seatLabel(w) + ' wins')
     },
   })
 }
@@ -268,10 +269,7 @@ sealed(
     result(s, m) {
       s.history = m
       m.forEach((v, i) => (s.score[i] += v ? (m[1 - i] ? 1 : 5) : m[1 - i] ? 0 : 3))
-      return versus(
-        s,
-        m.map((v) => (v ? 'betrayed' : 'shared')),
-      )
+      return versus(m.map((v) => (v ? 'betrayed' : 'shared')))
     },
   },
 )
@@ -309,14 +307,7 @@ sealed(
       else s.score[1 - i]++
       if (m[0] === m[1]) s.score[1 - i]++
       ruling(s, m, { spy: i, seal: s.seal })
-      return (
-        seals[s.seal] +
-        '  ·  ' +
-        versus(
-          s,
-          m.map((v) => seals[v]),
-        )
-      )
+      return seals[s.seal] + '  ·  ' + versus(m.map((v) => seals[v]))
     },
   },
 )
@@ -342,7 +333,7 @@ sealed(
       let w = bid(...(over ? [...m].reverse() : m))
       if (w >= 0) s.score[w] += m[w]
       ruling(s, m, { limit: s.limit, over })
-      return versus(s, m) + '   /   Limit ' + s.limit
+      return versus(m) + '   /   Limit ' + s.limit
     },
   },
 )
@@ -405,10 +396,7 @@ sealed(
         s,
         a.map((d) => trio(d)),
       )
-      return versus(
-        s,
-        a.map((d) => d.join('·')),
-      )
+      return versus(a.map((d) => d.join('·')))
     },
   },
 )
@@ -459,10 +447,7 @@ for (let id of ['river', 'memory'])
           hands.map((h) => poker([...h, ...flop])),
         )
         ruling(s, hands, { flop })
-        return versus(
-          s,
-          hands.map((h) => h.map(card).join(' ')),
-        )
+        return versus(hands.map((h) => h.map(card).join(' ')))
       },
     },
   )
@@ -524,7 +509,7 @@ for (let id of ['twenty', 'draw', 'race', 'risk']) {
           if (!bust && !(blackjack && s.pot === 21)) return
         }
         if (!bust) s.score[i] += s.pot
-        note(s, s.names[i] + (bust ? ' lost the turn on ' + s.rolls.at(-1) : ' banked ' + s.pot))
+        note(s, seatLabel(i) + (bust ? ' lost the turn on ' + s.rolls.at(-1) : ' banked ' + s.pot))
         this.setup(s)
         s.turn = 1 - i
         if (
@@ -589,7 +574,7 @@ for (let id of ['claim', 'doubt'])
           'Revealed ' +
             (id === 'doubt' ? s.h.map((a) => a.join(' ')).join(' / ') : actual) +
             '  ·  ' +
-            s.names[w] +
+            seatLabel(w) +
             ' scores',
         )
         if (id === 'claim' ? s.round === 6 : s.score[w] === 2) finish(s)

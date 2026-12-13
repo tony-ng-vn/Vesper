@@ -1,6 +1,6 @@
 import { harvestAgain, pitAt, sowSeeds } from '../public/granary.js'
 import { cellName, lineTotals } from '../public/patterns.js'
-import { seq, dice, register, act, shuffle, pick, sum, note, grid, finish } from './engine.js'
+import { seq, dice, register, act, shuffle, pick, sum, note, grid, finish, seatLabel } from './engine.js'
 const symbols = ['♠', '◆', '♣', '★', '☀', '☽', '✚', '▲']
 const set = (n, f) => seq(n, () => f())
 function question(id, title, genre, rules, generator) {
@@ -450,7 +450,7 @@ register(
         if (sum(s.b) === 0 || s.round++ === 12) finish(s)
         return
       }
-      const picked = s.names[i] + ' took ' + gain
+      const picked = seatLabel(i) + ' took ' + gain
       if (!sum(s.b) || (s.round === 6 && s.harvestPick === 2)) {
         note(s, picked)
         return finish(s)
@@ -460,12 +460,12 @@ register(
       s.turn = s.harvestAgain ? i : 1 - i
       if (s.harvestPick === 1) {
         s.harvestPick = 2
-        note(s, picked + '  ·  ' + s.names[s.turn] + ' replies')
+        note(s, picked + '  ·  ' + seatLabel(s.turn) + ' replies')
       } else {
         s.harvestPick = 1
         s.round++
         const why = lead ? ' trails and opens' : ' opens on a tie'
-        note(s, picked + '  ·  ' + s.names[s.turn] + why)
+        note(s, picked + '  ·  ' + seatLabel(s.turn) + why)
       }
     },
   },
