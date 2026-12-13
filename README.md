@@ -1,4 +1,4 @@
-# Vesper 2.4
+# Vesper 2.5
 
 A walkable house of strategy. Start at the clock in the Grand Arena, spend seven cards in **Crown & Ash**, then decide whether to join a survival season or look for the passage under the prison. Vesper is an independent game. The architecture, sigils, residents, teaching diagrams and lesson scripts are original. The material library uses CC0 surface scans. The films use synthetic narration.
 
@@ -7,6 +7,17 @@ A walkable house of strategy. Start at the clock in the Grand Arena, spend seven
 [Inspect renderer measurements](docs/Benchmarks.html) · [Compare the old and new tables and tour the house](docs/House.html) · [See the new art direction](docs/VISUAL_DIRECTION.md) · [How the assets were made](docs/STUDIO.md) · [Read the test report](docs/STATUS.md)
 
 [Turn the crown, chair, candle, mask and watch in the model viewer](docs/Atelier.html)
+
+## A decision you can play
+
+Take the seat at the clock, choose **The Twelve**, then **Try a season decision → Crown**. You have a 5 and a 7. Only Sol has scored. Do you spend the 7 for one point now or keep it for four?
+
+Play either card. **Where three pieces led** follows the choice into a simulated season where the opening result changed a later opponent. Try **Sol’s 7** to see why your original plan can fail. Return to the invitation and choose **Play with 11 bots** for a full season. You can follow the remaining tables after elimination and review your own moves.
+
+* [The Twelve, from invitation to championship](docs/TWELVE.md)
+* [Choose a table and a decision worth reviewing](docs/STUDY.md)
+* [A partnership, a public signal and a counterplay](docs/CROWN-COALITION.md)
+* [Reproduce the match and walking checks](docs/RECHECK.md)
 
 ## A first evening
 
@@ -30,13 +41,15 @@ The nearby action shows the table name and required player count. Use the illust
 
 [Deploying and maintaining the Vercel build](docs/VERCEL.md)
 
-Use Node.js 24 and a current browser. Hardware-accelerated WebGL 2 is recommended for the 3D house. The downloadable archive includes the runtime dependencies. Extract it, open a terminal in the folder containing this file and run
+Use Node.js 24 and a current browser. Hardware-accelerated WebGL 2 is recommended for the 3D house. The Play archive includes runtime dependencies. Extract it and open a terminal in the folder containing this file. For a Git checkout or the source archive, install dependencies with `npm ci` first.
 
 ```sh
 npm start
 ```
 
-Visit [http://localhost:3000](http://localhost:3000). The browser needs the running server. If working from a source-only copy, run `npm ci` first. The server binds to all interfaces. Use `PORT` to select another port. A cloud preview is private to the owner. To invite friends, run the server on a trusted network they can reach and share its LAN address. A table code is only useful on the same server. Avoid exposing this development server to the public internet.
+With a full install, use `npm run start:packed` for the smaller browser downloads. Restart a packed host after editing the client. The regular `npm start` serves the source modules directly. Vercel packs its assets at build time.
+
+Visit [http://localhost:3000](http://localhost:3000). The browser needs the running server. The server binds to all interfaces. Use `PORT` to select another port. A cloud preview is private to the owner. To invite friends, run the server on a trusted network they can reach and share its LAN address. A table code is only useful on the same server. Avoid exposing this development server to the public internet.
 
 ## First visit
 
@@ -88,6 +101,7 @@ Visit [http://localhost:3000](http://localhost:3000). The browser needs the runn
 * [Source research and differences for all three seasons](docs/RESEARCH.md)
 * [Architecture, persistence and adding a game](docs/ARCHITECTURE.md)
 * [Tests, validation record and open issues](docs/STATUS.md)
+* [Server and browser benchmarks](bench/README.md) · [100 guest storage tests](docs/STORAGE-PROFILE.md)
 
 Local play defaults to SQLite on disk. Existing JSON saves migrate on first use. For Vercel, configure a private PostgreSQL database with `DATABASE_URL` to share games across servers. A temporary preview can recover individual browser progress. See [storage and recovery](docs/VERCEL.md) before inviting a group.
 
