@@ -698,6 +698,11 @@
   padding: clamp(5px, 0.83dvh, 9px) 6px;
   border-bottom: 1px solid #ffe7b71a;
 }
+@media (max-height: 624px) {
+  .xii-ranks :is(th, td) {
+    padding-block: 3px;
+  }
+}
 .xii-ranks :is(th, td):nth-child(n + 3) {
   text-align: right;
   white-space: nowrap;
@@ -711,6 +716,7 @@
 }
 .xii-ranks td:first-child {
   color: var(--x-muted);
+  white-space: nowrap;
   width: 8%;
 }
 .xii-ranks td:nth-child(2) {
@@ -1494,6 +1500,12 @@
   .xr-hand,
   .xr-note {
     margin-block: 6px;
+  }
+  .xr-hand {
+    width: min(100%, 216px);
+  }
+  .xr-hand button {
+    aspect-ratio: 1;
   }
   .xr-note b {
     font-size: 16px;

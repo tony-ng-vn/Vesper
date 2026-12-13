@@ -7,7 +7,7 @@ export const offer = '1263457'
 export const join = '2134675'
 export const keep = '2137645'
 
-export function signal(v, prior, role, changed, seatA) {
+export function signal(v, prior, role, changed, seatA, seatB) {
   let schedule = base[role]
   if (changed && role === 0) schedule = offer
   if (changed && role === 1) {
@@ -15,5 +15,8 @@ export function signal(v, prior, role, changed, seatA) {
     // exposed card. Every bid remains a function of public information.
     schedule = prior[0]?.[seatA] === 4 ? join : keep
   }
+  // D keeps the original opening. Switch only after A and B have
+  // publicly shown the two ranks in the joint plan.
+  if (changed && role === 3 && prior[0]?.[seatA] === 4 && prior[0][seatB] === 6) schedule = '2176453'
   return schedule[prizeOrder(v.strip)[v.round - 1]]
 }

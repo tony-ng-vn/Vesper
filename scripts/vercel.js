@@ -1,4 +1,5 @@
 import { buildWire } from './asset-wire.js'
+import { browserFiles } from './browser-build.js'
 import { createHash, randomBytes } from 'node:crypto'
 import {
   readdirSync,
@@ -128,6 +129,9 @@ function assemble() {
 
 try {
   assemble()
+  const { files, modules } = await browserFiles(output)
+  for (const name of modules) rmSync(join(output, name))
+  for (const [name, bytes] of files) writeFileSync(join(output, name), bytes)
   writeFileSync(join(stage, 'marker'), fingerprint(output))
   // Each function instance of a preview must use the same secret.
   // This module belongs to the private Node bundle only, never dist/.

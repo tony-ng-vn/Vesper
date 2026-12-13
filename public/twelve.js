@@ -350,7 +350,19 @@ export function programme({
             sheet.choose = (value) => {
               if (stillHere()) return choose(value)
             }
-            sheet.page
+            // Opening the last example on a phone can leave all of its
+            // contents behind the fixed footer. Scroll only the reading pane.
+            const page = sheet.page
+            for (const fold of page.querySelectorAll('.xc details')) {
+              fold.ontoggle = () => {
+                if (!fold.open) return
+                const box = fold.getBoundingClientRect()
+                const pane = page.getBoundingClientRect()
+                if (box.bottom > pane.bottom)
+                  page.scrollTop += Math.max(0, Math.min(box.top - pane.top, box.bottom - pane.bottom))
+              }
+            }
+            page
               .querySelector('[data-report-result], [data-bid-result], [data-crown-result]')
               ?.focus({ preventScroll: true })
           },
@@ -401,7 +413,7 @@ export function programme({
         chronicle()
       }
     } catch {
-      if (stillHere()) toast('Could not load the practice decision. Try again.')
+      if (stillHere()) toast('Practice unavailable. Reload after play for the latest version.')
     }
   }
 
@@ -1101,7 +1113,7 @@ export function programme({
         if (fold.isConnected && book?.rows[index] === row && bookOwner === getState().me.id)
           display(output, row, book.rows[index - 1]?.balances || [], book)
       } catch {
-        output.textContent = 'Comparison unavailable. Reopen this section to retry.'
+        output.textContent = 'Comparison unavailable. Reload after play for the latest version.'
       }
     }
     if (decisionDay) fold.open = true
@@ -1138,7 +1150,7 @@ export function programme({
       )
         chronicle(watchFinal)
     } catch {
-      if (sheet === current && sheet.root.isConnected) toast('Replay unavailable. Try again.')
+      if (sheet === current && sheet.root.isConnected) toast('Replay unavailable. Reload after play for the latest version.')
     }
   }
 

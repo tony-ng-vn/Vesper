@@ -51,6 +51,22 @@ function history(result) {
     '</details>'
   )
 }
+// Edition II, draw 4420612. Same hands and standings after the first
+// five reveals. Show only the matching line after the guest has played.
+function seasonFork(txt, hint) {
+  return (
+    '<details class="xii-preview" data-fold="crown-season"><summary>Where three pieces led</summary>' +
+    txt('In a simulated season, Mara held your cards. The leader kept the 7. Mara won the next two matches either way.') +
+    table(['Mara’s path', 'Play 5', 'Play 7'], [
+      ['Day 1 award', '1 piece', '4 pieces'],
+      ['Day 3 rank', '4th', '1st'],
+      ['Day 4 rival', 'Silas', 'Rook'],
+      ['Finish', 'Out in play-off', 'Champion'],
+    ]) +
+    hint('With these opening plans across 1,200 draws, the 7 won 128 titles and the 5 won 66. In 50 draws, switching to 7 cost the title.') +
+    '</details>'
+  )
+}
 function cards(rank) {
   const buttons = hands[3].map(
     (card) =>
@@ -92,7 +108,8 @@ export function exercise({ button, group, txt, hint, split, show, toast }) {
             cards(rank) +
             txt(result.line) +
             hint('Sol can guarantee first. A 3 now saves the 7 to win or burn the last crown.') +
-            history(result),
+            history(result) +
+            (changed ? '' : seasonFork(txt, hint)),
         )
       : group(
           'Round 6 of 7',
@@ -119,7 +136,7 @@ export function exercise({ button, group, txt, hint, split, show, toast }) {
           present(settle, next, changed)
         } catch {
           waiting = false
-          toast('Could not open the result. Choose a card to retry.')
+          toast('Result unavailable. Reload to try the decision again.')
         }
       },
     })

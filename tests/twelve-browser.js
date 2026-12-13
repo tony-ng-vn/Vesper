@@ -57,6 +57,24 @@ const fit = async () => {
   )
   assert.deepEqual(clipped, [], 'Keep the heading clear of the panel edge and close control')
 }
+const checkNarrowRanks = async () => {
+  const viewport = p.viewportSize()
+  await p.setViewportSize({ width: 320, height: 568 })
+  await fit()
+  const ranks = await p.locator('.xii-ranks tbody td:first-child').evaluateAll((cells) =>
+    cells.map((cell) => {
+      const text = document.createRange()
+      text.selectNodeContents(cell)
+      return text.getClientRects().length === 1 ? cell.textContent : null
+    }),
+  )
+  assert.deepEqual(
+    ranks,
+    Array.from({ length: 12 }, (_, i) => String(i + 1)),
+    'Each rank from 1 to 12 must fit on one line at 320px',
+  )
+  await p.setViewportSize(viewport)
+}
 try {
   const requests = []
   p.on('request', (r) => {
@@ -91,6 +109,33 @@ try {
   assert.ok(!requests.some((r) => /report-(noor|silas)\.js$/.test(r)))
   await fit()
   await shot('report-before')
+  // A scrolled click can pass even when the footer hides half of the choices.
+  const checkOpening = async () => {
+    const viewport = p.viewportSize()
+    await p.setViewportSize({ width: 320, height: 568 })
+    await fit()
+    const targets = await p.locator('.xr-hand button').evaluateAll((cards) =>
+      cards
+        .filter((card) => {
+          const r = card.getBoundingClientRect()
+          return (
+            r.height >= 44 &&
+            r.width >= 44 &&
+            [r.top + 5, r.bottom - 5].every((y) =>
+              card.contains(document.elementFromPoint(r.x + r.width / 2, y)),
+            )
+          )
+        })
+        .map((card) => card.textContent),
+    )
+    assert.deepEqual(
+      targets,
+      ['1', '2', '3', '4', '5', '6', '7', '8'],
+      'Show all eight openings above the footer',
+    )
+    await p.setViewportSize(viewport)
+  }
+  await checkOpening()
   await press('.xr-hand [data-v="5"]')
   await p.waitForSelector('[data-report-result]')
   assert.match(await p.locator('.xii-page').innerText(), /Win 11–5 · Play-in/)
@@ -102,6 +147,7 @@ try {
   await press('[data-do=twelveDecide][data-v="next"]')
   assert.ok(!requests.some((r) => r.endsWith('/report-silas.js')))
   assert.doesNotMatch(await p.locator('.xii-page').innerText(), /Iris|switches|9–8/)
+  await checkOpening()
   await p.locator('.xr-hand [data-v="6"]').focus()
   await p.keyboard.press('Enter')
   await p.waitForSelector('[data-report-result]')
@@ -161,10 +207,10 @@ try {
   }
   await checkCards()
   await shot('small-crown')
-  await press('.xc summary')
-  assert.equal(await p.locator('.xc details tbody tr').count(), 5)
+  await press('[data-fold="crown-rounds"] summary')
+  assert.equal(await p.locator('[data-fold="crown-rounds"] tbody tr').count(), 5)
   await fit()
-  await press('.xc summary')
+  await press('[data-fold="crown-rounds"] summary')
   await p.locator('[data-v="rank-7"]').focus()
   await p.keyboard.press('Enter')
   await p.waitForSelector('[data-crown-result]')
@@ -173,11 +219,24 @@ try {
   assert.match(await p.locator('.xii-page').innerText(), /Second · 4 pieces/)
   await checkCards()
   await shot('small-crown-after')
-  await press('.xc summary')
-  assert.equal(await p.locator('.xc details tbody tr').count(), 7)
+  await press('[data-fold="crown-rounds"] summary')
+  assert.equal(await p.locator('[data-fold="crown-rounds"] tbody tr').count(), 7)
   await fit()
-  await press('.xc summary')
+  await press('[data-fold="crown-rounds"] summary')
+  await press('[data-fold="crown-season"] summary')
+  const story = p.locator('[data-fold="crown-season"]')
+  assert.match(await story.innerText(), /Silas\s+Rook/)
+  assert.match(await story.innerText(), /Out in play-off\s+Champion/)
+  await fit()
+  await p.waitForFunction(() => {
+    const fold = document.querySelector('[data-fold="crown-season"]')
+    const pane = fold.closest('.xii-page').getBoundingClientRect()
+    const chart = fold.querySelector('table').getBoundingClientRect()
+    return chart.bottom <= pane.bottom + 1 && chart.top >= pane.top - 1
+  })
+  await shot('three-pieces')
   await press('.xii-foot [data-v="swap"]')
+  assert.equal(await story.count(), 0)
   assert.match(await p.locator('.xii-page').innerText(), /Joint second · 2 pieces/)
   await press('.xc-hand [data-v="rank-5"]')
   assert.match(await p.locator('.xii-page').innerText(), /Joint first · 5 pieces/)
@@ -227,6 +286,7 @@ try {
         await press('.xii-tabs [data-v=' + tab + ']')
         await fit()
         await shot(tab)
+        if (tab === 'standings') await checkNarrowRanks()
       }
     }
     if (await p.locator('.xii-tabs [data-v=offers]').count()) {

@@ -44,7 +44,7 @@ function checkout(t) {
   return { folder, build, browser, dist, read, backups }
 }
 
-test('published entry point links all flat browser dependencies, omitting private and test fixtures', (t) => {
+test('published entry point links every eager and lazy chunk, omitting private fixtures', (t) => {
   const { folder, build, browser, dist, read } = checkout(t)
   for (const sub of ['materials/table', 'lessons/art', 'materials/.private', 'lessons/unpublished'])
     mkdirSync(folder('public/' + sub))
@@ -79,12 +79,35 @@ test('published entry point links all flat browser dependencies, omitting privat
     'materials/wear',
   ])
     assert.equal(existsSync(dist(forbidden)), false, forbidden)
-  for (const name of browser.filter((name) => /\.(js|css|svg)$/.test(name))) {
+  for (const name of browser.filter((name) => /\.(css|svg)$/.test(name)))
     assert.ok(existsSync(dist(name)), name)
-    if (!name.endsWith('.js')) continue
-    for (const [, src] of read(name).matchAll(/\bfrom\s+['"](?:\.\/|\/)([^'"]+\.js)['"]/g))
+  const hints = [...read('index.html').matchAll(/rel="modulepreload" href="\/([^"]+\.js)"/g)].map(
+    ([, src]) => src,
+  )
+  const seen = new Set(['main.js'])
+  for (const name of seen) {
+    assert.ok(existsSync(dist(name)), name)
+    for (const [, src] of read(name).matchAll(
+      /(?:from|import\(?)[\s]*["'](?:\.\/|\/)([^"']+\.js)["']/g,
+    )) {
       assert.ok(existsSync(dist(src)), name + ' needs ' + src)
+      if (!src.startsWith('lib/')) seen.add(src)
+    }
   }
+  const modules = readdirSync(dist('')).filter((name) => name.endsWith('.js'))
+  assert.deepEqual(seen, new Set(modules))
+  assert.ok(hints.length > 0 && hints.length + 1 < modules.length)
+  for (const src of hints) assert.ok(read('main.js').includes('./' + src), src)
+  assert.doesNotMatch(read('main.js'), /three\.module\.min\.js/)
+})
+
+test('a cross-boundary import cannot enter a build or displace the previous one', (t) => {
+  const { build, folder, read } = checkout(t)
+  build()
+  const good = read('main.js')
+  writeFileSync(folder('public/main.js'), "import './link.js'\n")
+  assert.throws(() => build(), /Unpublished browser dependency/)
+  assert.equal(read('main.js'), good)
 })
 
 test('repeat builds retire obsolete output but preserve unrelated and edited files outside publication', (t) => {
