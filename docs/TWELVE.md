@@ -17,7 +17,7 @@ The board compares pieces first, then individual match wins and finally the lowe
 
 **Cover** protects the two of you on days two, three and five. Choose a guest at a different table. If you win and they lose, they receive 2 of the 6 pieces you earned. If they win and you lose, you receive 2. Any other combination leaves your earnings unchanged. For example, if you start two points above the cutoff, the insurance could save you. Giving up two points on a win might also cost you a bye.
 
-**Notes** are a separate choice on days three and five. The dealer can introduce you to the guest who just played your new opponent. If you agree, each receives a short account of what the other personally saw. No hidden hand or unplayed card changes hands. The rival can change tactics. Consult the report from the table rules during play.
+**Notes** are a separate choice on days three and five. The dealer can introduce you to the guest who just played your new opponent. If you agree, each receives a short account of what the other personally saw. No hidden hand or unplayed card changes hands. The rival can change tactics. Consult the report from the table rules during play. See [two day-three exchanges](REPORTS.md) where the same opening read helped one player and hurt another.
 
 **Partnership** commits two seats to a joint result on day four. The order of the invitation gives no advantage in seating. A strong partner can save your team today and take the points from you tomorrow. The draw matches unpaired guests.
 

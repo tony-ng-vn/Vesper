@@ -9,7 +9,7 @@ function signals(hand, dealer, blocks) {
   // after seeing consistent blocks, or ignore the counts altogether.
   return [high, 1 - high, blocks < 2 ? high : 1 - high, 0.5]
 }
-export function overUnder(v, prior, report, curiosity) {
+export function overUnder(v, prior, report, curiosity, read = Math.random) {
   if (prior.length !== v.round - 1 || !v.log || v.actions.length < 2) return
   const me = ranks.slice(),
     them = ranks.slice()
@@ -74,7 +74,7 @@ export function overUnder(v, prior, report, curiosity) {
     them.includes(predicted) &&
     predicted !== d &&
     prior.every((row, j) => row[1 - v.seat] === report[j]) &&
-    Math.random() < 0.45 + curiosity * 0.55
+    read() < 0.45 + curiosity * 0.55
   )
     up = predicted > d
   else {

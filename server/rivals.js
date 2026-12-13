@@ -60,14 +60,14 @@ export function appetite(name, mine, target, kind, standings, together, day, pai
 
 // An exchanged report can be obsolete. Discount it as the guest's actual
 // revealed plays diverge. Expert endgame solvers retain the last word.
-export function studyChoice(v, prior, plan) {
+export function studyChoice(v, prior, plan, read = Math.random) {
   if (!plan || plan.game !== v.id) return
   if (v.id === 'crown') return opening(v, prior, profile(plan.name))
   if (v.names.length !== 2) return
   const { facts = [], name } = plan
   const weight = profile(name)[2]
-  if (v.id === 'small') return overUnder(v, prior, facts, weight)
-  if (v.id === 'gems' && plan.draw != null) return opalChoice(v, prior, plan, weight)
+  if (v.id === 'small') return overUnder(v, prior, facts, weight, read)
+  if (v.id === 'gems' && plan.draw != null) return opalChoice(v, prior, plan, weight, read)
   if (!facts.length) return
   const rival = 1 - v.seat
   const legal = (n) => v.actions.some((a) => a.id === String(n))
@@ -85,7 +85,7 @@ export function studyChoice(v, prior, plan) {
       now.filter(([, said, actual]) => said > actual).length * weightNow
     const total = heard.length * weight + now.length * weightNow
     const posterior = (1.3 * threshold + bluffs) / (1.3 + total)
-    if (Math.random() < weight && Math.abs(posterior - threshold) >= 0.052)
+    if (read() < weight && Math.abs(posterior - threshold) >= 0.052)
       return posterior > threshold ? 'check' : 'trust'
     return
   }
@@ -94,7 +94,7 @@ export function studyChoice(v, prior, plan) {
   const repeated = seen.filter((x, i) => x === facts[i]).length
   const evidence = Math.min(0.9, (weight * (1 + repeated)) / (1 + seen.length - repeated))
   const predicted = facts[v.round - 1]
-  if (predicted == null || Math.random() >= evidence) return
+  if (predicted == null || read() >= evidence) return
   if (v.id === 'stairs' && v.round < 5 && !seen.includes(predicted) && legal(predicted - 1))
     return String(predicted - 1)
   if (v.id === 'bid' && v.round < 5 && repeated >= 1) {
