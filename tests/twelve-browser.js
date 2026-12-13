@@ -61,7 +61,7 @@ try {
   const requests = []
   p.on('request', (r) => {
     if (
-      /\/(twelve\.(css|js)|programme\.js|study-books\.js|report-(hand|noor|silas)\.js|final-table\.js)$/.test(
+      /\/(twelve\.(css|js)|programme\.js|study-books\.js|report-(hand|noor|silas)\.js|juno-(bid|replay)\.js|final-table\.js)$/.test(
         r.url(),
       )
     )
@@ -108,6 +108,35 @@ try {
   assert.match(await p.locator('.xii-page').innerText(), /Win 9–8 · Through to day 4/)
   await fit()
   await shot('report-after')
+  assert(!requests.some((r) => r.includes('/juno-')))
+  await press('[data-do=twelveTry][data-v="3"]')
+  await p.waitForSelector('.xj-bids')
+  assert(requests.some((r) => r.endsWith('/juno-bid.js')))
+  assert(!requests.some((r) => r.endsWith('/juno-replay.js')))
+  assert.doesNotMatch(await p.locator('.xii-page').innerText(), /10–10|Mara|Iona bid/)
+  await fit()
+  await shot('juno-before')
+  await press('.xj summary')
+  assert.equal(await p.locator('.xj tbody tr').count(), 5)
+  await fit()
+  await press('.xj summary')
+  await p.locator('[data-v="bid-4"]').focus()
+  await p.keyboard.press('Enter')
+  await p.waitForSelector('[data-bid-result]')
+  assert(requests.some((r) => r.endsWith('/juno-replay.js')))
+  assert.match(await p.locator('.xii-page').innerText(), /10–10 · You advance/)
+  await fit()
+  await shot('juno-after')
+  await press('.xj summary')
+  assert.equal(await p.locator('.xj tbody tr').count(), 8)
+  await fit()
+  await press('.xii-foot [data-v="switch"]')
+  assert.match(await p.locator('.xii-page').innerText(), /8–9 · Iona advances/)
+  await press('[data-v="bid-3"]')
+  assert.match(await p.locator('.xii-page').innerText(), /5–5 · You advance/)
+  await fit()
+  await press('.xii-foot [data-v="switch"]')
+  assert.match(await p.locator('.xii-page').innerText(), /8–9 · Iona advances/)
   await press('[data-do=twelveTry][data-v="0"]')
   await p.waitForSelector('[data-do=twelveDecide][data-v=alone]')
   for (const [name, choice, result, other] of [

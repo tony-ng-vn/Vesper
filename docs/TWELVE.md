@@ -59,3 +59,11 @@ The two duels come from the same day in [one synthetic season](REPORTS.md). Only
 **Try a six in each seat.** In one duel it ties the opening. In the other it scores three points and the player jumps from fifth to first after a 9–8 win. Open **All eight rounds** to see what the move costs later. Winning the opening exchange alone does not settle the match.
 
 Run `node scripts/report-trial.js` at this revision to reconstruct all sixteen lines from edition I, seed 31. It verifies that choosing seven in these two fixtures gives exactly the same eight rounds as muting the recipient’s report. Other openings and other opponents can change how the report is used later. `node --test tests/report-hand.test.js` checks the recorded hands and every intermediate score through the live dealer even if resident policies change.
+
+### Bid for the third Jade
+
+Open **Try a season decision → Juno’s bid**. With four coins left, how much would you pay for a jewel worth five points? Check the first five lots, both purses and the order of the remaining jewels. Iona’s sixth offer stays sealed until you choose.
+
+Replay any of the five bids against Iona’s recorded offer. Then change her offer by one coin. Both residents play the last two lots from the new position. **Recorded season** always follows the original result. The exercise recalculates only the play-off.
+
+This edition III example uses a synthetic season. At revision `dcfe38c`, run `node scripts/twelve-league.js --mode=priority --edition=3 --seed=3340005 --count=1 --variant=1 --book=7` to see Juno’s finish. Replace `--book=7` with `--trace=yes` for the public bids in the second draw, stage 7, table index 1. The browser needs only public plays and scores. Run `node --test tests/juno-bid.test.js` to check the actual bids, balances, scores and optimal mix across the ten replays.
