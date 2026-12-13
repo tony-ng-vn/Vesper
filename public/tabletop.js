@@ -918,10 +918,6 @@ function dealer(root, felt, m, actionFace) {
     // Only a plain scoring finish has a final scoring play. A timeout,
     // concession or special victory has its own reason in the heading.
     if (m.names.length !== 2 || m.summary !== m.score.join(' – ')) return
-    if (m.seat === 1) {
-      const status = root.querySelector('.matchTitle [role=status]')
-      if (status?.firstChild) status.firstChild.data = m.score[1] + ' – ' + m.score[0] + ' '
-    }
     const line = ledger.firstElementChild
     const controls = felt.querySelector('[data-do=dismiss]')?.parentElement
     if (!m.cols && line && controls) {

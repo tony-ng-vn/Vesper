@@ -1,33 +1,12 @@
 import { signalTruth, seals, claimLine } from './seals.js'
 // Cards, bids and other head-to-head choices. Never estimate a rival's
 // private hand from an outcome that has not yet been exposed.
-import { cardNumber, poker, trio } from './scoring.js'
+import { cardNumber, guildMark, poker, pokerEdge, pokerNames, trio } from './scoring.js'
 import { witness } from './witness.js'
 import { unspent, swing, nums, piece, squares, word, maxBy, marks } from './counterplay.js'
 const sum = (a) => a.reduce((x, y) => x + y, 0)
-const nine = [
-  [0, 1, 2],
-  [3, 4, 5],
-  [6, 7, 8],
-  [0, 3, 6],
-  [1, 4, 7],
-  [2, 5, 8],
-  [0, 4, 8],
-  [2, 4, 6],
-]
 
 function cards(id, b, k) {
-  const pokerNames = [
-    'high card',
-    'a pair',
-    'two pair',
-    'three of a kind',
-    'a straight',
-    'a flush',
-    'a full house',
-    'four of a kind',
-    'a straight flush',
-  ]
   const legal = squares(b)
   if (id === 'dice') {
     if (b.labels?.length !== 4) return ''
@@ -82,27 +61,8 @@ function cards(id, b, k) {
       ? 'Discarding ' + b.labels[best]
       : 'Pairing positions ' + (Math.floor(best / 10) + 1) + ' and ' + ((best % 10) + 1)
 
-  if (Math.floor(score(best) / 1e7) === Math.floor(score(k) / 1e7)) {
-    // Within one category the first differing group decides the tie.
-    // Straights store only the top rank, including five for an ace-low run.
-    const rank = (n) => ['', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'][n]
-    const high = score(best) % 1e7,
-      low = score(k) % 1e7
-    for (let i = 4; i >= 0; i--) {
-      const digit = (n) => Math.floor(n / 14 ** i) % 14
-      if (digit(high) !== digit(low))
-        return (
-          action +
-          ' kept ' +
-          type +
-          ' too. The first different rank decides it, ' +
-          rank(digit(high)) +
-          ' over ' +
-          rank(digit(low)) +
-          '.'
-        )
-    }
-  }
+  const edge = pokerEdge(score(best), score(k))
+  if (edge) return action + ' kept ' + type + ' too. The first different rank decides it, ' + edge + '.'
   return (
     action + ' would have made ' + type + ' instead of ' + pokerNames[Math.floor(score(k) / 1e7)] + '.'
   )
@@ -333,13 +293,9 @@ function bid(game, b, k, seat, after, previous) {
       )
   }
   if (game === 'bingo') {
-    const tile = b.lit[0],
-      worth = (i) =>
-        1 +
-        4 *
-          nine.filter(
-            (line) => line.includes(tile) && line.every((j) => j === tile || b.cells[j] === piece(i)),
-          ).length
+    const tile = b.lit?.[0]
+    if (!Number.isInteger(tile) || tile < 0 || tile > 8 || b.cells?.length !== 9) return ''
+    const worth = (i) => guildMark(b.cells, tile, piece(i)).points
     if (worth(1 - seat) > 1)
       return (
         'This tile was worth ' +
