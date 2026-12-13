@@ -61,6 +61,7 @@ function house(file, memory = 4, simulation = {}) {
     const matchMedia = () => ({matches:true}), sign = () => new T.Texture()
     ${source}
     sampler = loader
+    software = ${!!simulation.software}
     tex = new Proxy({}, {get: (textures, id) => textures[id] ??= new T.Texture()})
     scene = new T.Scene()
     cast = new T.Scene()
@@ -185,6 +186,7 @@ function disposal(group) {
   const { full, motion, maps } = group.userData
   const unique = new Set([full, motion, maps.traffic, maps.baked])
   if (group.userData.travelDetail) unique.add(group.userData.travelDetail)
+  if (group.userData.slab) unique.add(group.userData.slab)
   const shared = new Set()
   for (const obj of group.children) {
     unique.add(obj.material)
@@ -342,7 +344,7 @@ const file = process.env.WORLD || 'public/world.js'
 }
 await checkPrefetch(file)
 await checkFallback(file)
-const world = house(file)
+const world = house(file, 4, { software: true })
 const control = process.env.CONTROL && house(process.env.CONTROL, 8)
 assert.equal(world.limit, 6)
 checkStaging(world)
@@ -376,6 +378,9 @@ for (const name of ['arena-bake.png', 'wear/arena.webp', 'bounce/arena.vgi']) {
 }
 const disposed = disposal(old)
 const prior = digest(old)
+// Evict during motion, with the separate floor material detached.
+world.visit(room('arena'), true)
+assert.equal(old.userData.slabMesh.material, old.userData.motion)
 // Move away synchronously. All initial fetches are still in flight at eviction.
 for (const id of ['sky', 'dorm', 'vault', 'mint', 'workshop', 'exile', 'kitchen', 'garden'])
   world.visit(room(id))
@@ -400,6 +405,17 @@ for (const id of path) {
   assert.equal(world.scene.children.length, Object.keys(world.built).length)
   assert.equal(group.parent, world.scene)
   assert.ok(group.visible)
+  const { full, slab, slabMesh } = group.userData
+  assert.equal(full.defines.ABOVE_FLOOR, 1)
+  assert.equal(slab.defines.ABOVE_FLOOR, undefined)
+  assert.equal(slab.uniforms, full.uniforms)
+  assert.ok(slabMesh.geometry.attributes.finish.array.includes(5))
+  for (const mesh of group.children) {
+    const finish = mesh.geometry.attributes.finish
+    if (!finish) continue
+    assert.equal(finish.array.some((kind) => kind > 4), mesh === slabMesh, id + ' floor batch')
+    if (mesh.visible) assert.equal(mesh.material, mesh === slabMesh ? slab : full)
+  }
   const signature = digest(group)
   if (signatures.has(id)) {
     comparisons++
@@ -421,6 +437,8 @@ for (const id of path) {
       for (const obj of group.children) {
         if (!obj.visible) continue
         const g = obj.geometry
+        if (g.attributes.finish)
+          assert.equal(obj.material, moving ? group.userData.motion : obj === slabMesh ? slab : full)
         const count = Math.min(g.index?.count ?? 0, g.drawRange.count)
         assert.equal(count % 3, 0)
         if (g.index) hash.update(g.index.array.subarray(0, count))
