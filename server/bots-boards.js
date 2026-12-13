@@ -5,7 +5,7 @@ import { ledgerMoves } from '../public/ledger.js'
 import { fenceMoves } from '../public/fence.js'
 import { fiveThreats, pathPairing } from '../public/deduction.js'
 import { herd } from './bots-herd.js'
-import { best, ids, range, sum, tiles, position } from './bots-common.js'
+import { best, choose, ids, range, sum, tiles, position } from './bots-common.js'
 const plans = new Map()
 const axes = [
   [1, 0],
@@ -43,12 +43,38 @@ function structure(n) {
   return graph
 }
 
+// Use the public opening mark and remembered placements only. Leave
+// one gap to E5 or B5. After E5, C5, meet E2 at the opposite end of the
+// file (E6), but mirror C5 at G5 against an offset probe like D2.
+function veiledReply(v, prior) {
+  if (v.round === 2) {
+    const offset = v.cells.findIndex((c) => c.lit) - 40
+    if (offset === 0) return choose([22, 38, 42, 58])
+    if (Math.abs(offset) === 3 || Math.abs(offset) === 27) return 40 + offset / 3
+  }
+  if (v.round !== 4 || prior.length !== 3 || prior[0][0] !== 40) return
+  const own = prior[1][0],
+    last = prior[2][0]
+  const span = Math.abs(own - 40)
+  if (span !== 2 && span !== 18) return
+  const x = (last % 9) - 4,
+    y = Math.floor(last / 9) - 4
+  if (Math.max(Math.abs(x), Math.abs(y)) < 3) return
+  if (Math.min(Math.abs(x), Math.abs(y)) === 1) return 80 - own
+  const cross = span === 2 ? y : x
+  if (Math.abs(cross) >= 3) return 40 - Math.sign(cross) * (span === 2 ? 9 : 1)
+}
+
 function line(v, { prior, expert, relaxed, casual }) {
   const n = v.cols,
     plan = structure(n),
     { rows, goal, middle } = plan,
     stack = v.id === 'stack'
   if (stack && !relaxed) return highGround(v, plan, expert ? 6 : 3, expert ? 2 : 0)
+  if (expert && v.id === 'blind' && n === 9 && v.round <= 4) {
+    const reply = veiledReply(v, prior)
+    if (reply != null) return reply
+  }
   const b = tiles(v).map((x) => (x ? stones.indexOf(x[0]) : -1))
   if (v.id === 'blind') {
     // The decorative sigil is not an ownership marker. Only use observed
