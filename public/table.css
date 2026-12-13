@@ -5802,32 +5802,75 @@ body.still #modal > .panel {
 /* Shallow split windows need the folded header. Keep the board full-size
    by putting each score beside the stones, below the candle. */
 @media (max-height:545px) and (1/1 < aspect-ratio < 6/5) {
+  #modal .regalia {--rail:clamp(52px,13dvh,63px)}
+  .regalia .royal-scores:not(.many) {justify-content:space-around}
+  .regalia .royal-caption {gap:1px}
+  .regalia .royal-caption h2 {font-size:clamp(20px,5dvh,28px)}
+  .regalia .royal-caption small {font-size:clamp(10px,2.3dvh,12px)}
   #modal .inlaid .matchTitle {max-width:calc(100% - 136px)}
+  #modal .inlaid .seatBottom {margin-top:3px;padding-block:0}
   #modal .inlaid:is([data-game=five],[data-game=blind]) .score:not(.group) {
     position:absolute;
     top:50%;
     transform:translateY(-50%);
-    padding-inline:4%;
+    padding-inline:2.5%;
     pointer-events:none;
   }
   #modal .inlaid:is([data-game=five],[data-game=blind]) .score:not(.group) .rival {
     display:grid;
     gap:4px;
     font-size:12px;
-    width:min(17%,max(38px,50% - 142px));
+    width:min(17%,max(38px,50% - 154px));
     justify-items:center;
   }
+  #modal .inlaid:is([data-game=five],[data-game=blind]) .rival span {max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:center;text-wrap:balance}
   #modal .inlaid:is([data-game=five],[data-game=blind]):not([data-phase=result]) .felt .grid.lineGame {--sz:24px}
   #modal .inlaid[data-game=doubt] .felt {padding-block:14px;gap:4px}
   #modal .inlaid[data-game=doubt] .hand {width:min(90%,450px)}
   #modal .inlaid[data-game=doubt] .hand .move {line-height:1;font-size:15px}
+  #modal .inlaid[data-game=oracle] .hand .numbers {grid-template-columns:repeat(8,minmax(0,1fr))}
+  #modal .inlaid:is([data-game=rect],[data-game=magic]) .felt .hand {width:100%;gap:4px}
+  #modal .inlaid:is([data-game=rect],[data-game=magic]) .felt .hand .move {width:min(calc((100% - 32px)/9),46px);min-height:0}
   #modal .inlaid[data-game=bingo] .hand {display:grid;grid-template-columns:repeat(9,auto);gap:4px}
   #modal .inlaid[data-game=bingo] .hand .move {width:min(8vw,42px);min-width:0;min-height:32px;padding:3px}
 }
 
+/* In a shallow window, keep the title and clock on one line and let
+   the bids use the full width before adding another row. */
 @media (max-height:455px) and (1/1 < aspect-ratio < 6/5) {
-  #modal .inlaid .felt {padding-block:10px;gap:4px}
-  #modal .inlaid .seatBottom {margin:0;padding-block:0}
+  .regalia .royal-result {top:53%;max-width:96%;gap:4cqh}
+  .regalia .royal-result .btn {width:auto;min-height:36px;padding-inline:10px}
+
+  #modal .inlaid {max-height:100dvh}
+  #modal .inlaid .seatBottom {margin:0}
+  #modal .inlaid .seatTop {top:2px}
+  #modal .inlaid .matchTitle {
+    display:grid;
+    grid-template-columns:auto auto;
+    gap:0 8px;
+    padding-bottom:4px;
+    max-width:calc(100% - 128px);
+  }
+  #modal .inlaid .matchTitle .mobile-edition {grid-column:1/-1;text-align:center}
+  #modal .inlaid .matchTitle h2 {font-size:16px}
+  #modal .inlaid .matchTitle #timer:not(:empty) {margin-left:3px;min-width:0;padding-left:5px}
+  #modal .inlaid .seatBottom .logs {height:30px;line-height:15px}
+  #modal .inlaid .felt,
+  #modal .inlaid:is(.auction,[data-game=scale]) .felt {padding-block:10px;gap:4px}
+  #modal .inlaid:is([data-game=five],[data-game=stack],[data-game=seven]) .felt {padding-block:7px;gap:5px}
+  #modal .inlaid:is([data-game=mill],[data-game=fence],[data-game=cube]) .felt .grid {--sz:max(24px,calc(42dvh / var(--rows)))}
+  #modal .inlaid:is([data-game=gems],[data-game=bid],[data-game=bells],[data-game=scale]) .hand {display:flex;gap:5px}
+  #modal .inlaid:is([data-game=gems],[data-game=bid],[data-game=bells],[data-game=scale]) .hand .move {width:min(9.4dvh,9.5vw,42px);min-width:0}
+  #modal .inlaid[data-game=doubt] .score:not(.group) {position:absolute;top:15px;padding-inline:8%;pointer-events:none}
+  #modal .inlaid[data-game=doubt] .score:not(.group) .rival {
+    display:grid;
+    gap:2px;
+    font-size:12px;
+    max-width:21%;
+    justify-items:center;
+  }
+  #modal .inlaid[data-game=doubt] .rival span {max-width:100%}
+  #modal .inlaid[data-game=seven] .hand .move {min-height:30px;padding-block:4px}
 }
 @media (max-width:520px) and (min-aspect-ratio:6/5) {
   .regalia .royal-result {max-width:98%;width:98%;gap:3cqh}
@@ -5900,7 +5943,7 @@ body.still #modal > .panel {
 }
 
 @media (max-height:545px) and (min-aspect-ratio:6/5) {
-  #modal .inlaid.board-layout[data-game=constellation] .matchTitle h2 {
+  #modal .inlaid.board-layout:is([data-game=constellation],[data-game=cube]) .matchTitle h2 {
     font-size:clamp(13px,min(2.6vw,4.95dvh),24px);
   }
 }
