@@ -191,6 +191,7 @@ function finalPairLesson(record, event) {
     before.legal,
     before.strip,
     earlier.map((e) => e.after?.reveal?.ranks),
+    { byPlace: before.score?.length > 2 },
   )
   if (!pair || pair.preferred < 0) return
   const { options, ways, preferred } = pair
@@ -204,13 +205,13 @@ function finalPairLesson(record, event) {
   if (a.top === ways && b.top < ways && before.score.length > 2)
     return `${lead} to guarantee at least a share of first place. You win outright in ${a.wins} of ${ways} possible rival orders.`
   if (!a.low && b.low)
-    return `${lead} to avoid last place against every rival order. Starting with ${b.rank} leaves a way to finish last.`
+    return `${lead} to avoid finishing alone in last place. Starting with ${b.rank} leaves a way to finish last.`
   const [field, label] =
     a.wins > b.wins
       ? ['wins', 'win outright']
       : a.top > b.top
         ? ['top', 'take or share the lead']
-        : ['low', 'finish last']
+        : ['low', 'finish alone in last place']
   return `With ${a.rank} first you ${label} in ${a[field]} of ${ways} possible rival orders. With ${b.rank} first, ${b[field]} of ${ways}.`
 }
 // Hindsight only. Compute the least extreme winning rank from the actual
@@ -466,7 +467,7 @@ export function reviews({
       '<div class="trial-score">' +
       esc(result({ ...current, ...trial })) +
       ' · ' +
-      esc(scores(current, trial.score)) +
+      scoreLine(current, trial.score) +
       '</div><em>Other players keep their original cards.</em>'
   }
   function tryBids(r, e) {

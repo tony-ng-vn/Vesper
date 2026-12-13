@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { emptyHouse, house } from '../server/network.js'
 import { receipts } from '../server/vault.js'
-import { tableArrival } from '../public/plan.js'
+import { seasonTableTitle, tableArrival } from '../public/plan.js'
 
 function hotel(count, edition = 1, vault) {
   let db = emptyHouse()
@@ -54,7 +54,7 @@ function hotel(count, edition = 1, vault) {
     const action = m.actions[(rev + seat) % m.actions.length]
     s.send('act', { key, rev, seat, id: action.id })
   }
-  function run(restart = false, inspect) {
+  function run(restart = false, inspect, keepResult = false) {
     const t = guests[0].state.season
     assert.ok(t && !t.running && t.phase !== 'complete')
     for (const s of guests) {
@@ -80,7 +80,7 @@ function hotel(count, edition = 1, vault) {
         assert.equal(m.twelve.stage, row.stage)
         if (row.stage === 'heat') assert.equal(m.twelve.day, row.day)
         if (row.stage === 'final') assert.equal(m.twelve.leg, row.leg)
-        s.send('dismiss', { key: m.key })
+        if (!keepResult) s.send('dismiss', { key: m.key })
       }
       assert.equal(s.state.season.seq, t.seq + 1)
     }
@@ -242,4 +242,57 @@ test('A withdrawal can start a round without sending private season updates to a
   assert.equal(witness.states, before)
   assert.equal(witness.people.find((g) => g.id === staying.user).playing, true)
   assert.equal(witness.people.find((g) => g.id === leaving.user).busy, false)
+})
+
+test('A retained result in an older save recovers its own stage without disclosing the journal', () => {
+  const vault = receipts('49'.repeat(32))
+  const v = hotel(1, 3, vault)
+  v.run(false, undefined, true)
+  const [guest] = v.guests
+  const { key } = guest.state.match
+  const m = v.db.matches[key]
+  const original = JSON.parse(JSON.stringify(m.reviews[guest.user]))
+  assert.equal(guest.state.season.day, 2)
+  assert.equal(guest.state.season.sheet.last.day, 1)
+  // Simulate an already closed table and unsaved review from before the
+  // stage label existed. The private season still knows the record keys.
+  delete m.twelve
+  delete m.reviews[guest.user].twelve
+  const entry = v.t.draw.rows[0]
+  const hidden = entry.records.filter((id) => id !== key)
+  entry.accounts[1] = { report: 'private-observation' }
+  const restored = () => {
+    const user = v.db.users[guest.user]
+    const receipt = vault.seal(v.db, user)
+    const peer = {
+      emit(event, data) {
+        this[event] = structuredClone(data)
+      },
+    }
+    house(emptyHouse(), new Map(), vault).connect(peer, { token: user.token, receipt })
+    return peer
+  }
+  const verify = (peer) => {
+    const { match, season } = peer.state
+    assert.deepEqual(match.twelve, { edition: 3, stage: 'heat', day: 1 })
+    assert.equal(seasonTableTitle(match, season), 'The Twelve · III · Day 1')
+    assert.deepEqual(peer.reviewSaved.review, original)
+    const exported = JSON.stringify([match, peer.reviewSaved.review])
+    for (const secret of ['private-observation', v.t.key, ...hidden, ...m.ids])
+      assert(!exported.includes(secret))
+  }
+  verify(restored())
+  // Even another table of the same game cannot take this table's place.
+  v.t.draw.rows.push({ row: { ...entry.row, day: 2 }, records: ['another-table'], accounts: {} })
+  verify(restored())
+  entry.records = []
+  const peer = restored()
+  assert.equal(peer.state.match.twelve, undefined)
+  assert.equal(peer.reviewSaved.review.twelve, undefined)
+  assert.equal(seasonTableTitle(peer.state.match, peer.state.season), 'The Twelve · III')
+  assert.equal(seasonTableTitle({ over: false }, peer.state.season), 'The Twelve · III · Day 2')
+  assert.equal(
+    seasonTableTitle({ over: true, twelve: { edition: 1, stage: 'final', leg: 2 } }, null),
+    'The Twelve · I · Final 2',
+  )
 })

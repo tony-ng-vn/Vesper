@@ -44,7 +44,7 @@ import {
 import {
   address,
   seasonTitle,
-  stageName,
+  seasonTableTitle,
   setting,
   sight,
   residents,
@@ -2098,12 +2098,7 @@ function matchView() {
     g = games[m.id],
     i = m.seat,
     opp = 1 - i
-  // Season results can stay open after the next day has started.
-  const t = data.season
-  const stage = m.twelve || (t?.sheet && { stage: t.sheet.stage, leg: t.sheet.leg, day: t.day })
-  const where = stage
-    ? seasonTitle(m.twelve || t.config) + ' · ' + stageName(stage, true)
-    : m.study ? 'Masterclass' : address(m.id)
+  const where = seasonTableTitle(m, data.season) || (m.study ? 'Masterclass' : address(m.id))
   let group = m.names.length > 2
   let win = m.winner === (g.coop ? 0 : i),
     solo = g.solo
