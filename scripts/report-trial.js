@@ -14,8 +14,8 @@ import { rankSeats } from '../public/programme.js'
 
 const stream = (...keys) => keyed(['the-twelve-v1', 31, 1, ...keys])
 const result = (ids, { s }) => ({ ids, winner: s.winner, score: s.score, observed: s.recalled })
-function opening({ t, game, names, ids, index }, card) {
-  const { deal, turn } = fixtureStreams(stream, t.seq, index, 'matched')
+function opening({ t, game, names, ids, index, earlierRanks }, card) {
+  const { deal, turn } = fixtureStreams(stream, t.seq, index, 'matched', earlierRanks)
   Math.random = deal
   const s = start(game, names)
   prepareTable(t, { s, ids })
@@ -72,7 +72,7 @@ function capture() {
     const { pairs, game } = twelveStage(t)
     const tables = pairs.map((ids, index) => {
       const names = ids.map((id) => t.members.find((p) => p.id === id).name)
-      const fixture = { t, stream, streams: 'matched', index, game, ids, names }
+      const fixture = { t, stream, streams: 'matched', index, game, ids, names, earlierRanks: true }
       return { fixture, played: playFixture(fixture) }
     })
     const results = tables.map(({ fixture, played }) => result(fixture.ids, played))

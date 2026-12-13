@@ -183,11 +183,16 @@ test('A report replay leaves the primary trajectory unchanged. Day three shows b
         encoding: 'utf8',
       }),
     )
-  const full = run('--streams=matched')
-  const probe = run('--streams=matched', '--probe=reports')
-  const { interventions, ...primary } = probe
-  assert.deepEqual(primary, full)
-  const row = interventions.stairs
+  function compare(...flags) {
+    const full = run('--streams=matched', ...flags)
+    const probe = run('--streams=matched', '--probe=reports', ...flags)
+    const { interventions, ...primary } = probe
+    assert.deepEqual(primary, full)
+    return interventions.stairs
+  }
+  const current = compare()
+  assert.equal(current.better + current.same + current.worse, current.reports)
+  const row = compare('--earlierRanks=1')
   assert.equal(row.better + row.same + row.worse, row.reports)
   assert.equal(row.helped.chosen, '5')
   assert.equal(row.hurt.chosen, '5')
@@ -205,6 +210,18 @@ test('A report replay leaves the primary trajectory unchanged. Day three shows b
     [
       [6, 8],
       [4, 4],
+    ],
+  )
+})
+
+test('The report trial still reconstructs all sixteen published opening lines', () => {
+  const executable = fileURLToPath(new URL('../scripts/report-trial.js', import.meta.url))
+  const result = JSON.parse(execFileSync(process.execPath, [executable], { encoding: 'utf8' }))
+  assert.deepEqual(
+    result.map((item) => [item.names[0], item.lines.length]),
+    [
+      ['Noor', 8],
+      ['Silas', 8],
     ],
   )
 })
