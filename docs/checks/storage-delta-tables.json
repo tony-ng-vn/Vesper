@@ -1,0 +1,2222 @@
+{
+  "dateUTC": "2026-12-12",
+  "base": "1c5ad45",
+  "platform": "Node.js 24.22.3, SQLite 3.54.1, PostgreSQL 19.0",
+  "fixture": "one shared logical CPU, nice 16, loopback clients and transient stores",
+  "fingerprints": {
+    "current/bench/season-party.mjs": "7f84c0084a47b44ae533a9e0d3bfeffe20285da088349f5572cd185256520469",
+    "selected-order/server/postgres.js": "58a174b327ca2dddca1a645a62dff939842cc70536e4742988f9cf143431ee13",
+    "designs/pg-delta/server/postgres.js": "dabfa3c38b60dd078f8cd3981901fc2f36553f8bd101ef06190fb829585b4bc2",
+    "designs/field-equalpg/server/stream.js": "7ebae48dd67f8c25f914f15c50f5aa927ea4af0d3b13a2343eace756be595dc7",
+    "current/server/postgres.js": "7ad9f5fdd9baa6153047c3e0578c029f9beadd4ed40d4a5420a6d4a3576e39bb",
+    "current/server/store.js": "68910a38e6ffa113f7d08e98a463cae6dd0885a5d93690e2e08f0f9532db2f1f",
+    "selected/server/postgres.js": "277d08a6fa4a28400ad4599fff545ac64c2cc1a39baf00f9e8dbe6123826aab2",
+    "selected/server/store.js": "d112b59d1ef719779f82c70b9178d5e4d77bfe6d554b55f61ee0f522061090ad",
+    "current/public/stream.js": "d2a92de039b4ba0a5da01aa0507499111c4a8fd5161c97af9c26fdb7d6899614",
+    "current/server/stream.js": "da7dc05a283cf2dec4f95bff5e43e2ae09eeda478b1e9b8ffa3fd52c5fdbd00a",
+    "designs/field/public/stream.js": "24642326a314712dd1754cafb5717b009d0326f0225ca5f0f9c5bf0614288cf4",
+    "designs/field/server/stream.js": "6c1a75902c47d24a4d128409649923762999e5b3fb4697a05d4a680c3c1802b8",
+    "designs/counters/public/stream.js": "b3ca9e603d6d3ea815aa8a4407465462c755a4d62ed006b49083dbfedebbc1bd",
+    "designs/counters/server/stream.js": "ed28c797cae00f6fc1f498bc76006b8eb98fe8081bc38afd5e51e43aa1eca617"
+  },
+  "episodes": {
+    "sql-rooms": {
+      "workers": 1,
+      "storage": "sqlite",
+      "clients": 100,
+      "mode": "wire-5",
+      "matches": 50,
+      "officialMoves": 700,
+      "samples": {
+        "admission": {
+          "durationMs": 932.93,
+          "ack": {
+            "n": 100,
+            "median": 81.06,
+            "p95": 157.51,
+            "max": 185.07,
+            "above20": 100
+          },
+          "wire": {
+            "sent": 7100,
+            "received": 4014183
+          },
+          "events": {
+            "wire": 200,
+            "welcome": 100,
+            "state": 100,
+            "people": 100,
+            "roster": 796
+          },
+          "bytes": {
+            "wire": 10300,
+            "welcome": 2287200,
+            "state": 36278,
+            "people": 899297,
+            "roster": 788208
+          },
+          "db": {
+            "sent": 0,
+            "received": 0,
+            "transactions": {
+              "n": 22,
+              "median": 2.86,
+              "p95": 17.29,
+              "max": 26.67,
+              "above20": 1
+            },
+            "writes": 22,
+            "revisionsBytes": 555236
+          }
+        },
+        "idle": {
+          "durationMs": 1253.53,
+          "wire": {
+            "sent": 0,
+            "received": 0
+          },
+          "events": {},
+          "bytes": {},
+          "db": {
+            "sent": 0,
+            "received": 0,
+            "transactions": {
+              "n": 0
+            },
+            "writes": 0,
+            "revisionsBytes": 0
+          }
+        },
+        "walking": {
+          "durationMs": 1649.98,
+          "lastStep": {
+            "n": 100,
+            "median": 25,
+            "p95": 32.81,
+            "max": 33.13,
+            "above20": 85
+          },
+          "commands": 1600,
+          "wire": {
+            "sent": 163408,
+            "received": 3554200
+          },
+          "events": {
+            "do": 1600,
+            "roster": 2100
+          },
+          "bytes": {
+            "do": 163408,
+            "roster": 3554200
+          },
+          "db": {
+            "sent": 0,
+            "received": 0,
+            "transactions": {
+              "n": 13,
+              "median": 7.07,
+              "p95": 40.61,
+              "max": 40.61,
+              "above20": 1
+            },
+            "writes": 13,
+            "revisionsBytes": 336696
+          }
+        },
+        "private": {
+          "durationMs": 39.91,
+          "ack": {
+            "n": 50,
+            "median": 32.14,
+            "p95": 33.28,
+            "max": 33.44,
+            "above20": 49
+          },
+          "wire": {
+            "sent": 5250,
+            "received": 120478
+          },
+          "events": {
+            "do": 50,
+            "update": 50,
+            "roster": 100
+          },
+          "bytes": {
+            "do": 5250,
+            "update": 24578,
+            "roster": 95900
+          },
+          "db": {
+            "sent": 0,
+            "received": 0,
+            "transactions": {
+              "n": 2,
+              "median": 2.44,
+              "p95": 5.17,
+              "max": 5.17,
+              "above20": 0
+            },
+            "writes": 2,
+            "revisionsBytes": 58881
+          }
+        },
+        "invite": {
+          "durationMs": 68.19,
+          "ack": {
+            "n": 50,
+            "median": 41.92,
+            "p95": 50.62,
+            "max": 50.69,
+            "above20": 50
+          },
+          "wire": {
+            "sent": 6700,
+            "received": 39125
+          },
+          "events": {
+            "do": 50,
+            "update": 100,
+            "notice": 50
+          },
+          "bytes": {
+            "do": 6700,
+            "update": 36980,
+            "notice": 2145
+          },
+          "db": {
+            "sent": 0,
+            "received": 0,
+            "transactions": {
+              "n": 1,
+              "median": 19.82,
+              "p95": 19.82,
+              "max": 19.82,
+              "above20": 0
+            },
+            "writes": 1,
+            "revisionsBytes": 39487
+          }
+        },
+        "join": {
+          "durationMs": 47.12,
+          "ack": {
+            "n": 100,
+            "median": 45.14,
+            "p95": 46.56,
+            "max": 46.74,
+            "above20": 100
+          },
+          "wire": {
+            "sent": 5200,
+            "received": 410458
+          },
+          "events": {
+            "do": 50,
+            "update": 100,
+            "roster": 100
+          },
+          "bytes": {
+            "do": 5200,
+            "update": 130058,
+            "roster": 280400
+          },
+          "db": {
+            "sent": 0,
+            "received": 0,
+            "transactions": {
+              "n": 1,
+              "median": 2.35,
+              "p95": 2.35,
+              "max": 2.35,
+              "above20": 0
+            },
+            "writes": 1,
+            "revisionsBytes": 65677
+          }
+        },
+        "match": {
+          "durationMs": 1048.79,
+          "ack": {
+            "n": 700,
+            "median": 117.33,
+            "p95": 177.67,
+            "max": 210.99,
+            "above20": 700
+          },
+          "rounds": {
+            "n": 7,
+            "median": 135.5,
+            "p95": 239.71,
+            "max": 239.71,
+            "above20": 7
+          },
+          "wire": {
+            "sent": 98700,
+            "received": 1182960
+          },
+          "events": {
+            "do": 700,
+            "update": 1400
+          },
+          "bytes": {
+            "do": 98700,
+            "update": 1182960
+          },
+          "db": {
+            "sent": 0,
+            "received": 0,
+            "transactions": {
+              "n": 10,
+              "median": 7.9,
+              "p95": 55.45,
+              "max": 55.45,
+              "above20": 2
+            },
+            "writes": 10,
+            "revisionsBytes": 2771420
+          }
+        },
+        "reviews": {
+          "durationMs": 256.25,
+          "ack": {
+            "n": 100,
+            "median": 137.77,
+            "p95": 242.05,
+            "max": 251.57,
+            "above20": 100
+          },
+          "wire": {
+            "sent": 11900,
+            "received": 562689
+          },
+          "events": {
+            "do": 100,
+            "records": 100
+          },
+          "bytes": {
+            "do": 11900,
+            "records": 562689
+          },
+          "db": {
+            "sent": 0,
+            "received": 0,
+            "transactions": {
+              "n": 0
+            },
+            "writes": 0,
+            "revisionsBytes": 0
+          }
+        },
+        "foreign": {
+          "durationMs": 30.64,
+          "ack": {
+            "n": 100,
+            "median": 8.25,
+            "p95": 18.81,
+            "max": 19.39,
+            "above20": 0
+          },
+          "wire": {
+            "sent": 11900,
+            "received": 8100
+          },
+          "events": {
+            "do": 100,
+            "records": 100
+          },
+          "bytes": {
+            "do": 11900,
+            "records": 8100
+          },
+          "db": {
+            "sent": 0,
+            "received": 0,
+            "transactions": {
+              "n": 0
+            },
+            "writes": 0,
+            "revisionsBytes": 0
+          }
+        },
+        "recovery": {
+          "durationMs": 2943.19,
+          "ack": {
+            "n": 100,
+            "median": 700.63,
+            "p95": 1233.55,
+            "max": 1333.08,
+            "above20": 100
+          },
+          "wire": {
+            "sent": 7100,
+            "received": 4264061
+          },
+          "events": {
+            "wire": 200,
+            "welcome": 100,
+            "state": 100,
+            "people": 100,
+            "update": 50,
+            "roster": 3662
+          },
+          "bytes": {
+            "wire": 10300,
+            "welcome": 2287200,
+            "state": 160780,
+            "people": 850739,
+            "update": 59476,
+            "roster": 902666
+          },
+          "db": {
+            "sent": 0,
+            "received": 0,
+            "transactions": {
+              "n": 94,
+              "median": 5.54,
+              "p95": 29.32,
+              "max": 32.15,
+              "above20": 10
+            },
+            "writes": 94,
+            "revisionsBytes": 8367598
+          }
+        },
+        "recovered-reviews": {
+          "durationMs": 279.95,
+          "ack": {
+            "n": 100,
+            "median": 155.23,
+            "p95": 236.55,
+            "max": 241.2,
+            "above20": 100
+          },
+          "wire": {
+            "sent": 11900,
+            "received": 562689
+          },
+          "events": {
+            "do": 100,
+            "records": 100
+          },
+          "bytes": {
+            "do": 11900,
+            "records": 562689
+          },
+          "db": {
+            "sent": 0,
+            "received": 0,
+            "transactions": {
+              "n": 0
+            },
+            "writes": 0,
+            "revisionsBytes": 0
+          }
+        },
+        "recovered-foreign": {
+          "durationMs": 68.21,
+          "ack": {
+            "n": 100,
+            "median": 42.42,
+            "p95": 47.67,
+            "max": 48.54,
+            "above20": 75
+          },
+          "wire": {
+            "sent": 11900,
+            "received": 8100
+          },
+          "events": {
+            "do": 100,
+            "records": 100
+          },
+          "bytes": {
+            "do": 11900,
+            "records": 8100
+          },
+          "db": {
+            "sent": 0,
+            "received": 0,
+            "transactions": {
+              "n": 0
+            },
+            "writes": 0,
+            "revisionsBytes": 0
+          }
+        }
+      },
+      "disconnects": 0,
+      "reconnected": 100,
+      "restored": 100,
+      "totalMs": 9682
+    },
+    "pg-rooms": {
+      "workers": 2,
+      "storage": "postgres",
+      "clients": 100,
+      "mode": "wire-5",
+      "matches": 50,
+      "officialMoves": 700,
+      "samples": {
+        "admission": {
+          "durationMs": 1487.15,
+          "ack": {
+            "n": 100,
+            "median": 435.91,
+            "p95": 687.87,
+            "max": 748.8,
+            "above20": 100
+          },
+          "wire": {
+            "sent": 1200,
+            "received": 4014019
+          },
+          "events": {
+            "wire": 200,
+            "welcome": 100,
+            "state": 100,
+            "people": 100,
+            "roster": 688
+          },
+          "bytes": {
+            "wire": 4400,
+            "welcome": 2287200,
+            "state": 36301,
+            "people": 952637,
+            "roster": 734681
+          },
+          "db": {
+            "sent": 511219,
+            "received": 490935,
+            "transactions": {
+              "n": 16,
+              "median": 81.3,
+              "p95": 178.68,
+              "max": 178.68,
+              "above20": 15
+            },
+            "writes": 13,
+            "revisionsBytes": 0
+          }
+        },
+        "idle": {
+          "durationMs": 1253.62,
+          "wire": {
+            "sent": 0,
+            "received": 0
+          },
+          "events": {},
+          "bytes": {},
+          "db": {
+            "sent": 45296,
+            "received": 1919,
+            "transactions": {
+              "n": 0
+            },
+            "writes": 0,
+            "revisionsBytes": 0
+          }
+        },
+        "walking": {
+          "durationMs": 1558.91,
+          "lastStep": {
+            "n": 100,
+            "median": 57.07,
+            "p95": 144.93,
+            "max": 145.69,
+            "above20": 100
+          },
+          "commands": 1600,
+          "wire": {
+            "sent": 163408,
+            "received": 2596000
+          },
+          "events": {
+            "do": 1600,
+            "roster": 2300
+          },
+          "bytes": {
+            "do": 163408,
+            "roster": 2596000
+          },
+          "db": {
+            "sent": 1479114,
+            "received": 1464991,
+            "transactions": {
+              "n": 24,
+              "median": 24.08,
+              "p95": 53.74,
+              "max": 59.5,
+              "above20": 13
+            },
+            "writes": 23,
+            "revisionsBytes": 0
+          }
+        },
+        "private": {
+          "durationMs": 49.24,
+          "ack": {
+            "n": 50,
+            "median": 37.52,
+            "p95": 37.87,
+            "max": 39.05,
+            "above20": 49
+          },
+          "wire": {
+            "sent": 5250,
+            "received": 73090
+          },
+          "events": {
+            "do": 50,
+            "update": 50,
+            "roster": 100
+          },
+          "bytes": {
+            "do": 5250,
+            "update": 24590,
+            "roster": 48500
+          },
+          "db": {
+            "sent": 133442,
+            "received": 598,
+            "transactions": {
+              "n": 2,
+              "median": 14.21,
+              "p95": 17.35,
+              "max": 17.35,
+              "above20": 0
+            },
+            "writes": 2,
+            "revisionsBytes": 0
+          }
+        },
+        "invite": {
+          "durationMs": 78.92,
+          "ack": {
+            "n": 50,
+            "median": 63.7,
+            "p95": 77.35,
+            "max": 77.46,
+            "above20": 50
+          },
+          "wire": {
+            "sent": 6700,
+            "received": 87653
+          },
+          "events": {
+            "do": 50,
+            "update": 100,
+            "notice": 50,
+            "roster": 100
+          },
+          "bytes": {
+            "do": 6700,
+            "update": 37003,
+            "notice": 2150,
+            "roster": 48500
+          },
+          "db": {
+            "sent": 92973,
+            "received": 128709,
+            "transactions": {
+              "n": 3,
+              "median": 27.62,
+              "p95": 35.57,
+              "max": 35.57,
+              "above20": 2
+            },
+            "writes": 1,
+            "revisionsBytes": 0
+          }
+        },
+        "join": {
+          "durationMs": 152.35,
+          "ack": {
+            "n": 100,
+            "median": 90.57,
+            "p95": 150.45,
+            "max": 151.22,
+            "above20": 100
+          },
+          "wire": {
+            "sent": 5200,
+            "received": 411891
+          },
+          "events": {
+            "do": 50,
+            "update": 100,
+            "roster": 200
+          },
+          "bytes": {
+            "do": 5200,
+            "update": 130091,
+            "roster": 281800
+          },
+          "db": {
+            "sent": 252683,
+            "received": 203176,
+            "transactions": {
+              "n": 3,
+              "median": 29.96,
+              "p95": 51.84,
+              "max": 51.84,
+              "above20": 2
+            },
+            "writes": 2,
+            "revisionsBytes": 0
+          }
+        },
+        "match": {
+          "durationMs": 2838.04,
+          "ack": {
+            "n": 700,
+            "median": 245.28,
+            "p95": 525.37,
+            "max": 588.41,
+            "above20": 700
+          },
+          "rounds": {
+            "n": 7,
+            "median": 400.96,
+            "p95": 600.56,
+            "max": 600.56,
+            "above20": 7
+          },
+          "wire": {
+            "sent": 98700,
+            "received": 1596287
+          },
+          "events": {
+            "do": 700,
+            "update": 1400
+          },
+          "bytes": {
+            "do": 98700,
+            "update": 1596287
+          },
+          "db": {
+            "sent": 9337932,
+            "received": 8799485,
+            "transactions": {
+              "n": 30,
+              "median": 96.61,
+              "p95": 265.56,
+              "max": 394.25,
+              "above20": 27
+            },
+            "writes": 23,
+            "revisionsBytes": 0
+          }
+        },
+        "reviews": {
+          "durationMs": 177.8,
+          "ack": {
+            "n": 100,
+            "median": 121.21,
+            "p95": 156.93,
+            "max": 161.85,
+            "above20": 100
+          },
+          "wire": {
+            "sent": 11900,
+            "received": 563050
+          },
+          "events": {
+            "do": 100,
+            "records": 100
+          },
+          "bytes": {
+            "do": 11900,
+            "records": 563050
+          },
+          "db": {
+            "sent": 22311,
+            "received": 1239633,
+            "transactions": {
+              "n": 4,
+              "median": 33.66,
+              "p95": 114.66,
+              "max": 114.66,
+              "above20": 3
+            },
+            "writes": 0,
+            "revisionsBytes": 0
+          }
+        },
+        "foreign": {
+          "durationMs": 48.84,
+          "ack": {
+            "n": 100,
+            "median": 30.43,
+            "p95": 47.37,
+            "max": 47.64,
+            "above20": 100
+          },
+          "wire": {
+            "sent": 11910,
+            "received": 8100
+          },
+          "events": {
+            "do": 100,
+            "records": 100,
+            "wire": 5
+          },
+          "bytes": {
+            "do": 11900,
+            "records": 8100,
+            "wire": 10
+          },
+          "db": {
+            "sent": 16652,
+            "received": 832,
+            "transactions": {
+              "n": 2,
+              "median": 21.92,
+              "p95": 33.04,
+              "max": 33.04,
+              "above20": 2
+            },
+            "writes": 0,
+            "revisionsBytes": 0
+          }
+        },
+        "recovery": {
+          "durationMs": 2456.78,
+          "ack": {
+            "n": 100,
+            "median": 413.93,
+            "p95": 583.55,
+            "max": 645.96,
+            "above20": 100
+          },
+          "wire": {
+            "sent": 7100,
+            "received": 4199178
+          },
+          "events": {
+            "wire": 200,
+            "welcome": 100,
+            "state": 100,
+            "people": 100,
+            "update": 50
+          },
+          "bytes": {
+            "wire": 10300,
+            "welcome": 2287200,
+            "state": 160919,
+            "people": 1670300,
+            "update": 77559
+          },
+          "db": {
+            "sent": 1553718,
+            "received": 1303525,
+            "transactions": {
+              "n": 12,
+              "median": 123.77,
+              "p95": 209.12,
+              "max": 209.12,
+              "above20": 12
+            },
+            "writes": 9,
+            "revisionsBytes": 0
+          }
+        },
+        "recovered-reviews": {
+          "durationMs": 207.17,
+          "ack": {
+            "n": 100,
+            "median": 144.91,
+            "p95": 187.79,
+            "max": 196.15,
+            "above20": 100
+          },
+          "wire": {
+            "sent": 11900,
+            "received": 563050
+          },
+          "events": {
+            "do": 100,
+            "records": 100
+          },
+          "bytes": {
+            "do": 11900,
+            "records": 563050
+          },
+          "db": {
+            "sent": 21871,
+            "received": 1239330,
+            "transactions": {
+              "n": 3,
+              "median": 80.06,
+              "p95": 132.05,
+              "max": 132.05,
+              "above20": 3
+            },
+            "writes": 0,
+            "revisionsBytes": 0
+          }
+        },
+        "recovered-foreign": {
+          "durationMs": 44.98,
+          "ack": {
+            "n": 100,
+            "median": 28.11,
+            "p95": 39.74,
+            "max": 40.04,
+            "above20": 100
+          },
+          "wire": {
+            "sent": 11900,
+            "received": 8100
+          },
+          "events": {
+            "do": 100,
+            "records": 100
+          },
+          "bytes": {
+            "do": 11900,
+            "records": 8100
+          },
+          "db": {
+            "sent": 16652,
+            "received": 832,
+            "transactions": {
+              "n": 2,
+              "median": 14.22,
+              "p95": 24.18,
+              "max": 24.18,
+              "above20": 1
+            },
+            "writes": 0,
+            "revisionsBytes": 0
+          }
+        }
+      },
+      "disconnects": 0,
+      "reconnected": 100,
+      "totalMs": 15690
+    },
+    "sql-rooms-transport.a": {
+      "workers": 1,
+      "storage": "sqlite",
+      "clients": 100,
+      "mode": "wire-5",
+      "matches": 50,
+      "officialMoves": 700,
+      "samples": {
+        "admission": {
+          "durationMs": 1173.33,
+          "ack": {
+            "n": 100,
+            "median": 151.71,
+            "p95": 531.78,
+            "max": 537.03,
+            "above20": 100
+          },
+          "wire": {
+            "sent": 7100,
+            "received": 4018170
+          },
+          "events": {
+            "wire": 200,
+            "welcome": 100,
+            "state": 100,
+            "people": 100,
+            "roster": 970
+          },
+          "bytes": {
+            "wire": 10300,
+            "welcome": 2287200,
+            "state": 36278,
+            "people": 907967,
+            "roster": 783525
+          },
+          "db": {
+            "sent": 0,
+            "received": 0,
+            "transactions": {
+              "n": 37,
+              "median": 4.04,
+              "p95": 13.22,
+              "max": 14.31,
+              "above20": 0
+            },
+            "writes": 37,
+            "revisionsBytes": 933806
+          }
+        },
+        "idle": {
+          "durationMs": 1253.24,
+          "wire": {
+            "sent": 0,
+            "received": 0
+          },
+          "events": {},
+          "bytes": {},
+          "db": {
+            "sent": 0,
+            "received": 0,
+            "transactions": {
+              "n": 0
+            },
+            "writes": 0,
+            "revisionsBytes": 0
+          }
+        },
+        "walking": {
+          "durationMs": 1860.87,
+          "lastStep": {
+            "n": 100,
+            "median": 47.26,
+            "p95": 56.06,
+            "max": 56.46,
+            "above20": 100
+          },
+          "commands": 1600,
+          "wire": {
+            "sent": 163408,
+            "received": 3557000
+          },
+          "events": {
+            "do": 1600,
+            "roster": 2300
+          },
+          "bytes": {
+            "do": 163408,
+            "roster": 3557000
+          },
+          "db": {
+            "sent": 0,
+            "received": 0,
+            "transactions": {
+              "n": 13,
+              "median": 6.84,
+              "p95": 45.35,
+              "max": 45.35,
+              "above20": 2
+            },
+            "writes": 13,
+            "revisionsBytes": 338110
+          }
+        },
+        "private": {
+          "durationMs": 51.32,
+          "ack": {
+            "n": 50,
+            "median": 42.26,
+            "p95": 42.49,
+            "max": 42.5,
+            "above20": 49
+          },
+          "wire": {
+            "sent": 5250,
+            "received": 120478
+          },
+          "events": {
+            "do": 50,
+            "update": 50,
+            "roster": 100
+          },
+          "bytes": {
+            "do": 5250,
+            "update": 24578,
+            "roster": 95900
+          },
+          "db": {
+            "sent": 0,
+            "received": 0,
+            "transactions": {
+              "n": 2,
+              "median": 0.97,
+              "p95": 6.2,
+              "max": 6.2,
+              "above20": 0
+            },
+            "writes": 2,
+            "revisionsBytes": 58881
+          }
+        },
+        "invite": {
+          "durationMs": 44.14,
+          "ack": {
+            "n": 50,
+            "median": 34.81,
+            "p95": 35.6,
+            "max": 35.65,
+            "above20": 50
+          },
+          "wire": {
+            "sent": 6700,
+            "received": 39125
+          },
+          "events": {
+            "do": 50,
+            "update": 100,
+            "notice": 50
+          },
+          "bytes": {
+            "do": 6700,
+            "update": 36980,
+            "notice": 2145
+          },
+          "db": {
+            "sent": 0,
+            "received": 0,
+            "transactions": {
+              "n": 1,
+              "median": 3.14,
+              "p95": 3.14,
+              "max": 3.14,
+              "above20": 0
+            },
+            "writes": 1,
+            "revisionsBytes": 39487
+          }
+        },
+        "join": {
+          "durationMs": 82.12,
+          "ack": {
+            "n": 100,
+            "median": 71.53,
+            "p95": 75.24,
+            "max": 75.42,
+            "above20": 98
+          },
+          "wire": {
+            "sent": 5200,
+            "received": 410458
+          },
+          "events": {
+            "do": 50,
+            "update": 100,
+            "roster": 100
+          },
+          "bytes": {
+            "do": 5200,
+            "update": 130058,
+            "roster": 280400
+          },
+          "db": {
+            "sent": 0,
+            "received": 0,
+            "transactions": {
+              "n": 2,
+              "median": 1.59,
+              "p95": 2.02,
+              "max": 2.02,
+              "above20": 0
+            },
+            "writes": 2,
+            "revisionsBytes": 105685
+          }
+        },
+        "match": {
+          "durationMs": 1629.16,
+          "ack": {
+            "n": 700,
+            "median": 151.06,
+            "p95": 659.18,
+            "max": 670.73,
+            "above20": 700
+          },
+          "rounds": {
+            "n": 7,
+            "median": 154.26,
+            "p95": 676.72,
+            "max": 676.72,
+            "above20": 7
+          },
+          "wire": {
+            "sent": 98700,
+            "received": 1182966
+          },
+          "events": {
+            "do": 700,
+            "update": 1400
+          },
+          "bytes": {
+            "do": 98700,
+            "update": 1182966
+          },
+          "db": {
+            "sent": 0,
+            "received": 0,
+            "transactions": {
+              "n": 10,
+              "median": 9.17,
+              "p95": 54.69,
+              "max": 54.69,
+              "above20": 4
+            },
+            "writes": 10,
+            "revisionsBytes": 3438156
+          }
+        },
+        "reviews": {
+          "durationMs": 209.21,
+          "ack": {
+            "n": 100,
+            "median": 101.68,
+            "p95": 191.17,
+            "max": 201.31,
+            "above20": 93
+          },
+          "wire": {
+            "sent": 11900,
+            "received": 562850
+          },
+          "events": {
+            "do": 100,
+            "records": 100
+          },
+          "bytes": {
+            "do": 11900,
+            "records": 562850
+          },
+          "db": {
+            "sent": 0,
+            "received": 0,
+            "transactions": {
+              "n": 0
+            },
+            "writes": 0,
+            "revisionsBytes": 0
+          }
+        },
+        "foreign": {
+          "durationMs": 24.34,
+          "ack": {
+            "n": 100,
+            "median": 16.23,
+            "p95": 21.47,
+            "max": 21.5,
+            "above20": 42
+          },
+          "wire": {
+            "sent": 11900,
+            "received": 8100
+          },
+          "events": {
+            "do": 100,
+            "records": 100
+          },
+          "bytes": {
+            "do": 11900,
+            "records": 8100
+          },
+          "db": {
+            "sent": 0,
+            "received": 0,
+            "transactions": {
+              "n": 0
+            },
+            "writes": 0,
+            "revisionsBytes": 0
+          }
+        },
+        "recovery": {
+          "durationMs": 2965.31,
+          "ack": {
+            "n": 100,
+            "median": 906.72,
+            "p95": 1224.18,
+            "max": 1260.17,
+            "above20": 100
+          },
+          "wire": {
+            "sent": 7100,
+            "received": 4261087
+          },
+          "events": {
+            "wire": 200,
+            "welcome": 100,
+            "state": 100,
+            "update": 50,
+            "people": 100,
+            "roster": 3533
+          },
+          "bytes": {
+            "wire": 10300,
+            "welcome": 2287200,
+            "state": 160786,
+            "update": 59479,
+            "people": 854075,
+            "roster": 896347
+          },
+          "db": {
+            "sent": 0,
+            "received": 0,
+            "transactions": {
+              "n": 90,
+              "median": 4.47,
+              "p95": 13.49,
+              "max": 40.53,
+              "above20": 3
+            },
+            "writes": 90,
+            "revisionsBytes": 8011530
+          }
+        },
+        "recovered-reviews": {
+          "durationMs": 268.72,
+          "ack": {
+            "n": 100,
+            "median": 125.02,
+            "p95": 254.95,
+            "max": 266.72,
+            "above20": 95
+          },
+          "wire": {
+            "sent": 11900,
+            "received": 562850
+          },
+          "events": {
+            "do": 100,
+            "records": 100
+          },
+          "bytes": {
+            "do": 11900,
+            "records": 562850
+          },
+          "db": {
+            "sent": 0,
+            "received": 0,
+            "transactions": {
+              "n": 0
+            },
+            "writes": 0,
+            "revisionsBytes": 0
+          }
+        },
+        "recovered-foreign": {
+          "durationMs": 71.43,
+          "ack": {
+            "n": 100,
+            "median": 39.65,
+            "p95": 56.72,
+            "max": 61.64,
+            "above20": 71
+          },
+          "wire": {
+            "sent": 11900,
+            "received": 8100
+          },
+          "events": {
+            "do": 100,
+            "records": 100
+          },
+          "bytes": {
+            "do": 11900,
+            "records": 8100
+          },
+          "db": {
+            "sent": 0,
+            "received": 0,
+            "transactions": {
+              "n": 0
+            },
+            "writes": 0,
+            "revisionsBytes": 0
+          }
+        }
+      },
+      "disconnects": 0,
+      "reconnected": 100,
+      "restored": 100,
+      "totalMs": 10728
+    },
+    "pg-rooms-pg-ordered.a": {
+      "workers": 2,
+      "storage": "postgres",
+      "clients": 100,
+      "mode": "wire-5",
+      "matches": 50,
+      "officialMoves": 700,
+      "samples": {
+        "admission": {
+          "durationMs": 1124.15,
+          "ack": {
+            "n": 100,
+            "median": 302.77,
+            "p95": 543.08,
+            "max": 670.61,
+            "above20": 100
+          },
+          "wire": {
+            "sent": 1200,
+            "received": 4016302
+          },
+          "events": {
+            "wire": 200,
+            "welcome": 100,
+            "state": 100,
+            "people": 100,
+            "roster": 787
+          },
+          "bytes": {
+            "wire": 4400,
+            "welcome": 2287200,
+            "state": 36301,
+            "people": 953806,
+            "roster": 735795
+          },
+          "db": {
+            "sent": 579768,
+            "received": 538417,
+            "transactions": {
+              "n": 16,
+              "median": 52.88,
+              "p95": 148.2,
+              "max": 148.2,
+              "above20": 15
+            },
+            "writes": 13,
+            "revisionsBytes": 0
+          }
+        },
+        "idle": {
+          "durationMs": 1256.29,
+          "wire": {
+            "sent": 0,
+            "received": 0
+          },
+          "events": {},
+          "bytes": {},
+          "db": {
+            "sent": 47680,
+            "received": 2020,
+            "transactions": {
+              "n": 0
+            },
+            "writes": 0,
+            "revisionsBytes": 0
+          }
+        },
+        "walking": {
+          "durationMs": 2105.43,
+          "lastStep": {
+            "n": 100,
+            "median": 207.63,
+            "p95": 230.83,
+            "max": 231.05,
+            "above20": 100
+          },
+          "commands": 1600,
+          "wire": {
+            "sent": 163408,
+            "received": 2810600
+          },
+          "events": {
+            "do": 1600,
+            "roster": 2500
+          },
+          "bytes": {
+            "do": 163408,
+            "roster": 2810600
+          },
+          "db": {
+            "sent": 1652675,
+            "received": 1628335,
+            "transactions": {
+              "n": 26,
+              "median": 30.28,
+              "p95": 228.18,
+              "max": 265.02,
+              "above20": 19
+            },
+            "writes": 25,
+            "revisionsBytes": 0
+          }
+        },
+        "private": {
+          "durationMs": 38.49,
+          "ack": {
+            "n": 50,
+            "median": 34.42,
+            "p95": 36.96,
+            "max": 37.13,
+            "above20": 50
+          },
+          "wire": {
+            "sent": 5250,
+            "received": 72790
+          },
+          "events": {
+            "do": 50,
+            "update": 50,
+            "roster": 50
+          },
+          "bytes": {
+            "do": 5250,
+            "update": 24590,
+            "roster": 48200
+          },
+          "db": {
+            "sent": 72144,
+            "received": 299,
+            "transactions": {
+              "n": 1,
+              "median": 19.89,
+              "p95": 19.89,
+              "max": 19.89,
+              "above20": 0
+            },
+            "writes": 1,
+            "revisionsBytes": 0
+          }
+        },
+        "invite": {
+          "durationMs": 94.87,
+          "ack": {
+            "n": 50,
+            "median": 70.25,
+            "p95": 70.48,
+            "max": 81.02,
+            "above20": 50
+          },
+          "wire": {
+            "sent": 6700,
+            "received": 87353
+          },
+          "events": {
+            "do": 50,
+            "update": 100,
+            "notice": 50,
+            "roster": 50
+          },
+          "bytes": {
+            "do": 6700,
+            "update": 37003,
+            "notice": 2150,
+            "roster": 48200
+          },
+          "db": {
+            "sent": 146128,
+            "received": 109950,
+            "transactions": {
+              "n": 3,
+              "median": 14.2,
+              "p95": 28.33,
+              "max": 28.33,
+              "above20": 1
+            },
+            "writes": 2,
+            "revisionsBytes": 0
+          }
+        },
+        "join": {
+          "durationMs": 103.45,
+          "ack": {
+            "n": 100,
+            "median": 62.22,
+            "p95": 102.28,
+            "max": 102.44,
+            "above20": 100
+          },
+          "wire": {
+            "sent": 5200,
+            "received": 410491
+          },
+          "events": {
+            "do": 50,
+            "update": 100,
+            "roster": 100
+          },
+          "bytes": {
+            "do": 5200,
+            "update": 130091,
+            "roster": 280400
+          },
+          "db": {
+            "sent": 180155,
+            "received": 187605,
+            "transactions": {
+              "n": 2,
+              "median": 27.43,
+              "p95": 56.71,
+              "max": 56.71,
+              "above20": 2
+            },
+            "writes": 1,
+            "revisionsBytes": 0
+          }
+        },
+        "match": {
+          "durationMs": 2883.67,
+          "ack": {
+            "n": 700,
+            "median": 319.88,
+            "p95": 615.91,
+            "max": 629.83,
+            "above20": 700
+          },
+          "rounds": {
+            "n": 7,
+            "median": 371.92,
+            "p95": 634.18,
+            "max": 634.18,
+            "above20": 7
+          },
+          "wire": {
+            "sent": 98700,
+            "received": 1184021
+          },
+          "events": {
+            "do": 700,
+            "update": 1400
+          },
+          "bytes": {
+            "do": 98700,
+            "update": 1184021
+          },
+          "db": {
+            "sent": 6875169,
+            "received": 6386582,
+            "transactions": {
+              "n": 22,
+              "median": 89.46,
+              "p95": 318.03,
+              "max": 574.87,
+              "above20": 19
+            },
+            "writes": 15,
+            "revisionsBytes": 0
+          }
+        },
+        "reviews": {
+          "durationMs": 267.45,
+          "ack": {
+            "n": 100,
+            "median": 195.73,
+            "p95": 243.38,
+            "max": 254.32,
+            "above20": 100
+          },
+          "wire": {
+            "sent": 11900,
+            "received": 563000
+          },
+          "events": {
+            "do": 100,
+            "records": 100
+          },
+          "bytes": {
+            "do": 11900,
+            "records": 563000
+          },
+          "db": {
+            "sent": 21871,
+            "received": 1239230,
+            "transactions": {
+              "n": 3,
+              "median": 114.37,
+              "p95": 186.49,
+              "max": 186.49,
+              "above20": 3
+            },
+            "writes": 0,
+            "revisionsBytes": 0
+          }
+        },
+        "foreign": {
+          "durationMs": 83.39,
+          "ack": {
+            "n": 100,
+            "median": 30.59,
+            "p95": 74.3,
+            "max": 74.38,
+            "above20": 100
+          },
+          "wire": {
+            "sent": 11920,
+            "received": 8100
+          },
+          "events": {
+            "do": 100,
+            "records": 100,
+            "wire": 10
+          },
+          "bytes": {
+            "do": 11900,
+            "records": 8100,
+            "wire": 20
+          },
+          "db": {
+            "sent": 16652,
+            "received": 832,
+            "transactions": {
+              "n": 2,
+              "median": 20.81,
+              "p95": 32.88,
+              "max": 32.88,
+              "above20": 2
+            },
+            "writes": 0,
+            "revisionsBytes": 0
+          }
+        },
+        "recovery": {
+          "durationMs": 3937.62,
+          "ack": {
+            "n": 100,
+            "median": 780,
+            "p95": 1109.77,
+            "max": 1166.65,
+            "above20": 100
+          },
+          "wire": {
+            "sent": 7100,
+            "received": 4123289
+          },
+          "events": {
+            "wire": 200,
+            "welcome": 100,
+            "state": 100,
+            "people": 100,
+            "update": 50
+          },
+          "bytes": {
+            "wire": 10300,
+            "welcome": 2287200,
+            "state": 160889,
+            "people": 1670300,
+            "update": 1700
+          },
+          "db": {
+            "sent": 1088383,
+            "received": 943930,
+            "transactions": {
+              "n": 9,
+              "median": 266.75,
+              "p95": 451.59,
+              "max": 451.59,
+              "above20": 9
+            },
+            "writes": 6,
+            "revisionsBytes": 0
+          }
+        },
+        "recovered-reviews": {
+          "durationMs": 780.38,
+          "ack": {
+            "n": 100,
+            "median": 396.98,
+            "p95": 764.99,
+            "max": 765.23,
+            "above20": 100
+          },
+          "wire": {
+            "sent": 11900,
+            "received": 563000
+          },
+          "events": {
+            "do": 100,
+            "records": 100
+          },
+          "bytes": {
+            "do": 11900,
+            "records": 563000
+          },
+          "db": {
+            "sent": 23804,
+            "received": 1239017,
+            "transactions": {
+              "n": 2,
+              "median": 275.1,
+              "p95": 574.85,
+              "max": 574.85,
+              "above20": 2
+            },
+            "writes": 0,
+            "revisionsBytes": 0
+          }
+        },
+        "recovered-foreign": {
+          "durationMs": 131.9,
+          "ack": {
+            "n": 100,
+            "median": 96.59,
+            "p95": 130.07,
+            "max": 130.34,
+            "above20": 100
+          },
+          "wire": {
+            "sent": 11900,
+            "received": 8100
+          },
+          "events": {
+            "do": 100,
+            "records": 100
+          },
+          "bytes": {
+            "do": 11900,
+            "records": 8100
+          },
+          "db": {
+            "sent": 23804,
+            "received": 1135,
+            "transactions": {
+              "n": 2,
+              "median": 80.98,
+              "p95": 101.3,
+              "max": 101.3,
+              "above20": 2
+            },
+            "writes": 0,
+            "revisionsBytes": 0
+          }
+        }
+      },
+      "disconnects": 0,
+      "reconnected": 100,
+      "totalMs": 14975
+    },
+    "pg-rooms-mixed.a": {
+      "workers": 2,
+      "storage": "postgres",
+      "clients": 100,
+      "mode": "wire-5",
+      "matches": 50,
+      "officialMoves": 700,
+      "samples": {
+        "admission": {
+          "durationMs": 1488.25,
+          "ack": {
+            "n": 100,
+            "median": 386.64,
+            "p95": 618.2,
+            "max": 705.83,
+            "above20": 100
+          },
+          "wire": {
+            "sent": 1200,
+            "received": 4014922
+          },
+          "events": {
+            "wire": 200,
+            "welcome": 100,
+            "state": 100,
+            "people": 100,
+            "roster": 727
+          },
+          "bytes": {
+            "wire": 4400,
+            "welcome": 2287200,
+            "state": 36301,
+            "people": 972510,
+            "roster": 715711
+          },
+          "db": {
+            "sent": 534407,
+            "received": 477349,
+            "transactions": {
+              "n": 15,
+              "median": 99.83,
+              "p95": 164.1,
+              "max": 164.1,
+              "above20": 14
+            },
+            "writes": 12,
+            "revisionsBytes": 0
+          }
+        },
+        "idle": {
+          "durationMs": 1254.3,
+          "wire": {
+            "sent": 0,
+            "received": 0
+          },
+          "events": {},
+          "bytes": {},
+          "db": {
+            "sent": 47680,
+            "received": 2020,
+            "transactions": {
+              "n": 0
+            },
+            "writes": 0,
+            "revisionsBytes": 0
+          }
+        },
+        "walking": {
+          "durationMs": 1939.59,
+          "lastStep": {
+            "n": 100,
+            "median": 60.64,
+            "p95": 123.08,
+            "max": 123.42,
+            "above20": 100
+          },
+          "commands": 1600,
+          "wire": {
+            "sent": 163408,
+            "received": 2605900
+          },
+          "events": {
+            "do": 1600,
+            "roster": 2500
+          },
+          "bytes": {
+            "do": 163408,
+            "roster": 2605900
+          },
+          "db": {
+            "sent": 1622512,
+            "received": 1556143,
+            "transactions": {
+              "n": 27,
+              "median": 21.61,
+              "p95": 105.72,
+              "max": 122.05,
+              "above20": 15
+            },
+            "writes": 25,
+            "revisionsBytes": 0
+          }
+        },
+        "private": {
+          "durationMs": 58.85,
+          "ack": {
+            "n": 50,
+            "median": 44.03,
+            "p95": 46.89,
+            "max": 47.75,
+            "above20": 50
+          },
+          "wire": {
+            "sent": 5250,
+            "received": 72790
+          },
+          "events": {
+            "do": 50,
+            "update": 50,
+            "roster": 50
+          },
+          "bytes": {
+            "do": 5250,
+            "update": 24590,
+            "roster": 48200
+          },
+          "db": {
+            "sent": 72927,
+            "received": 400,
+            "transactions": {
+              "n": 1,
+              "median": 35.05,
+              "p95": 35.05,
+              "max": 35.05,
+              "above20": 1
+            },
+            "writes": 1,
+            "revisionsBytes": 0
+          }
+        },
+        "invite": {
+          "durationMs": 110.8,
+          "ack": {
+            "n": 50,
+            "median": 107.32,
+            "p95": 107.59,
+            "max": 107.62,
+            "above20": 50
+          },
+          "wire": {
+            "sent": 6700,
+            "received": 87353
+          },
+          "events": {
+            "do": 50,
+            "update": 100,
+            "notice": 50,
+            "roster": 50
+          },
+          "bytes": {
+            "do": 6700,
+            "update": 37003,
+            "notice": 2150,
+            "roster": 48200
+          },
+          "db": {
+            "sent": 147756,
+            "received": 107550,
+            "transactions": {
+              "n": 3,
+              "median": 17.05,
+              "p95": 22.1,
+              "max": 22.1,
+              "above20": 1
+            },
+            "writes": 2,
+            "revisionsBytes": 0
+          }
+        },
+        "join": {
+          "durationMs": 108.82,
+          "ack": {
+            "n": 100,
+            "median": 56.21,
+            "p95": 86.71,
+            "max": 86.82,
+            "above20": 100
+          },
+          "wire": {
+            "sent": 5200,
+            "received": 410491
+          },
+          "events": {
+            "do": 50,
+            "update": 100,
+            "roster": 100
+          },
+          "bytes": {
+            "do": 5200,
+            "update": 130091,
+            "roster": 280400
+          },
+          "db": {
+            "sent": 178655,
+            "received": 182605,
+            "transactions": {
+              "n": 2,
+              "median": 43.63,
+              "p95": 48.66,
+              "max": 48.66,
+              "above20": 2
+            },
+            "writes": 1,
+            "revisionsBytes": 0
+          }
+        },
+        "match": {
+          "durationMs": 2366.7,
+          "ack": {
+            "n": 700,
+            "median": 228.1,
+            "p95": 454.82,
+            "max": 493.26,
+            "above20": 700
+          },
+          "rounds": {
+            "n": 7,
+            "median": 298.1,
+            "p95": 508,
+            "max": 508,
+            "above20": 7
+          },
+          "wire": {
+            "sent": 98700,
+            "received": 1606865
+          },
+          "events": {
+            "do": 700,
+            "update": 1400
+          },
+          "bytes": {
+            "do": 98700,
+            "update": 1606865
+          },
+          "db": {
+            "sent": 7901596,
+            "received": 7382534,
+            "transactions": {
+              "n": 26,
+              "median": 78.38,
+              "p95": 198.91,
+              "max": 370.66,
+              "above20": 23
+            },
+            "writes": 18,
+            "revisionsBytes": 0
+          }
+        },
+        "reviews": {
+          "durationMs": 192.07,
+          "ack": {
+            "n": 100,
+            "median": 138.1,
+            "p95": 164.43,
+            "max": 170.41,
+            "above20": 100
+          },
+          "wire": {
+            "sent": 11900,
+            "received": 562950
+          },
+          "events": {
+            "do": 100,
+            "records": 100
+          },
+          "bytes": {
+            "do": 11900,
+            "records": 562950
+          },
+          "db": {
+            "sent": 21862,
+            "received": 1239122,
+            "transactions": {
+              "n": 3,
+              "median": 97.41,
+              "p95": 117.51,
+              "max": 117.51,
+              "above20": 3
+            },
+            "writes": 0,
+            "revisionsBytes": 0
+          }
+        },
+        "foreign": {
+          "durationMs": 43.82,
+          "ack": {
+            "n": 100,
+            "median": 20.94,
+            "p95": 37.7,
+            "max": 38.27,
+            "above20": 52
+          },
+          "wire": {
+            "sent": 12010,
+            "received": 8100
+          },
+          "events": {
+            "do": 100,
+            "records": 100,
+            "wire": 55
+          },
+          "bytes": {
+            "do": 11900,
+            "records": 8100,
+            "wire": 110
+          },
+          "db": {
+            "sent": 19487,
+            "received": 1248,
+            "transactions": {
+              "n": 3,
+              "median": 15.69,
+              "p95": 18.91,
+              "max": 18.91,
+              "above20": 0
+            },
+            "writes": 0,
+            "revisionsBytes": 0
+          }
+        },
+        "recovery": {
+          "durationMs": 3299.39,
+          "ack": {
+            "n": 100,
+            "median": 634.18,
+            "p95": 901.03,
+            "max": 913.51,
+            "above20": 100
+          },
+          "wire": {
+            "sent": 7100,
+            "received": 4194461
+          },
+          "events": {
+            "wire": 200,
+            "welcome": 100,
+            "state": 100,
+            "people": 100,
+            "update": 47
+          },
+          "bytes": {
+            "wire": 10300,
+            "welcome": 2287200,
+            "state": 160877,
+            "people": 1670300,
+            "update": 72884
+          },
+          "db": {
+            "sent": 1394024,
+            "received": 1052484,
+            "transactions": {
+              "n": 10,
+              "median": 123.35,
+              "p95": 308.93,
+              "max": 308.93,
+              "above20": 10
+            },
+            "writes": 8,
+            "revisionsBytes": 0
+          }
+        },
+        "recovered-reviews": {
+          "durationMs": 257.42,
+          "ack": {
+            "n": 100,
+            "median": 147.06,
+            "p95": 224.58,
+            "max": 238.62,
+            "above20": 100
+          },
+          "wire": {
+            "sent": 11900,
+            "received": 567600
+          },
+          "events": {
+            "do": 100,
+            "records": 100,
+            "update": 3
+          },
+          "bytes": {
+            "do": 11900,
+            "records": 562950,
+            "update": 4650
+          },
+          "db": {
+            "sent": 19036,
+            "received": 1369764,
+            "transactions": {
+              "n": 2,
+              "median": 76.85,
+              "p95": 170.82,
+              "max": 170.82,
+              "above20": 2
+            },
+            "writes": 0,
+            "revisionsBytes": 0
+          }
+        },
+        "recovered-foreign": {
+          "durationMs": 73.52,
+          "ack": {
+            "n": 100,
+            "median": 40.35,
+            "p95": 58.13,
+            "max": 58.68,
+            "above20": 100
+          },
+          "wire": {
+            "sent": 11900,
+            "received": 8100
+          },
+          "events": {
+            "do": 100,
+            "records": 100
+          },
+          "bytes": {
+            "do": 11900,
+            "records": 8100
+          },
+          "db": {
+            "sent": 24688,
+            "received": 1765,
+            "transactions": {
+              "n": 4,
+              "median": 21.9,
+              "p95": 32.08,
+              "max": 32.08,
+              "above20": 3
+            },
+            "writes": 0,
+            "revisionsBytes": 0
+          }
+        }
+      },
+      "disconnects": 0,
+      "reconnected": 100,
+      "totalMs": 14351
+    }
+  }
+}
