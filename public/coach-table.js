@@ -462,6 +462,22 @@ function ranks(game, b, k, seat, earlier) {
       '.'
     )
   }
+  // Opening values for the ordinary match, from docs/LOADSTONE.md.
+  // No pending weight or actual opponent action enters this comparison.
+  if (
+    game === 'weights' &&
+    target === 11 &&
+    rival.length === 7 &&
+    b.score[0] === 0 &&
+    b.score[1] === 0
+  ) {
+    if (k === 1)
+      return 'Your 1 cannot score now. With best play afterward it earns 53.2% of match points against 6 and 14.9% against 7. A draw counts half.'
+    if (k === 6)
+      return 'Your 6 scores six against 1 or 7. With best play afterward it earns 46.8% of match points against 1 and 68.0% against 7. A draw counts half.'
+    if (k === 7)
+      return 'Your 7 scores against 1 but overloads against 6. With best play afterward it earns 85.1% of match points against 1 and 32.0% against 6. A draw counts half.'
+  }
   const payoff = (x, y) => swing(game, x, y, target)
   if (game === 'stairs' && rival.length === 2) {
     // Round eight is forced. Only two pairings are possible, regardless
