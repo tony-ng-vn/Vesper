@@ -1,0 +1,271 @@
+{
+  "date": "2026-12-13",
+  "runtime": "Linux / Node 24.22.3",
+  "base": "0e3a0e8 plus resident and auction policies",
+  "cut": {
+    "seed": 2920001,
+    "count": 8,
+    "rank": {
+      "tables": 4480,
+      "high": 3662,
+      "tied": 1923,
+      "empty": 0,
+      "discards": 12336,
+      "firstHigh": 2368,
+      "firstAdvances": 2282,
+      "reversed": 1084,
+      "raised": 1289,
+      "firstTie": 2420,
+      "bids": [
+        {
+          "3": 490,
+          "4": 1683,
+          "5": 2225,
+          "6": 82
+        },
+        {
+          "2": 9,
+          "3": 646,
+          "4": 2179,
+          "5": 1237,
+          "6": 409
+        }
+      ],
+      "bidCpuUs": [
+        0,
+        3974,
+        4220,
+        50011
+      ],
+      "cpuUs": 26703577
+    },
+    "first": {
+      "tables": 4480,
+      "high": 2468,
+      "tied": 1254,
+      "empty": 74,
+      "discards": 12400,
+      "firstHigh": 2478,
+      "firstAdvances": 2242,
+      "reversed": 465,
+      "raised": 982,
+      "firstTie": 2940,
+      "bids": [
+        {
+          "3": 1,
+          "4": 298,
+          "5": 1330,
+          "6": 2848,
+          "7": 3
+        },
+        {
+          "3": 15,
+          "4": 383,
+          "5": 1597,
+          "6": 2426,
+          "7": 59
+        }
+      ],
+      "bidCpuUs": [
+        0,
+        3996,
+        7320,
+        87485
+      ],
+      "cpuUs": 34435606
+    },
+    "hash": "b9c7703ded5052e7697ebcf1b0388633a3d4ad2639dc22abcb1f51112274867a"
+  },
+  "verifiedValues": 8960,
+  "counterbids": 170240,
+  "league": {
+    "seed": 3015001,
+    "count": 240,
+    "mode": "priority",
+    "only": "full",
+    "cuts": [
+      {
+        "residents": {
+          "played": 420,
+          "high": 349,
+          "tied": 193,
+          "empty": 0,
+          "redirected": 0
+        },
+        "played": 480,
+        "high": 395,
+        "tied": 225,
+        "empty": 0,
+        "redirected": 0,
+        "guestHigher": {
+          "played": 22,
+          "high": 13,
+          "tied": 10,
+          "empty": 0,
+          "redirected": 0
+        },
+        "guestLower": {
+          "played": 38,
+          "high": 33,
+          "tied": 22,
+          "empty": 0,
+          "redirected": 0
+        }
+      },
+      {
+        "residents": {
+          "played": 419,
+          "high": 263,
+          "tied": 134,
+          "empty": 10,
+          "redirected": 33
+        },
+        "played": 480,
+        "high": 299,
+        "tied": 172,
+        "empty": 10,
+        "redirected": 48,
+        "guestHigher": {
+          "played": 26,
+          "high": 8,
+          "tied": 15,
+          "empty": 0,
+          "redirected": 15
+        },
+        "guestLower": {
+          "played": 35,
+          "high": 28,
+          "tied": 23,
+          "empty": 0,
+          "redirected": 0
+        }
+      }
+    ],
+    "changesBetweenSeasons": {
+      "partner": 54,
+      "cover": 124,
+      "semifinalists": 174,
+      "winner": 120
+    },
+    "summary": [
+      {
+        "entered": 240,
+        "rank5": 26,
+        "sole": 47,
+        "burn": 893,
+        "blank": 2,
+        "pieces": 726,
+        "eligible2": 240,
+        "invited2": 25,
+        "eligible3": 240,
+        "invited3": 52,
+        "choice3": 16,
+        "cover": 128,
+        "reports": 350,
+        "bye": 41,
+        "survive": 134,
+        "eligible4": 134,
+        "invited4": 58,
+        "eligible5": 134,
+        "invited5": 51,
+        "direct": 26,
+        "semi": 44,
+        "final": 18,
+        "rank3": 9,
+        "rank6": 97,
+        "rank4": 20,
+        "winner": 8,
+        "choice2": 18,
+        "received": 15,
+        "rank7": 81,
+        "partner": 58,
+        "choice5": 14,
+        "choice4": 31,
+        "rank1": 2,
+        "rank2": 5,
+        "sent": 6,
+        "saved4": 1
+      },
+      {
+        "entered": 240,
+        "rank5": 26,
+        "sole": 47,
+        "burn": 893,
+        "blank": 2,
+        "pieces": 726,
+        "eligible2": 240,
+        "invited2": 25,
+        "eligible3": 240,
+        "invited3": 52,
+        "choice3": 16,
+        "cover": 126,
+        "reports": 350,
+        "bye": 41,
+        "survive": 134,
+        "eligible4": 134,
+        "invited4": 62,
+        "eligible5": 134,
+        "invited5": 49,
+        "direct": 24,
+        "semi": 39,
+        "final": 19,
+        "winner": 8,
+        "rank3": 9,
+        "rank6": 97,
+        "rank4": 20,
+        "choice2": 18,
+        "received": 14,
+        "rank7": 81,
+        "partner": 62,
+        "choice5": 17,
+        "choice4": 37,
+        "rank1": 2,
+        "rank2": 5,
+        "sent": 8,
+        "saved4": 1
+      }
+    ],
+    "deltas": {
+      "pieces": {
+        "mean": 0,
+        "low": 0,
+        "high": 0
+      },
+      "bye": {
+        "mean": 0,
+        "low": 0,
+        "high": 0
+      },
+      "survive": {
+        "mean": 0,
+        "low": 0,
+        "high": 0
+      },
+      "direct": {
+        "mean": -0.008333333333333333,
+        "low": -0.03419099722553129,
+        "high": 0.017524330558864626
+      },
+      "semi": {
+        "mean": -0.020833333333333332,
+        "low": -0.06166666666666666,
+        "high": 0.02
+      },
+      "final": {
+        "mean": 0.004166666666666667,
+        "low": -0.03333219276120721,
+        "high": 0.04166552609454054
+      },
+      "winner": {
+        "mean": 0,
+        "low": -0.02834928585287821,
+        "high": 0.02834928585287821
+      }
+    },
+    "cpuUs": 105671879,
+    "hash": "baf8711d2d3f3d04a15deb50b7e7851d0a6b4cf47dfc0112ced768304ff35c3c",
+    "edition": 3,
+    "tables": 16107,
+    "moves": 271152
+  }
+}

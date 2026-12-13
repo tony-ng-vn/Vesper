@@ -2101,6 +2101,7 @@ function matchView() {
         : g.coop
           ? 'Partner’s turn'
           : 'Opponent’s turn'
+  if (m.overlapLow && m.play) turn = card ? 'Study six cards' : 'Pick two positions'
   let top =
     '<div class="seatTop">' +
     button(icon('back') + ' House', 'close') +

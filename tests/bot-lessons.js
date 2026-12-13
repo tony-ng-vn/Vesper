@@ -66,7 +66,7 @@ function audit(v, choice, row, seen, visited) {
     if (visited.has(signature)) row.revisits++
     visited.add(signature)
   }
-  if (v.id === 'stock' && v.round > 3) {
+  if (v.id === 'stock' && !v.market && v.round > 3) {
     const quote = v.log[2].match(/Tea\s+(\d+) · (\d+) · (\d+)/)
     if (quote[k + 1] !== '9') row.missed++
     row.known++

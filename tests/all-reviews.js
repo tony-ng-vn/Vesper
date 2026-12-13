@@ -97,6 +97,23 @@ try {
       }
       const selected = resume && actions.length < 2 ? 'q0' : move(m)
       assert.ok(actions.length < 650)
+      if (m.overlapLow) {
+        if (!actions.length) {
+          const first = page.locator('[data-memory="1"]')
+          await first.press('Space')
+          await first.press('ArrowRight')
+          await page.keyboard.press('Space')
+          await click('[data-memory="3"]')
+          await click('[data-do=rules]')
+          await click('[data-do=rules]')
+          assert.equal(await page.getAttribute('.position-seal', 'data-v'), '12')
+          await click('[data-memory="2"]')
+          await click('[data-memory="3"]')
+          assert.ok(await page.isDisabled('.position-seal'))
+        }
+        await click('[data-memory="' + ((selected % 10) + 1) + '"]')
+        await click('[data-memory="' + (Math.floor(selected / 10) + 1) + '"]')
+      }
       const locator = page.locator('[data-do=act]').filter({ visible: true })
       const index = await locator.evaluateAll(
         (els, target) => els.findIndex((e) => e.dataset.v === target),
@@ -127,6 +144,11 @@ try {
       const n = step === 2 ? 6 : 12
       assert.match(await page.innerText('.lesson-tip'), new RegExp(n + ' possibilities'))
       if (step === 2) await click('[data-do=reviewStep][data-v="-1"]')
+    }
+    if (id === 'memory') {
+      await page.waitForSelector('.lesson-tip:visible')
+      assert.equal(await page.locator('.memory-faces span').count(), 6)
+      assert.equal(await page.locator('.memory-faces .chosen').count(), 2)
     }
     await shot(id + '-review')
     const get = page.waitForEvent('download')

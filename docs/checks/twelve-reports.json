@@ -1,0 +1,99 @@
+{
+  "first": 31,
+  "count": 300,
+  "sha256": {
+    "full": "c416951bc100f4888f80e41e3bb20da9674da142b405559c72ca731fb0646771",
+    "noStudy": "ad18b1a755ee4fcaf663d0f054994a29d9c042d35519d06063a4347da6600fe0"
+  },
+  "tables": {
+    "stairs": {
+      "reports": 1100,
+      "changed": 542,
+      "better": 141,
+      "same": 811,
+      "worse": 148,
+      "with": 555.5,
+      "without": 553
+    },
+    "small": {
+      "reports": 604,
+      "changed": 0,
+      "better": 0,
+      "same": 604,
+      "worse": 0,
+      "with": 301,
+      "without": 301
+    },
+    "claim": {
+      "reports": 1046,
+      "changed": 92,
+      "better": 9,
+      "same": 1021,
+      "worse": 16,
+      "with": 527,
+      "without": 533.5
+    },
+    "bid": {
+      "reports": 616,
+      "changed": 3,
+      "better": 0,
+      "same": 615,
+      "worse": 1,
+      "with": 317.5,
+      "without": 318
+    },
+    "gems": {
+      "reports": 1158,
+      "changed": 34,
+      "better": 0,
+      "same": 1158,
+      "worse": 0,
+      "with": 576,
+      "without": 576
+    },
+    "bingo": {
+      "reports": 690,
+      "changed": 22,
+      "better": 5,
+      "same": 682,
+      "worse": 3,
+      "with": 343,
+      "without": 341
+    }
+  },
+  "sum": {
+    "reports": 5214,
+    "changed": 693,
+    "better": 155,
+    "same": 4891,
+    "worse": 168,
+    "with": 2620,
+    "without": 2622.5
+  },
+  "editions": {
+    "1": {
+      "count": 100,
+      "piecesChanged": 96,
+      "finalistsChanged": 86,
+      "championChanged": 73
+    },
+    "2": {
+      "count": 100,
+      "piecesChanged": 22,
+      "finalistsChanged": 19,
+      "championChanged": 14
+    },
+    "3": {
+      "count": 100,
+      "piecesChanged": 8,
+      "finalistsChanged": 7,
+      "championChanged": 6
+    },
+    "all": {
+      "count": 300,
+      "piecesChanged": 126,
+      "finalistsChanged": 112,
+      "championChanged": 93
+    }
+  }
+}

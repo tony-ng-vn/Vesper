@@ -1,25 +1,33 @@
 // Offline, synthetic seats only. Run each variant in a fresh process.
-// Separate per-table deal streams prevent a short final from changing the
-// next season's entrants. A failed line is its own one-season reproducer.
+// --streams=legacy preserves old traces. Use --streams=matched to compare
+// policies. Add --probe=reports on a full matched run for one-seat replays.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { start, playBot, active } from '../server/games.js'
 import { roster } from '../server/survival.js'
 import { openTwelve, twelveStage, resolveTwelve, twelveBook } from '../server/twelve.js'
-import { prepareTable } from '../server/accords.js'
-import { keyed, options } from './bot-tools.js'
+import { hash, keyed, options } from './bot-tools.js'
+import { playFixture, compareReports } from './twelve-streams.js'
 
 const args = options()
 const count = Number(args.count || 1000)
 const first = Number(args.seed || 1)
 const policy = args.policy || 'full'
 const replay = args.replay === 'yes'
+const streams = args.streams || 'legacy'
+const reports = args.probe === 'reports' ? {} : null
+assert.ok(['legacy', 'matched'].includes(streams), 'Choose --streams=legacy or --streams=matched')
+assert.ok(
+  !args.probe || (reports && streams === 'matched' && policy === 'full'),
+  'Use --probe=reports with --streams=matched --policy=full',
+)
 assert.ok(['full', 'silent', 'no-study'].includes(policy))
 assert.ok(Number.isSafeInteger(count) && count > 0 && Number.isSafeInteger(first))
 const total = {
   first,
   count,
   policy,
+  ...(streams === 'matched' ? { streams } : {}),
+  ...(reports ? { interventions: reports } : {}),
   matches: 0,
   decisions: 0,
   draws: 0,
@@ -47,6 +55,8 @@ function compete(seed) {
   const stream = (...keys) => keyed(['the-twelve-v1', seed, edition, ...keys])
   Math.random = stream('draw')
   const t = openTwelve([], roster, edition)
+  // Recreate seasons in which the higher qualifier held the Opal tie.
+  if (args.noPriority === '1') delete t.draw.opalPriority
   const player = (id) => t.members.find((a) => a.id === id)
   emit({ seed, edition, entrants: t.members.map((a) => a.name) })
   let pool = 0
@@ -77,35 +87,19 @@ function compete(seed) {
       wonAt: Array(pairs[0].length).fill(0),
     })
     const results = pairs.map((ids, i) => {
-      const rng = stream('table', t.seq, i)
-      Math.random = rng
-      const s = start(
-        game,
-        ids.map((id) => player(id).name),
-      )
-      prepareTable(t, { s, ids })
-      if (policy === 'no-study' && s.prepared)
-        s.prepared = s.prepared.map((plan) => (plan ? { ...plan, facts: [] } : null))
-      const moves = []
       const seats = ids.map((id) => player(id).seed)
-      for (let j = 0; !s.over; j++) {
-        assert.ok(j < 750, game + ' ran beyond the limit')
-        const before = moves.length
-        for (let k = 0; k < ids.length; k++) {
-          if (!active(s, k)) continue
-          const rev = s.rev
-          assert.ok(
-            playBot(s, k, (v, a) => {
-              assert.ok(v.actions.some((action) => action.id === a.id))
-              moves.push([k, a.id])
-            }),
-          )
-          if (s.rev !== rev && s.turn === -1) break
-        }
-        assert.ok(moves.length > before, game + ' stalled')
+      const fixture = {
+        t,
+        stream,
+        streams,
+        index: i,
+        game,
+        ids,
+        names: ids.map((id) => player(id).name),
       }
-      assert.ok(s.score.every(Number.isFinite))
-      assert.ok(s.winner >= -1 && s.winner < ids.length)
+      const played = playFixture(fixture, policy === 'no-study' ? 'all' : null)
+      const { s, moves, draws } = played
+      if (reports) compareReports(reports, fixture, played, seed)
       total.matches++
       metric.matches++
       total.decisions += moves.length
@@ -116,7 +110,16 @@ function compete(seed) {
       } else {
         metric.wonAt[s.winner]++
       }
-      emit({ seed, seq: t.seq, game, seats, moves, winner: s.winner, score: s.score })
+      emit({
+        seed,
+        seq: t.seq,
+        game,
+        seats,
+        moves,
+        winner: s.winner,
+        score: s.score,
+        ...(draws ? { deal: hash(draws) } : {}),
+      })
       return { ids, winner: s.winner, score: s.score, observed: s.recalled }
     })
     if (d?.kind === 'cover') {
@@ -174,6 +177,10 @@ try {
             seed +
             ' --count=1 --policy=' +
             policy +
+            ' --streams=' +
+            streams +
+            (reports ? ' --probe=reports' : '') +
+            (args.noPriority === '1' ? ' --noPriority=1' : '') +
             (args.edition ? ' --edition=' + args.edition : '') +
             ' --replay=yes',
         }),

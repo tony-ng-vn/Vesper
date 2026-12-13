@@ -40,6 +40,21 @@ The same 512 generated boards at seed 811203 were solved to the terminal score m
 
 The lower-score rule gave the most even result of these four. It also makes the next turn a consequence of both players’ choices. The **324 draws** are a cost. A season with a standings tiebreak can still strongly favor the protected player. Try this table for swings in initiative. Be cautious about relying on it to separate nearly perfect players.
 
+### Every starting board
+
+With both turn orders solved to the end, each possible twelve-pit deal receives equal weight. Each pit starts with one to four seeds. A win counts as one point and a draw counts as half.
+
+| Order | First wins | Draws | Second wins | First-seat points |
+| --- | ---: | ---: | ---: | ---: |
+| Alternating | 16,730,114 | 46,874 | 228 | 99.8589% |
+| Lower score opens | 2,929,114 | 10,123,675 | 3,724,427 | 47.6298% |
+
+The [six rows of census data](checks/granary-census.csv) include both the number of rotation classes and the full count of ordered deals. Read each example clockwise from A1. The search lists the first board it found in each outcome class.
+
+The change can reverse the winner on the very same board. On **111111411432**, every alternating opener loses. Under the new rule, only D3 and B4 win. Each takes five seeds at once and guarantees a one-seed winning margin. The reverse happens on **111111111332**. The opener could win by one before. Now even the best opener loses by one.
+
+Under perfect play the new rule draws **60.34%** of the time. If a separate contest awarded all draws to the opener, that seat could advance on 77.80% of deals. Award them to the second seat and that seat could advance on 82.54%. The ordinary table keeps equal scores as draws. A player should know which result they need before planning their final harvest.
+
 ### Playing against real policies
 
 The following checks used the live dealer, fresh deals and separate random streams for the two seats. At seed 405921, each of 1,024 boards was played with Expert in both seats, House in both seats and one of each in both orders. Win and loss columns below refer to the opening seat.
@@ -64,14 +79,16 @@ The C++ search asks whether a mover can secure a given integer margin. After tak
 A second solver in JavaScript searches margins using alpha–beta bounds and exact cached positions. It plays a line of optimal moves through the live dealer for each solved board. Both searches agreed on all 32 deals at seed 817573 under each order. On those 32 new boards the five-pick Expert forecast gave up the best attainable result on 13 openings. The resident sees the public score and pits and knows when a second turn is coming. Its search remains bounded. The offline solvers are separate from the live game.
 
 ```sh
-node --test tests/granary-study.test.js tests/teacher.test.js tests/bot-latency.test.js
+node --test tests/granary-census.test.js tests/granary-study.test.js tests/teacher.test.js tests/bot-latency.test.js
 node scripts/granary-play.js --count=1024 --seed=405921 --probe=1
 g++ -std=c++17 -O3 scripts/granary-proof.cpp -o /tmp/granary
 /tmp/granary --orders 512 811203
 node scripts/granary.js --program=/tmp/granary --count=32 --seed=817573 --limit=4000000
 node scripts/granary.js --program=/tmp/granary --count=32 --seed=817573 --limit=4000000 --legacy=1
-/tmp/granary --census ABABABABABAB
-/tmp/granary --census trailing
+/tmp/granary --census ABABABABABAB > /tmp/granary-old.txt
+/tmp/granary --census trailing > /tmp/granary-current.txt
+node scripts/granary-census.js /tmp/granary-old.txt /tmp/granary-current.txt > /tmp/granary-census.csv
+cmp /tmp/granary-census.csv docs/checks/granary-census.csv
 ```
 
-The final two commands are long offline runs. The JavaScript sample reports an exhausted node budget explicitly. An unresolved deal is never counted as a draw.
+Each census is a long offline run. The JavaScript sample reports an exhausted node budget explicitly. An unresolved deal is never counted as a draw.

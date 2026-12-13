@@ -1,5 +1,14 @@
+import { income, balance, quote } from './market.js'
 import { signalTruth, seals, claimLine } from '../public/seals.js'
-import { crownWinner, guildMark, poker, trio } from '../public/scoring.js'
+import {
+  afterimage,
+  crownWinner,
+  guildMark,
+  poker,
+  remembered,
+  sharedPick,
+  trio,
+} from '../public/scoring.js'
 import {
   register,
   seq,
@@ -13,8 +22,10 @@ import {
   matchPoint,
   finish,
   note,
+  seatLabel,
 } from './engine.js'
-const versus = (s, x) => x.map((a, i) => s.names[i] + ' ' + a).join('  ·  ')
+import { opalBuyer } from '../public/programme.js'
+const versus = (x) => x.map((a, i) => seatLabel(i) + ' ' + a).join('  ·  ')
 // Only facts already disclosed at the reveal. Never save the incoming
 // commitment list wholesale: a prediction or discard can remain private.
 function ruling(s, shown, facts) {
@@ -99,7 +110,7 @@ sealed(
       s.awards[s.round] = w
       s.reveal = { round: s.round, ranks: m, winner: w, points: Math.abs(p) }
       matchPoint(s, w, Math.abs(p))
-      return versus(s, m) + '   /   ' + (w < 0 ? 'Tie' : s.names[w] + ' +' + Math.abs(p))
+      return versus(m) + '   /   ' + (w < 0 ? 'Tie' : seatLabel(w) + ' +' + Math.abs(p))
     },
   },
   { style: 'crown' },
@@ -122,7 +133,7 @@ sealed(
       let small = Math.abs(m[0] - m[1]) === 1
       highest(s, small ? [...m].reverse() : m, small ? 3 : 2)
       ruling(s, m, { consecutive: small })
-      return versus(s, m)
+      return versus(m)
     },
   },
 )
@@ -154,7 +165,7 @@ sealed(
         else if ((m[1 - i] % 2 === 1) === v > s.dealer) s.score[1 - i] += 2
       })
       ruling(s, a, { dealer: s.dealer })
-      return versus(s, a) + ' against ' + s.dealer
+      return versus(a) + ' against ' + s.dealer
     },
   },
 )
@@ -199,13 +210,31 @@ for (let [id, title, rules, n] of [
     },
     show(s, i) {
       let p = s.lots[s.round - 1]
+      const buyer = id === 'gems' && s.opalPriority ? opalBuyer(s.recalled) : undefined
+      const priority =
+        buyer == null || s.over
+          ? ''
+          : buyer < 0
+            ? ' · First buyer advances on a draw'
+            : buyer === i
+              ? ' · A draw advances you'
+              : ' · Must win'
       const stakes = id === 'bid' && s.drawSeat != null ? (s.drawSeat === i ? 1 : -1) : 0
       return {
         ...(stakes ? { stakes } : {}),
+        ...(buyer != null ? { firstBuyer: buyer } : {}),
+        ...(buyer != null && s.over && s.winner === -1
+          ? {
+              summary:
+                s.summary +
+                (Math.max(0, buyer) === i ? ' · You advance' : ' · Your rival advances') +
+                (buyer < 0 ? ' on rank' : ' as first buyer'),
+            }
+          : {}),
         ...(id === 'gems' ? { holdings: [...s.gems[i]] } : {}),
         hint:
           id === 'gems'
-            ? ['Amber', 'Jade', 'Onyx'][p] + '  ·  Your sets ' + s.gems[i].join(' / ')
+            ? ['Amber', 'Jade', 'Onyx'][p] + '  ·  Your sets ' + s.gems[i].join(' / ') + priority
             : id === 'bingo'
               ? 'Tile ' + (p + 1) + '  ·  You are ' + ['○', '●'][i]
               : id === 'bells'
@@ -251,7 +280,7 @@ for (let [id, title, rules, n] of [
         } else s.score[w] += p
       }
       ruling(s, m, sale)
-      return versus(s, m) + (w < 0 ? '  /  Tie' : '  /  ' + s.names[w] + ' wins')
+      return versus(m) + (w < 0 ? '  /  Tie' : '  /  ' + seatLabel(w) + ' wins')
     },
   })
 }
@@ -268,10 +297,7 @@ sealed(
     result(s, m) {
       s.history = m
       m.forEach((v, i) => (s.score[i] += v ? (m[1 - i] ? 1 : 5) : m[1 - i] ? 0 : 3))
-      return versus(
-        s,
-        m.map((v) => (v ? 'betrayed' : 'shared')),
-      )
+      return versus(m.map((v) => (v ? 'betrayed' : 'shared')))
     },
   },
 )
@@ -309,14 +335,7 @@ sealed(
       else s.score[1 - i]++
       if (m[0] === m[1]) s.score[1 - i]++
       ruling(s, m, { spy: i, seal: s.seal })
-      return (
-        seals[s.seal] +
-        '  ·  ' +
-        versus(
-          s,
-          m.map((v) => seals[v]),
-        )
-      )
+      return seals[s.seal] + '  ·  ' + versus(m.map((v) => seals[v]))
     },
   },
 )
@@ -342,35 +361,66 @@ sealed(
       let w = bid(...(over ? [...m].reverse() : m))
       if (w >= 0) s.score[w] += m[w]
       ruling(s, m, { limit: s.limit, over })
-      return versus(s, m) + '   /   Limit ' + s.limit
+      return versus(m) + '   /   Limit ' + s.limit
     },
   },
 )
+const firms = ['Silk', 'Salt', 'Tea']
 sealed(
   'stock',
   'The Ticker',
   'Market',
-  'Invest in one of three firms. Their values follow a repeating rhythm over three days. If both choose a firm, split its value, rounding down. Study previous prices in the ledger.',
+  'Choose a firm at 2, 5 or 9. Different firms pay their prices. Share a firm and each gets half, rounded down. You start with three warrants. Buying the 2 spends one automatically, even on a split. A 2 backed by a warrant takes all 11 against a 9. With no warrants left, the 2 pays normally. Double all payouts on day nine after rounding.',
   9,
   {
     init(s) {
-      s.prices = seq(3, () => shuffle([2, 5, 9]))
+      s.prices = seq(3, () => shuffle(quote.slice()))
+      s.warrants = [3, 3]
     },
-    show() {
+    show(s, i) {
+      const actions = firms.map((k, j) => act(j, k))
+      if (!s.warrants)
+        return {
+          hint: 'Choose a firm before the closing bell',
+          previousRules:
+            'Invest in one of three firms. Their values follow a repeating rhythm over three days. If both choose a firm, split its value, rounding down. Study previous prices in the ledger. Players lock their choices privately. Highest score after 9 rounds wins. Equal totals draw.',
+          actions,
+        }
       return {
-        hint: 'Choose a firm before the closing bell',
-        actions: ['Silk', 'Salt', 'Tea'].map((k, j) => act(j, k)),
+        market: { prices: s.prices[(s.round - 1) % 3], warrants: s.warrants },
+        hint:
+          (s.round === 9 ? 'Final ×2  ·  ' : '') +
+          'Warrants  ·  You ' +
+          s.warrants[i] +
+          '  ·  Rival ' +
+          s.warrants[1 - i],
+        actions,
       }
     },
     result(s, m) {
-      let p = s.prices[(s.round - 1) % 3]
-      m.forEach((v, i) => (s.score[i] += Math.floor(p[v] / (v === m[1 - i] ? 2 : 1))))
-      ruling(s, m, { values: m.map((v) => p[v]) })
+      const p = s.prices[(s.round - 1) % 3]
+      const values = m.map((v) => p[v])
+      const [a, b] = s.warrants || []
+      const rate = s.warrants && s.round === 9 ? 2 : 1
+      s.score[0] += rate * income(values[0], values[1], a, b)
+      s.score[1] += rate * income(values[1], values[0], b, a)
+      if (!s.warrants) {
+        ruling(s, m, { values })
+        return 'Silk / Salt / Tea   ' + p.join(' · ') + '    /    ' + m.map((v) => firms[v]).join(' & ')
+      }
+      const before = s.warrants
+      s.warrants = values.map((v, i) => balance(v, before[i]))
+      const spent = before.map((v, i) => v - s.warrants[i])
+      ruling(s, m, { values, spent })
+      const caught = spent.some((x, i) => x && values[1 - i] === 9)
+      const play = m.map((v, i) => firms[v] + ' ' + p[v]).join(' / ')
       return (
-        'Silk / Salt / Tea   ' +
-        p.join(' · ') +
-        '    /    ' +
-        m.map((v) => ['Silk', 'Salt', 'Tea'][v]).join(' & ')
+        play +
+        (caught
+          ? '  ·  2 takes all ' + 11 * rate
+          : m[0] === m[1]
+            ? '  ·  ' + rate * (values[0] >> 1) + ' each'
+            : '')
       )
     },
   },
@@ -405,30 +455,35 @@ sealed(
         s,
         a.map((d) => trio(d)),
       )
-      return versus(
-        s,
-        a.map((d) => d.join('·')),
-      )
+      return versus(a.map((d) => d.join('·')))
     },
   },
 )
-for (let id of ['river', 'memory'])
+const pokerRanks =
+  ' Standard ranks from high card to straight flush. Aces can be low in a straight. T means ten.'
+const memoryDeal =
+  'Memorize six cards in order. Turn them over to reveal three shared cards. Pick two positions to make a five-card poker hand.'
+for (const id of ['river', 'memory'])
   sealed(
     id,
     id === 'river' ? 'Velvet River' : 'Afterimage',
     'Poker',
     (id === 'river'
-      ? 'See three shared cards and three private cards. Discard one of your three.'
-      : 'Memorize six shared cards. Hide them to reveal a three-card flop. Pick a pair of positions from the six remembered cards.') +
-      ' Best five-card poker hand scores 1. Standard ranks from high card to straight flush. Aces can be low in a straight. T means ten.',
+      ? 'See three shared cards and three private cards. Discard one of your three. Best five-card poker hand scores 1.'
+      : memoryDeal +
+        ' The stronger hand scores 1. If you both pick the same position, the weaker hand scores instead. Equal hands score nothing.') +
+      pokerRanks,
     5,
     {
+      init(s) {
+        // A saved high-only match can be halfway through a sealed deal.
+        if (id === 'memory') s.overlapLow = true
+      },
       deal(s) {
         s.deck = deck()
-        s.ready = [false, false]
       },
       show(s, i) {
-        let strip = s.deck.slice(0, 3).map((n) => ({ text: card(n) }))
+        const strip = s.deck.slice(0, 3).map((n) => ({ text: card(n) }))
         if (id === 'river')
           return {
             hint: 'Shared cards',
@@ -437,32 +492,44 @@ for (let id of ['river', 'memory'])
             actions: s.deck.slice(3 + i * 3, 6 + i * 3).map((n, j) => act(j, card(n), 'card')),
           }
         return {
-          hint: 'Flop  ·  Pick two positions',
+          ...(s.overlapLow
+            ? { overlapLow: true }
+            : {
+                previousRules:
+                  memoryDeal +
+                  ' Stronger hand scores 1. Highest total after five rounds wins. Equal totals draw.' +
+                  pokerRanks,
+              }),
+          hint: s.overlapLow ? 'High wins  ·  Low on overlap' : 'Flop  ·  Pick two positions',
           strip,
-          memorize: s.deck.slice(3, 9).map(card),
-          actions: seq(6, (i) =>
-            seq(6, (j) => (j > i ? act(i * 10 + j, i + 1 + ' + ' + (j + 1)) : null)),
-          )
-            .flat()
-            .filter(Boolean),
+          ...(!s.over && s.pending[i] == null ? { memorize: s.deck.slice(3, 9).map(card) } : {}),
+          actions: seq(5, (a) =>
+            seq(5 - a, (k) => {
+              const b = a + 1 + k
+              return act(10 * a + b, a + 1 + ' + ' + (b + 1))
+            }),
+          ).flat(),
         }
       },
       result(s, m) {
-        let hands = m.map((v, i) =>
+        const flop = s.deck.slice(0, 3)
+        const hands = m.map((v, i) =>
           id === 'river'
             ? s.deck.slice(3 + i * 3, 6 + i * 3).filter((_, j) => j !== v)
-            : [s.deck[3 + Math.floor(v / 10)], s.deck[3 + (v % 10)]],
+            : remembered(s.deck.slice(3, 9), v),
         )
-        const flop = s.deck.slice(0, 3)
-        highest(
-          s,
-          hands.map((h) => poker([...h, ...flop])),
-        )
-        ruling(s, hands, { flop })
-        return versus(
-          s,
-          hands.map((h) => h.map(card).join(' ')),
-        )
+        const ranks = hands.map((h) => poker([...h, ...flop]))
+        const played = versus(hands.map((h) => h.map(card).join(' ')))
+        if (!s.overlapLow) {
+          highest(s, ranks)
+          ruling(s, hands, { flop })
+          return played
+        }
+        const result = afterimage(...hands, ...ranks)
+        highest(s, [result, 0])
+        ruling(s, hands, { flop, overlapLow: true })
+        const low = sharedPick(...hands) != null
+        return played + '  /  ' + (!result ? 'Tie' : low ? 'Overlap · Low wins' : 'High wins')
       },
     },
   )
@@ -524,7 +591,7 @@ for (let id of ['twenty', 'draw', 'race', 'risk']) {
           if (!bust && !(blackjack && s.pot === 21)) return
         }
         if (!bust) s.score[i] += s.pot
-        note(s, s.names[i] + (bust ? ' lost the turn on ' + s.rolls.at(-1) : ' banked ' + s.pot))
+        note(s, seatLabel(i) + (bust ? ' lost the turn on ' + s.rolls.at(-1) : ' banked ' + s.pot))
         this.setup(s)
         s.turn = 1 - i
         if (
@@ -589,7 +656,7 @@ for (let id of ['claim', 'doubt'])
           'Revealed ' +
             (id === 'doubt' ? s.h.map((a) => a.join(' ')).join(' / ') : actual) +
             '  ·  ' +
-            s.names[w] +
+            seatLabel(w) +
             ' scores',
         )
         if (id === 'claim' ? s.round === 6 : s.score[w] === 2) finish(s)

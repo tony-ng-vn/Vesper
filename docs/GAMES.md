@@ -144,7 +144,7 @@ Draw cards numbered 1 to 10. Stop near 21 without exceeding it. Going over score
 
 Duel · Poker · `memory`
 
-Memorize six shared cards. Hide them to reveal a three-card flop. Pick a pair of positions from the six remembered cards. Best five-card poker hand scores 1. Standard ranks from high card to straight flush. Aces can be low in a straight. T means ten. Players lock their choices privately. Highest score after 5 rounds wins. Equal totals draw.
+Memorize six cards in order. Turn them over to reveal three shared cards. Pick two positions to make a five-card poker hand. The stronger hand scores 1. If you both pick the same position, the weaker hand scores instead. Equal hands score nothing. Standard ranks from high card to straight flush. Aces can be low in a straight. T means ten. Players lock their choices privately. Highest score after 5 rounds wins. Equal totals draw.
 
 ### The Procession
 
@@ -165,7 +165,7 @@ Bid from 15 coins for a changing lot. Higher bidder alone pays and claims it. Ti
 
 Duel · Market · `stock`
 
-Invest in one of three firms. Their values follow a repeating rhythm over three days. If both choose a firm, split its value, rounding down. Study previous prices in the ledger. Players lock their choices privately. Highest score after 9 rounds wins. Equal totals draw.
+Choose a firm at 2, 5 or 9. Different firms pay their prices. Share a firm and each gets half, rounded down. You start with three warrants. Buying the 2 spends one automatically, even on a split. A 2 backed by a warrant takes all 11 against a 9. With no warrants left, the 2 pays normally. Double all payouts on day nine after rounding. Players lock their choices privately. Highest score after 9 rounds wins. Equal totals draw.
 
 
 ## IX · Mosaic Hall · Vesper · Season 2 · The Council
@@ -201,7 +201,7 @@ Alternate claiming numbered tiles for their value. After your first step, move o
 
 Duel · Memory · `blind`
 
-Play five in a line on a 9 × 9 board. Sigils hide ownership after placement. Remember who played where. Diagonals and overlines count. Highest run is shown. A full board draws.
+Take turns on a 9 × 9 board. Sigils hide ownership. Remember who played where. Five or more in a straight line wins, including diagonals. Scores show the longest runs. If neither side can still make five, the game draws regardless of score.
 
 ### Three Locks
 
@@ -222,7 +222,7 @@ Play weights 1 to 7 once each. The heavier scores its weight unless the combined
 
 Duel · Strategy · `five`
 
-Alternate placing stones on empty spaces. Five or more in a straight line, including diagonals, wins. A full board without a line is a draw. Scores show the longest line.
+Place one stone per turn on an empty square. Five or more in a straight line wins, including diagonals. Scores show the longest runs. If neither side can still make five, the game draws regardless of score.
 
 ### Liar’s Dice
 

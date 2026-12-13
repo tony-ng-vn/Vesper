@@ -436,6 +436,43 @@ export function reviews({
       e.before?.legal?.length > 1
     )
   }
+  // Use the six faces from this seat's own record. The generic list of 15
+  // encoded pairs would repeat the same positions without showing the cards.
+  function memoryFaces({ before, id }) {
+    const faces = before.memorize
+    if (
+      !before.overlapLow ||
+      !Array.isArray(faces) ||
+      faces.length !== 6 ||
+      !faces.every((label) => /^[A2-9TJQK][♠♥♣♦]$/.test(label)) ||
+      !before.legal.includes(id)
+    )
+      return ''
+    return (
+      '<div class="record-choices record-hand memory-faces" role="group" aria-label="Remembered cards">' +
+      faces
+        .map((label, k) => {
+          const kept = k === Math.floor(id / 10) || k === id % 10
+          const face = esc(label.replace(/^T/, '10'))
+          return (
+            '<span role="img" class="' +
+            (kept ? 'chosen' : '') +
+            '" aria-label="Position ' +
+            (k + 1) +
+            ', ' +
+            face +
+            (kept ? ', kept' : '') +
+            '"><b>' +
+            (k + 1) +
+            '</b>' +
+            face +
+            '</span>'
+          )
+        })
+        .join('') +
+      '</div>'
+    )
+  }
   function options(e) {
     if (!hasChoices(e)) return ''
     const b = e.before
@@ -648,6 +685,7 @@ export function reviews({
         '</b>' +
         (index + 1 < moves.length ? next : '<span></span>') +
         '</div>'
+      const remembered = !incomplete && !drill && r.game === 'memory' && memoryFaces(e)
       const discarded = r.game === 'dice' && dieValue(e.label)
       const source = discarded
         ? { human: 'You discarded', timeout: 'Timer discarded', auto: 'Auto-play discarded' }[
@@ -679,7 +717,7 @@ export function reviews({
         esc(prompt) +
         '</small>' +
         (strip ? '<div class="record-strip">' + strip + '</div>' : '') +
-        (!drill && b.memorize
+        (!drill && !remembered && b.memorize
           ? '<p class="before-choice">To remember &nbsp; ' + esc(b.memorize.join(' · ')) + '</p>'
           : '') +
         (b.hint && b.prompt && !reveal ? '<p class="before-choice">' + esc(b.prompt) + '</p>' : '') +
@@ -693,7 +731,7 @@ export function reviews({
             ? '<p>Test a bid against its toughest reply. Your score stays the same.</p>'
             : '<p>Try the original question. Your score stays the same.</p>'
           : '<h3>' + source + ' ' + esc(discarded || e.label || e.id || '—') + '</h3>') +
-        options(e)
+        (remembered || options(e))
       if (incomplete) {
         detail += '<p>Part of this move is missing from the record.</p>'
       } else if (sale && drill) {

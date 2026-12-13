@@ -62,7 +62,7 @@ The executable registry has a different denominator. It includes original games,
 | [Either Or](https://www.puzzlthink.com/en/survival-games/devils-plan-3/either-or) | Choices and four embedded minigames alter rank and survival. | The Covenant explores contingent choices. A connected sixteen-person episode and its scoring are absent. |
 | [Count the Rectangles](https://www.puzzlthink.com/en/survival-games/devils-plan-3/count-the-rectangles) | Count axis-aligned subrectangles of a given total under team and timing rules. | The Census implements the counting task, including overlapping and single-cell answers. Two people give sealed answers to five 4 × 4 questions. |
 | [Heavy 13](https://www.puzzlthink.com/en/survival-games/devils-plan-3/heavy-13) | Hidden weight and location choices create penalties at a threshold. | Loadstone compares two weights to a moving public limit. No persistent stands. |
-| [Mystery Stock Market](https://www.puzzlthink.com/en/survival-games/devils-plan-3/mystery-stock-market) | A hidden price model drives trading, public prices and final assets. | The Ticker has a repeating three-day cycle, one daily selection and split returns. No portfolio holdings. |
+| [Mystery Stock Market](https://www.puzzlthink.com/en/survival-games/devils-plan-3/mystery-stock-market) | A hidden price model drives trading, public prices and final assets. | The Ticker posts three prices each day. Three limited warrants can transfer a rival’s return, and the final bell doubles payouts. The original version used a repeating hidden price cycle. |
 | [Russian Roulette](https://www.puzzlthink.com/en/survival-games/devils-plan-3/russian-roulette) | A private-information survival challenge with a limited resource budget. | — No physical equipment simulation. The Well is a nonviolent push-your-luck game. |
 | [Gem Black Market](https://www.puzzlthink.com/en/survival-games/devils-plan-3/gem-black-market) | Hidden trading, buyers and a private partner affect multiplied scores. | Opal Exchange is a repeated auction with collection bonuses. No private multiplier. |
 | [Piggy Bank](https://www.puzzlthink.com/en/survival-games/devils-plan-3/piggy-bank) | Players track concealed coin totals, make claims and challenge them. | False Witness uses one hidden number per turn. No persistent containers. |
@@ -89,7 +89,7 @@ The catalogs also support a **working inventory of 61 references** when the foll
 | S2 quarters | Knight’s Tour | Classic solo tour on a 5 × 5 board in the Library. |
 | S3 Either Or | Count the Cubes | The Quarry gives column heights instead of an isometric diagram. |
 | S3 Either Or | Lay the Grass | Separate from S1's board and objectives. No tile-fitting contest. |
-| S3 Either Or | Memory Poker | Afterimage uses six visible cards followed by a three-card flop and position choices. |
+| S3 Either Or | Memory Poker | [Afterimage](AFTERIMAGE.md) uses six visible cards followed by a three-card flop and position choices. The house awards the weaker hand when picks overlap. |
 | S3 exile | Piece puzzle | Shapes and inventory uncertain. No exact match. |
 | S3 exile | Spot the difference | The Impostor uses duplicates. Looking Glass uses a broken reflection. |
 | S3 exile | Secret code | Three Locks is an independent deduction puzzle. |

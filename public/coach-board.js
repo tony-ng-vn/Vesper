@@ -8,7 +8,7 @@ import { knightCounts } from './knight.js'
 import { ledgerMoves } from './ledger.js'
 import { fenceMoves } from './fence.js'
 import { lanternPlan } from './lantern.js'
-import { fiveThreats, lightPlan, pathPairing } from './deduction.js'
+import { fiveThreats, lightPlan, openFive, pathPairing } from './deduction.js'
 import { exchanges, wallExchanges, nums, piece, squares, word, maxBy } from './counterplay.js'
 
 const range = (n) => Array.from({ length: n }, (_, k) => k)
@@ -35,9 +35,17 @@ function lines(id, b, k, seat, history, complete) {
   const board = b.cells.map((c) => (c ? (piece(0) === c[0] ? 0 : 1) : -1)),
     legal = squares(b)
   if (id === 'blind') {
-    if (!complete || history.length !== Math.floor((b.round - 1) / 2)) return ''
+    if (
+      !complete ||
+      b.round - 1 !== board.length - legal.length ||
+      history.length !== Math.floor((b.round - 1) / 2)
+    )
+      return ''
     for (let j = 0; j < board.length; j++) if (board[j] >= 0) board[j] = 1 - seat
-    for (const e of history) board[+e.id] = seat
+    for (const e of history) {
+      if (board[+e.id] !== 1 - seat) return ''
+      board[+e.id] = seat
+    }
   }
   function win(j, p) {
     return [
@@ -98,6 +106,22 @@ function lines(id, b, k, seat, history, complete) {
     const status =
       b.cells[k][1] === '1' ? '2. It is safe for one reply.' : '3. That square is yours for good.'
     return 'Covering ' + square(k, n) + ' raises this stack to ' + status
+  }
+  // Reconstruct the pre-move position above, never the final reveal.
+  // An older full-board game can continue after every line is closed.
+  board[k] = seat
+  const closed = !openFive(board, n, 1 - seat)
+  board[k] = -1
+  if (closed) {
+    const live = openFive(board, n, seat)
+    if (!live) return ''
+    const [a, z] = live
+    const line = square(a, n) + '–' + square(z, n)
+    const blocked = k >= a && k <= z && (k - a) % ((z - a) / 4) === 0
+    const reason = blocked
+      ? square(k, n) + ' blocked ' + line + '.'
+      : 'After ' + square(k, n) + ' you had too few turns to fill ' + line + '.'
+    return reason + ' Neither side could make five. Longest runs cannot break a draw.'
   }
   const threats = legal.filter((j) => win(j, 1 - seat))
   if (threats.length > 1)

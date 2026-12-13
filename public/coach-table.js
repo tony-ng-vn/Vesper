@@ -1,12 +1,64 @@
 import { signalTruth, seals, claimLine } from './seals.js'
 // Cards, bids and other head-to-head choices. Never estimate a rival's
 // private hand from an outcome that has not yet been exposed.
-import { cardNumber, guildMark, poker, pokerEdge, pokerNames, trio } from './scoring.js'
+import {
+  afterimage,
+  card,
+  cardNumber,
+  guildMark,
+  poker,
+  pokerEdge,
+  pokerNames,
+  remembered,
+  sharedPick,
+  trio,
+} from './scoring.js'
 import { witness } from './witness.js'
 import { unspent, swing, nums, piece, squares, word, maxBy, marks } from './counterplay.js'
 const sum = (a) => a.reduce((x, y) => x + y, 0)
 
-function cards(id, b, k) {
+// Price the choice against the 15 possible replies, then change just
+// one player's pair at the public reveal. A pending choice has no ruling.
+function memoryLesson(b, legal, k, hand, flop, seat, r) {
+  if (
+    !r?.overlapLow ||
+    r.round !== b.round ||
+    !Array.isArray(r.flop) ||
+    r.flop.length !== 3 ||
+    !r.flop.every((n, i) => n === flop[i]) ||
+    new Set([...hand, ...flop]).size !== 9 ||
+    new Set(legal).size !== 15 ||
+    legal.length !== 15 ||
+    legal.some((n) => Math.floor(n / 10) >= n % 10 || n % 10 >= 6)
+  )
+    return ''
+  const options = legal.map((id) => {
+    const pair = remembered(hand, id)
+    return { id, pair, rank: poker([...pair, ...flop]) }
+  })
+  const shown = (i, p) => r.shown?.[i]?.[0] === p.pair[0] && r.shown[i][1] === p.pair[1]
+  const mine = options.find((p) => p.id === k && shown(seat, p))
+  const rival = options.find((p) => shown(1 - seat, p))
+  if (!mine || !rival) return ''
+  const beats = (p, q) => afterimage(p.pair, q.pair, p.rank, q.rank) > 0
+  const wins = options.filter((p) => beats(mine, p)).length
+  const intro = `Your pick beat ${wins} of 15 possible replies.`
+  const won = beats(mine, rival)
+  const target = won ? mine : rival
+  const counters = options.filter((p) => beats(p, target))
+  const swap =
+    counters.find((p) => sharedPick(p.pair, (won ? rival : mine).pair) != null) ?? counters[0]
+  if (!swap) return intro
+  const shared = sharedPick(swap.pair, target.pair)
+  const why =
+    shared == null
+      ? 'With no overlap, the stronger hand wins.'
+      : 'Sharing ' + card(shared).replace(/^T/, '10') + ' lets the weaker hand win.'
+  const who = won ? 'Your rival' : 'You'
+  return `${intro} ${who} could have won with positions ${Math.floor(swap.id / 10) + 1} and ${(swap.id % 10) + 1}. ${why}`
+}
+
+function cards(id, b, k, seat, after) {
   const legal = squares(b)
   if (id === 'dice') {
     if (b.labels?.length !== 4) return ''
@@ -46,12 +98,10 @@ function cards(id, b, k) {
     return ''
   const shared = marks(b).map(cardNumber)
   const hand = (id === 'river' ? b.labels : b.memorize).map(cardNumber)
+  if (id === 'memory' && (b.overlapLow || after.ruling?.overlapLow))
+    return memoryLesson(b, legal, k, hand, shared, seat, after.ruling)
   const score = (i) =>
-    poker(
-      shared.concat(
-        id === 'river' ? hand.filter((_, j) => i !== j) : [hand[Math.floor(i / 10)], hand[i % 10]],
-      ),
-    )
+    poker(shared.concat(id === 'river' ? hand.filter((_, j) => i !== j) : remembered(hand, i)))
   const best = maxBy(legal, score)
   const type = pokerNames[Math.floor(score(best) / 1e7)]
   if (score(best) === score(k))
@@ -412,6 +462,22 @@ function ranks(game, b, k, seat, earlier) {
       '.'
     )
   }
+  // Opening values for the ordinary match, from docs/LOADSTONE.md.
+  // No pending weight or actual opponent action enters this comparison.
+  if (
+    game === 'weights' &&
+    target === 11 &&
+    rival.length === 7 &&
+    b.score[0] === 0 &&
+    b.score[1] === 0
+  ) {
+    if (k === 1)
+      return 'Your 1 cannot score now. With best play afterward it earns 53.2% of match points against 6 and 14.9% against 7. A draw counts half.'
+    if (k === 6)
+      return 'Your 6 scores six against 1 or 7. With best play afterward it earns 46.8% of match points against 1 and 68.0% against 7. A draw counts half.'
+    if (k === 7)
+      return 'Your 7 scores against 1 but overloads against 6. With best play afterward it earns 85.1% of match points against 1 and 32.0% against 6. A draw counts half.'
+  }
   const payoff = (x, y) => swing(game, x, y, target)
   if (game === 'stairs' && rival.length === 2) {
     // Round eight is forced. Only two pairings are possible, regardless
@@ -498,7 +564,7 @@ export function tableLesson(game, b, id, i, after, previous, complete, round) {
     case 'dice':
     case 'river':
     case 'memory':
-      return cards(game, b, k)
+      return cards(game, b, k, i, after)
     case 'risk':
     case 'draw':
     case 'race':
@@ -511,6 +577,50 @@ export function tableLesson(game, b, id, i, after, previous, complete, round) {
     case 'bound':
       return bid(game, b, k, i, after, previous)
     case 'stock': {
+      if (b.market) {
+        const { prices, warrants } = b.market
+        const firm = (n) => ['Silk', 'Salt', 'Tea'][prices.indexOf(n)]
+        if (round === 9) {
+          if (prices[k] === 9)
+            return warrants[1 - i]
+              ? 'The last 9 pays 18 or eight each if split. A rival warrant takes 22 instead.'
+              : 'With no rival warrants, the 9 guarantees at least eight on a split and pays 18 alone.'
+          if (prices[k] === 2)
+            return warrants[i]
+              ? 'Your last 2 can take 22 from a 9. Against the 5, you trail by six.'
+              : 'Without a warrant the 2 pays four at most. The 5 pays ten alone and avoids a catch.'
+          return 'At the final bell the 5 earns ten alone. That beats the 2 by six but trails the 9 by eight.'
+        }
+        if (prices[k] === 2 && warrants[i])
+          return (
+            'Your warrant could take all 11 against ' +
+            firm(9) +
+            '. Against ' +
+            firm(5) +
+            ' you get two and lose the warrant. A shared 2 costs it too.'
+          )
+        if (prices[k] === 9 && warrants[1 - i])
+          return (
+            firm(9) +
+            ' pays nine alone or four each on a split. A warrant on ' +
+            firm(2) +
+            ' takes all eleven. ' +
+            firm(5) +
+            ' avoids that risk.'
+          )
+        if (!warrants[1 - i])
+          return (
+            'Your rival is out of warrants. ' +
+            firm(9) +
+            ' can no longer be caught.' +
+            (warrants[i]
+              ? ' Your 2 can still catch their 9.'
+              : ' The 9 gives the best margin against any choice.')
+          )
+        return (
+          firm(5) + ' beats the 2 by three, even with a warrant, but trails ' + firm(9) + ' by four.'
+        )
+      }
       const rows = previous()
       const earlier = rows.find((e) => e.round === round - 3)
       const first = round <= 3

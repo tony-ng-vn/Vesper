@@ -1,6 +1,6 @@
 // A twelve-seat programme. Seat numbers, unlike connection and stand-in
 // IDs, survive absences. Only the sheet and the owner's book cross the wire.
-import { clinched, editions, rankSeats, settleHeat } from '../public/programme.js'
+import { clinched, editions, opalBuyer, rankSeats, settleHeat } from '../public/programme.js'
 import { shuffle } from './games.js'
 import { openDesk, closeDesk, deskView, dealFor, witnessReport } from './accords.js'
 
@@ -43,7 +43,13 @@ export function openTwelve(players, roster, edition) {
     ready: [],
     log: [],
     running: false,
-    draw: { rows: [], final: [], leg: 0, publicFinal: true },
+    draw: {
+      rows: [],
+      final: [],
+      leg: 0,
+      publicFinal: true,
+      ...(edition === 3 ? { opalPriority: true } : {}),
+    },
   }
   begin(
     t,
@@ -116,7 +122,7 @@ function summarize(t, results) {
   if (!d.pairs.length || results.length !== d.pairs.length)
     throw Error('A result is required from every table')
   // Validate every table and index before touching anyone's balance.
-  return results.map(({ ids, winner, score }, k) => {
+  return results.map(({ ids, winner, score, observed }, k) => {
     const seeds = d.pairs[k]
     if (
       ids.length !== seeds.length ||
@@ -128,7 +134,12 @@ function summarize(t, results) {
       winner >= seeds.length
     )
       throw Error('Invalid table result')
-    return { seeds, score: [...score], winner: winner < 0 ? 0 : seeds[winner] }
+    const table = { seeds, score: [...score], winner: winner < 0 ? 0 : seeds[winner] }
+    // Keep the table draw intact in the chronicle and private records.
+    // Only the cut uses the public identity of the first buyer.
+    if (winner === -1 && d.stage === 'playoff' && d.opalPriority)
+      table.firstBuyer = seeds[opalBuyer(observed)] ?? 0
+    return table
   })
 }
 
@@ -160,8 +171,8 @@ function standings(t, row, cover) {
 
 function knockouts(t, row) {
   for (const match of row.tables) {
-    // In elimination the stronger qualifier sits first, and wins a draw.
-    const winner = match.winner || match.seeds[0]
+    // The higher qualifier sits first and keeps any unresolved tie.
+    const winner = match.winner || match.firstBuyer || match.seeds[0]
     row.advanced.push(winner)
     row.out.push(match.seeds.find((id) => id !== winner))
   }
@@ -260,6 +271,7 @@ export function twelveSheet(t, id) {
     teams,
     final,
     ...(leg ? { leg } : {}),
+    ...(t.draw.opalPriority ? { opalPriority: true } : {}),
     last: rows.at(-1)?.row ?? null,
     desk: mine ? deskView(t, mine.seed) : null,
   }

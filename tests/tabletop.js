@@ -30,6 +30,13 @@ for (const { id, solo } of catalog()) {
   const s = start(id, ['Alexandra', 'Montgomery'])
   add(s, 'start')
   if (view(s, 0).memorize) add(s, 'flop')
+  if (id==='stock') {
+    const last=structuredClone(s)
+    while(last.round<9){assert(play(last,0,'0'));assert(play(last,1,'1'))}
+    add(last,'closing')
+    assert(play(last,0,'0'))
+    add(last,'last-seal')
+  }
   if (s.turn === -1) {
     assert.ok(play(s, 0, view(s, 0).actions[0].id))
     add(s, 'sealed')
@@ -268,6 +275,17 @@ await page.route('**/main.js', async (route) => {
     if(note && (m.log.length||!m.play||m.over))record('stale dealer note')
     if(step==='start'&&m.id==='lock'&&!note?.textContent.includes('Repeats are allowed'))record('lock guidance')
     if(step==='start'&&m.id==='cipher'&&!note?.textContent.includes('No repeats'))record('cipher guidance')
+    if (m.market && m.play) {
+      if(m.round===9 && !root.querySelector('.hint')?.textContent.includes('×2'))record('missing final multiplier')
+      const prices = all('.market-price')
+      if (prices.length!==3 || prices.map(x=>Number(x.textContent)).join()!==m.market.prices.join()) record('missing prices')
+      const rows=prices.map(el=>r(el).top)
+      if (Math.max(...rows)-Math.min(...rows)>1) record('uneven market row')
+      for(const term of all('.market-term')) {
+        if(term.scrollWidth>term.clientWidth+1 || term.scrollHeight>term.clientHeight+1)record('clipped term')
+      }
+      if(note && (note.scrollHeight>note.clientHeight+1 || r(note).bottom>r(note.parentElement).bottom+1)) record('truncated market advice')
+    }
     if (m.id === 'crown') {
       const faces = all('.royal-seat').map(seat => {
         const src = seat.querySelector('.seat-mask')?.style.getPropertyValue('--mask')
@@ -420,9 +438,29 @@ await page.route('**/main.js', async (route) => {
         if(Math.min(a.right,b.right)>Math.max(a.left,b.left)+2 && Math.min(a.bottom,b.bottom)>Math.max(a.top,b.top)+2)record('overlap',label.className,object.className)
       }
     }
+    const slots=all('[data-memory]')
+    const choices=acts.map(a=>a.dataset.v)
+    if (m.overlapLow && m.play && !root.querySelector('[data-do=hideCards]')) {
+      const seal=root.querySelector('.position-seal')
+      if(slots.length!==6||!seal?.disabled||acts.length)record('incomplete pair is live')
+      else {
+        for(let i=0;i<6;i++)for(let j=i+1;j<6;j++){
+          for(const [a,b] of [[i,j],[j,i]]){
+            slots[a].click()
+            if(!seal.disabled || seal.dataset.do)record('one card sealed')
+            slots[b].click()
+            if(seal.disabled || seal.dataset.do!=='act' || seal.dataset.v!==String(10*i+j))record('wrong seal',i,j)
+            if(a===i)choices.push(seal.dataset.v)
+            slots[a].click()
+            slots[b].click()
+          }
+        }
+        if(!seal.disabled || all('[data-memory][aria-pressed=true]').length)record('cannot clear picks')
+      }
+    }
     if(m.play && !root.querySelector('[data-do=hideCards]') &&
-       acts.map(a=>a.dataset.v).sort().join('|')!==m.actions.map(a=>a.id).sort().join('|')) record('incorrect actions')
-    const targets=acts.concat(all('.regalia [data-do=autoplay],[data-do=rematch],[data-do=review],[data-do=dismiss],[data-do=again],[data-do=hideCards]'))
+       choices.sort().join('|')!==m.actions.map(a=>a.id).sort().join('|')) record('incorrect actions')
+    const targets=acts.concat(slots,all('.position-seal,.regalia [data-do=autoplay],[data-do=rematch],[data-do=review],[data-do=dismiss],[data-do=again],[data-do=hideCards]'))
     for(const el of targets){
        const rect=r(el)
        if(rect.left<-.5||rect.top<-.5||rect.right>innerWidth+.5||rect.bottom>innerHeight+.5){
@@ -441,9 +479,9 @@ await page.route('**/main.js', async (route) => {
     if(m.play && root.classList.contains('inlaid')){
       const bottom=root.querySelector('.seatBottom button')
       if(bottom && r(bottom).bottom>innerHeight+.5)record('scroll to menu',Math.round(r(bottom).bottom-innerHeight))
-      if(acts.some(a=>Math.min(r(a).width,r(a).height)<23.9))record('small target')
+      if(acts.concat(slots).some(a=>Math.min(r(a).width,r(a).height)<23.9))record('small target')
       if(innerWidth===390&&innerHeight===844&&!['five','blind','seven'].includes(m.id)
-        &&acts.some(a=>Math.min(r(a).width,r(a).height)<43.9))record('phone touch target')
+        &&acts.concat(slots).some(a=>Math.min(r(a).width,r(a).height)<43.9))record('phone touch target')
       const tools=all('.matchTitle,.seatBottom,.hint,.hand,.grid .axis,.grid .sum-mark,.felt p,.seatTop .row')
       for(const [i,left] of tools.entries()){
         const a=r(left)

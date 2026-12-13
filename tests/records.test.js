@@ -208,3 +208,52 @@ test('Preview checkpoints keep 1,024 decisions ordered across repeated server re
     assert.equal(e.id, String((i * 17) % 49))
   })
 })
+
+test('Private notices keep the right seat, ranks and complete endgame under ambiguous names', () => {
+  for (const names of [
+    ['1', '2'],
+    ['Mira', 'Mira'],
+    ['Mira', 'a'],
+    ['Seat 2', 'Seat 1'],
+  ]) {
+    const m = create('stairs')
+    m.s.names = names
+    const cards = [1, 1, 2, 2, 3, 3, 4, 5, 5, 7, 6, 8, 7, 4, 8, 6]
+    for (const [j, card] of cards.entries()) {
+      assert(recordMove(m, j % 2, String(card), 'human'))
+      if (j === 1) assert.equal(view(m.s, 0).log[0], 'R1  ·  ' + names.join(' 1  ·  ') + ' 1')
+    }
+    const r = playerRecord(completeRecord('rounds', m, users), 'a')
+    assert.equal(r.events[0].after.note, 'R1  ·  Seat 1 1  ·  Seat 2 1')
+    assert.match(coach(r, r.events[6]), /win by 3.*lose by 2/)
+  }
+
+  const q = create('tower')
+  q.s.names = ['Answer', '1']
+  const answer = q.s.answer
+  assert(recordMove(q, 1, answer, 'human'))
+  assert(recordMove(q, 0, answer, 'human'))
+  assert.equal(q.record.events[1].after.note, 'Answer  ' + answer + '    /    ' + answer + '  ·  ' + answer)
+
+  const m = create('crown', ['a', 'b', 'x', 'y'])
+  m.s.names = ['1', 'Seat 1', 'Kim', 'Kim']
+  for (const [i, card] of ['3', '4', '5', '7'].entries()) assert(recordMove(m, i, card, 'human'))
+  assert.equal(view(m.s, 0).log[0], 'R1  ·  1 3  ·  Seat 1 4  ·  Kim 5  ·  Kim 7   /   Kim +3')
+  assert.equal(
+    m.record.events[0].after.note,
+    'R1  ·  Seat 1 3  ·  Seat 2 4  ·  Seat 3 5  ·  Seat 4 7   /   Seat 4 +3',
+  )
+})
+
+test('Repeated identical log lines survive the six-line limit without attaching to quiet actions', () => {
+  const m = create('draw')
+  m.s.names = ['Sam', 'Sam']
+  for (let j = 0; j < 8; j++) {
+    m.s.deck = [2, 3, 4, 5, 6, 7, 8, 0, 0, 0, 1]
+    assert(recordMove(m, j % 2, 'roll', 'human'))
+    assert.equal(m.record.events.at(-1).after.note, undefined)
+    assert(recordMove(m, j % 2, 'bank', 'human'))
+    assert.equal(m.record.events.at(-1).after.note, 'Seat ' + (1 + (j % 2)) + ' banked 1')
+  }
+  assert.deepEqual(m.s.log, Array(6).fill('Sam banked 1'))
+})

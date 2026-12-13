@@ -1,5 +1,7 @@
 # Practice opponents and decision review
 
+[The Ticker](TICKER.md) now uses a finite nine-day match policy. Earlier result tables describe the hidden-price game.
+
 Choose **Relaxed** to learn a table, **House** for the regular residents or **Expert** to practise under pressure. Every seat uses the same rules, available moves and scoring. A stronger opponent can still lose a match or make a mistake. These scores measure synthetic practice matches.
 
 | Setting | How it plays |
@@ -13,6 +15,7 @@ The question targets are probabilities per question. The solver derives an answe
 
 ## What to watch for
 
+- **Loadstone.** At limit 11 a 6 scores six against either 1 or 7. The two resulting hands have [different prospects](LOADSTONE.md). Expert now weighs the whole match when deciding whether to spend that six.
 - **Crown & Ash.** A low card can win ash or let a rival spend a high card on a small crown. Check the remaining prizes before committing. In a group, only a tie for the winning rank burns the prize. Residents estimate other hands from revealed ranks and vary their allocations independently.
 - **High Ground.** A stone can stay vulnerable even if it fills a gap. A third layer locks the square. A strong reply may cover the base of a threat instead of extending a new line.
 - **Borrowed Time.** Losing a bell still costs the bid. An opponent with three seconds left cannot beat a bid of four. Consider how many bids you can still afford after the next reveal.
@@ -38,6 +41,7 @@ No training job reads guest records, even when guests have chosen to contribute 
 
 | File | Construction | Scope |
 | --- | --- | --- |
+| `server/loadstone-book.js` | Backward induction over seven simultaneous choices and six public limits | 12,002 continuation values cover the longer positions and two-weight endings. [Check all 411,822 decisions](LOADSTONE.md#how-to-check-the-calculation) against a best response. |
 | `server/bots-crown.js` | Two-player regret matching with 144 root updates, weighted averaging and cached continuation values | All 720 prize rails and 35,280 second-turn positions. Opening weights use four decimal places and replies use relative bytes. |
 | `server/bots-bells.js` | Backward induction with 192 regret updates per simultaneous decision | 13,671 combinations of remaining bells, score margins and both budgets. The generator checks all 441 possible first-round bids against the live game. |
 | `server/bots-tempo.js` | Constrained optimization of each bid distribution against paced spending, with a floor against every counterbid | Expert’s 13,671 Borrowed Time positions, derived from the defensive `bots-bells.js` policy. |
@@ -53,6 +57,7 @@ Run from the project root with the shipped tables present. The checks below used
 
 ```sh
 node --test --test-concurrency=1 tests/bots*.test.js
+node scripts/loadstone-book.js
 node scripts/bots-train.js --verify
 node scripts/bots-tempo.js --verify
 node scripts/bots-crown.js --verify
@@ -130,6 +135,8 @@ Expert won 154 of 160 Crown & Ash matches against the previous opponent, drew th
 For Expert against 2.3, the final benchmark measured 71,192 move selections on the shared cloud CPU. The mean was 0.105 ms, median 0.007 ms, 95th percentile 0.456 ms and 99th percentile 1.456 ms. The longest sample, 83.091 ms, was also the slowest across all five final comparisons. During the first pass the corresponding 95th percentile was 0.639 ms and a different comparison saw one sample of 152.369 ms. Host contention varied substantially. Timing includes pauses from competing work and excludes building the view, network traffic, rendering and the deliberate wait before a resident plays. These figures do not establish a speedup or guarantee a latency bound.
 
 ### Results by game
+
+The Afterimage row measures the earlier high-only rules. See [the revised table and matchup results](AFTERIMAGE.md) for current play.
 
 The first named policy receives the score in each column. Small samples make close differences uncertain. In particular, scores near 50% can reflect balanced play, common draws, different seat advantages or chance.
 

@@ -1344,3 +1344,159 @@
   color: var(--gold);
   margin: auto;
 }
+
+/* Yesterday’s cards are a single line of ink. Today’s hand has large
+   individual buttons and a marked selection after the first reveal. */
+.twelve .xr {
+  min-height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: safe center;
+}
+.twelve .xr h3 {
+  margin: 0 0 9px;
+  color: var(--x-light);
+}
+.xr-note,
+.xr-hand {
+  display: grid;
+  gap: 5px;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  text-align: center;
+  margin: 14px 0;
+}
+.xr-note b {
+  color: var(--x-light);
+  font:
+    400 21px/1.75 VesperSerif,
+    Georgia,
+    serif;
+  border-block: 1px solid var(--x-rule);
+}
+.xr-hand {
+  gap: 10px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: min(100%, 324px);
+  margin-inline: auto;
+}
+.xr-hand button,
+.xr-pair b {
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  border-radius: 9%;
+  aspect-ratio: 0.77;
+  width: 100%;
+  color: #27221d;
+  background: linear-gradient(135deg, #fff9e6, #e2c48e);
+  box-shadow:
+    inset 0 0 0 3px #fff3d22e,
+    inset 0 0 0 4px #81541f5e,
+    0 4px 9px #0006;
+  font:
+    600 32px/1 VesperSerif,
+    Georgia,
+    serif;
+}
+.xr-hand button:hover {
+  color: #622c21;
+  background: #fff1c9;
+}
+.xr-pair b,
+.xr-hand [aria-pressed='true'] {
+  background: linear-gradient(150deg, #225f5b, #0c2a29);
+  color: #ffedca;
+  box-shadow:
+    inset 0 0 0 1px #dcb476bc,
+    inset 0 0 0 3px #22100054,
+    inset 0 0 0 4px #e7c57d94;
+}
+.xr-pair {
+  display: grid;
+  grid-template-columns: min(24%, 76px) minmax(0, 1fr) min(24%, 76px);
+  text-align: center;
+  align-items: center;
+  gap: 10px;
+  text-wrap: balance;
+}
+.xr-pair b {
+  margin-top: 5px;
+}
+.xr-pair div:last-child b {
+  background: linear-gradient(150deg, #96433b, #4b1814);
+}
+@media (max-width: 665px), (max-height: 650px) {
+  .xr-hand {
+    width: min(100%, 274px);
+    gap: 8px;
+  }
+  .xr-hand button,
+  .xr-pair b {
+    font-size: 27px;
+  }
+}
+.xr-compare {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 5px 14px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.xr-compare b {
+  font:
+    600 19px/1.3 VesperSerif,
+    Georgia,
+    serif;
+  color: var(--x-light);
+}
+.xr-compare span:nth-child(3n) {
+  white-space: nowrap;
+  text-align: right;
+}
+@media (max-width: 665px) {
+  .xr .xii-spread,
+  .twelve .xr .xii-spread > div {
+    gap: 12px;
+  }
+  .twelve .xr .xii-group > small,
+  .twelve .xr h3 {
+    margin-bottom: 5px;
+  }
+  .xr-hand,
+  .xr-note {
+    margin-block: 9px;
+  }
+}
+@media (max-width: 665px) and (max-height: 730px) {
+  .twelve .xr p {
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .xr-hand {
+    width: min(100%, 244px);
+  }
+  .xr-hand button {
+    aspect-ratio: 0.95;
+  }
+  .xr-note b {
+    font-size: 18px;
+  }
+}
+@media (max-width: 665px) and (max-height: 640px) {
+  .xr .xii-spread,
+  .twelve .xr .xii-spread > div {
+    gap: 8px;
+  }
+  .twelve .xr .xii-group > small,
+  .twelve .xr h3 {
+    margin-bottom: 3px;
+  }
+  .xr-hand,
+  .xr-note {
+    margin-block: 6px;
+  }
+  .xr-note b {
+    font-size: 16px;
+    line-height: 1.5;
+  }
+}

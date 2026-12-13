@@ -1,5 +1,18 @@
 import { cellName } from '../public/patterns.js'
-import { register, seq, pick, shuffle, sum, act, grid, finish, note } from './engine.js'
+import {
+  register,
+  seq,
+  pick,
+  shuffle,
+  sum,
+  act,
+  grid,
+  finish,
+  note,
+  seatLabel,
+  active,
+} from './engine.js'
+import { openFive } from '../public/deduction.js'
 const tokens = ['○', '●']
 const pos = (i, n) => [i % n, Math.floor(i / n)]
 function next(i, n, x, y) {
@@ -38,7 +51,14 @@ function run(b, n, i, p) {
     ),
   )
 }
-function lineGame(n, goal, kind) {
+const earlierLines = {
+  five: 'Alternate placing stones on empty spaces. Five or more in a straight line, including diagonals, wins. A full board without a line is a draw. Scores show the longest line.',
+  blind:
+    'Play five in a line on a 9 × 9 board. Sigils hide ownership after placement. Remember who played where. Diagonals and overlines count. Highest run is shown. A full board draws.',
+  stack:
+    'Connect four visible stones on a 5 × 5 board. You can cover an enemy stone, up to a height of three. Numbers show stack height. Diagonals count. No moves left means a draw.',
+}
+function lineGame(n, goal, kind = 'five') {
   const protectedTop = (s, k) => s.stackGuard && k === s.last && s.stack[k]?.length === 2
   const available = (s, i, k) =>
     kind === 'stack' ? s.stack[k].length < 3 && s.b[k] !== i && !protectedTop(s, k) : s.b[k] < 0
@@ -48,38 +68,34 @@ function lineGame(n, goal, kind) {
       s.last = -1
       s.stack = s.b.map(() => [])
       if (kind === 'stack') s.stackGuard = 2
+      else s.earlyDraw = true
       s.tint = seq(n * n, () => pick(['◆', '✦', '✤', '✧']))
     },
     view(s, i) {
-      const legal = []
-      for (let k = 0; k < n * n; k++) if (available(s, i, k)) legal.push(k)
+      const actions = []
+      const playing = active(s, i)
+      const hidden = kind === 'blind' && !s.over
+      const cells = s.b.map((p, j) => {
+        if (playing && available(s, i, j)) actions.push(act(j, j + 1, 'cell'))
+        const text =
+          p < 0 ? '' : hidden ? s.tint[j] : tokens[p] + (kind === 'stack' ? s.stack[j].length : '')
+        return { text, id: String(j) }
+      })
+      if (s.last >= 0) cells[s.last].lit = true
       return {
-        ...(kind === 'stack'
-          ? s.stackGuard
-            ? { stackGuard: s.stackGuard }
-            : {
-                previousRules:
-                  'Connect four visible stones on a 5 × 5 board. You can cover an enemy stone, up to a height of three. Numbers show stack height. Diagonals count. No moves left means a draw.',
-              }
-          : {}),
+        ...(!s.stackGuard && !s.earlyDraw ? { previousRules: earlierLines[kind] } : {}),
+        ...(s.stackGuard ? { stackGuard: s.stackGuard } : {}),
         hint:
-          'You play ' +
-          tokens[i] +
-          (protectedTop(s, s.last) && !s.over
-            ? '  ·  ' + cellName(s.last, n) + ' protected'
-            : '  ·  Connect ' + goal + ' in a line'),
-        ...grid(
-          n,
-          s.b.map((p, j) =>
-            p < 0
-              ? ''
-              : kind === 'blind' && !s.over
-                ? s.tint[j]
-                : tokens[p] + (kind === 'stack' ? s.stack[j].length : ''),
-          ),
-          legal,
-          { [s.last]: { lit: true } },
-        ),
+          s.earlyDraw && s.over
+            ? s.summary
+            : 'You play ' +
+              tokens[i] +
+              (protectedTop(s, s.last) && !s.over
+                ? '  ·  ' + cellName(s.last, n) + ' protected'
+                : '  ·  Connect ' + goal + ' in a line'),
+        cols: n,
+        cells,
+        actions,
       }
     },
     move(s, i, id) {
@@ -93,12 +109,14 @@ function lineGame(n, goal, kind) {
             ? ' locked '
             : ' covered '
           : ' played '
-      note(s, s.names[i] + move + cellName(k, n))
+      note(s, seatLabel(i) + move + cellName(k, n))
       s.score[i] = Math.max(s.score[i], run(s.b, n, k, i))
       if (s.score[i] >= goal) return finish(s, i, goal + ' in a row')
+      if (s.earlyDraw && !openFive(s.b, n, 1 - i)) return finish(s, -1, 'Neither side can make five')
       s.turn = 1 - i
       s.round++
-      if (!s.b.some((_, k) => available(s, s.turn, k))) finish(s, -1, 'No legal spaces remain')
+      if (!s.earlyDraw && !s.b.some((_, k) => available(s, s.turn, k)))
+        finish(s, -1, 'No legal spaces remain')
     },
   }
 }
@@ -106,14 +124,14 @@ register(
   'five',
   'Gomoku',
   'Strategy',
-  'Alternate placing stones on empty spaces. Five or more in a straight line, including diagonals, wins. A full board without a line is a draw. Scores show the longest line.',
+  'Place one stone per turn on an empty square. Five or more in a straight line wins, including diagonals. Scores show the longest runs. If neither side can still make five, the game draws regardless of score.',
   lineGame(11, 5),
 )
 register(
   'blind',
   'Veiled Five',
   'Memory',
-  'Play five in a line on a 9 × 9 board. Sigils hide ownership after placement. Remember who played where. Diagonals and overlines count. Highest run is shown. A full board draws.',
+  'Take turns on a 9 × 9 board. Sigils hide ownership. Remember who played where. Five or more in a straight line wins, including diagonals. Scores show the longest runs. If neither side can still make five, the game draws regardless of score.',
   lineGame(9, 5, 'blind'),
 )
 register(

@@ -6,9 +6,9 @@ Twelve guests enter. One leaves with the title. The same seat number stays with 
 
 1. Three groups of four open with Crown & Ash. The four places pay 6, 4, 2 and 0. If two guests tie for second, each receives 3. A four-way tie pays 3 each.
 2. Play an individual duel, then play the same game against a different rival on day three. You switch sides. Each win pays 6 pieces, a draw pays 3 each and a loss pays 0.
-3. The top four on the board are safe. The other eight play four elimination duels. An elimination draw goes to the higher qualifier. No pieces are awarded in these duels.
+3. The top four on the board are safe. The other eight play four elimination duels. A play-in draw goes to the higher qualifier. No pieces are awarded in these duels.
 4. Find a teammate or enter the automatic draw. Two teammates play separate tables against one opposing team. Compare the two results together. If your team wins more games, you each earn 6 pieces. A tied contest pays 3 per person. The losing pair earns 0.
-5. Play yesterday’s teammate in a personal duel, changing sides again. The top two qualify for the semi-finals. The bottom two leave. Places three through six play for the remaining two spots.
+5. Play yesterday’s teammate in a personal duel, changing sides again. The top two qualify for the semi-finals. The bottom two leave. Places three through six play for the remaining two spots. Elimination draws favour the higher qualifier except in the Opal Exchange play-off of a new edition III season. There, the first player to buy a jewel advances on a draw. If all eight lots are discarded, the higher qualifier advances. The table itself stays a draw. See [the paired play-off study](OPAL-CUT.md).
 6. The semi-final winners meet across three different games. A win scores 2 series points and a draw scores 1 each. The higher qualifier takes a tied series. The last game is skipped precisely when no result can change the champion.
 
 The board compares pieces first, then individual match wins and finally the lower numbered seat from the shuffled draw. Elimination ends your run for the title. You can stay for the results and advance the remaining competitions with the other viewers.
@@ -17,7 +17,7 @@ The board compares pieces first, then individual match wins and finally the lowe
 
 **Cover** protects the two of you on days two, three and five. Choose a guest at a different table. If you win and they lose, they receive 2 of the 6 pieces you earned. If they win and you lose, you receive 2. Any other combination leaves your earnings unchanged. For example, if you start two points above the cutoff, the insurance could save you. Giving up two points on a win might also cost you a bye.
 
-**Notes** are a separate choice on days three and five. The dealer can introduce you to the guest who just played your new opponent. If you agree, each receives a short account of what the other personally saw. No hidden hand or unplayed card changes hands. The rival can change tactics. Consult the report from the table rules during play.
+**Notes** are a separate choice on days three and five. The dealer can introduce you to the guest who just played your new opponent. If you agree, each receives a short account of what the other personally saw. No hidden hand or unplayed card changes hands. The rival can change tactics. Consult the report from the table rules during play. See [two day-three exchanges](REPORTS.md) where the same opening read helped one player and hurt another.
 
 **Partnership** commits two seats to a joint result on day four. The order of the invitation gives no advantage in seating. A strong partner can save your team today and take the points from you tomorrow. The draw matches unpaired guests.
 
@@ -49,3 +49,13 @@ These are synthetic fixtures exported from the December league experiment with i
 * Iona faced Edda, her previous partner, on day five. Cover paid for by Juno raised Iona from seventh to sixth. The two met again in the semi-final.
 
 The other results stay fixed while you change the contract. A different bracket would need another set of games.
+
+### Play a reported opening
+
+Go to **Try a season decision → Read a report**. You can open with any rank from one to eight. The only hand shown before you choose is the one your source saw yesterday. Both players start today with all eight ranks. You can switch between Noor and Silas without seeing either result first.
+
+The two duels come from the same day in [one synthetic season](REPORTS.md). Only the selected card changes. Both residents play on from there, with their original reports and decision streams. Every other table keeps its recorded result. A rank of four or better skips the play-in. The exercise stops at that cut.
+
+**Try a six in each seat.** In one duel it ties the opening. In the other it scores three points and the player jumps from fifth to first after a 9–8 win. Open **All eight rounds** to see what the move costs later. Winning the opening exchange alone does not settle the match.
+
+Run `node scripts/report-trial.js` at this revision to reconstruct all sixteen lines from edition I, seed 31. It verifies that choosing seven in these two fixtures gives exactly the same eight rounds as muting the recipient’s report. Other openings and other opponents can change how the report is used later. `node --test tests/report-hand.test.js` checks the recorded hands and every intermediate score through the live dealer even if resident policies change.

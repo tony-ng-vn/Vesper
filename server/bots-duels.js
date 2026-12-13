@@ -1,3 +1,4 @@
+import { invest } from './bots-market.js'
 import { sealWeights } from './bots-veil.js'
 import { mixture, sample } from './bots-mix.js'
 import { openings, reply } from './bots-crown.js'
@@ -6,8 +7,11 @@ import { raisePolicy } from './bots-doubt.js'
 import { goldBid, projectSale } from './bots-gold.js'
 import { guild, nineLines } from './bots-guild.js'
 import { tempo } from './bots-tempo.js'
+import { afterimageChoice } from './bots-memory.js'
 import { auctionBids } from './bots-sale.js'
 import { bellPolicy } from './bots-bells.js'
+import { loadstone } from './loadstone.js'
+import { valueAt } from './loadstone-book.js'
 import { best, choose, ids, margin, numbers, range, sum } from './bots-common.js'
 import { cardNumber, poker, trio } from '../public/scoring.js'
 import { witness, reports } from '../public/witness.js'
@@ -404,6 +408,18 @@ function ranks(v, { prior, expert }) {
     .map((j) => j + 1)
     .filter((k) => !spent(prior, 1 - v.seat).includes(k))
   const limit = numbers(v.hint)[0]
+  if (expert && !stairs && prior.length === v.round - 1 && mine.length === 8 - v.round) {
+    const policy = loadstone(mine, other, margin(v), limit, valueAt)
+    if (policy) return mine[sample(policy)]
+  }
+  const history = stairs && expert ? spent(prior, 1 - v.seat) : []
+  const table = rankPayoffs(mine, other, margin(v), limit, expert, stairs, history)
+  return mine[sample(mixture(table).policy)]
+}
+
+// House and The Procession retain their previous mixtures. The offline
+// study also uses this function to replay the earlier Loadstone Expert.
+export function rankPayoffs(mine, other, edge, limit, expert, stairs = false, history = []) {
   const payoff = (a, b, t) =>
     a === b
       ? 0
@@ -415,8 +431,7 @@ function ranks(v, { prior, expert }) {
   // A consistent run of lowest or highest legal cards is publicly
   // observable. Hedge against it without assuming the next bid is known.
   function respond(matrix) {
-    if (expert && stairs && prior.length >= 2) {
-      const history = spent(prior, 1 - v.seat)
+    if (expert && stairs && history.length >= 2) {
       const low = history.every((rank, j) => rank === j + 1)
       const high = history.every((rank, j) => rank === 8 - j)
       if (low || high) {
@@ -427,7 +442,7 @@ function ranks(v, { prior, expert }) {
         }
       }
     }
-    return mine[sample(mixture(matrix).policy)]
+    return matrix
   }
   // In the endgame, finishing ahead matters more than raw points.
   // The next load limit is a fresh public die roll. Average over all
@@ -453,7 +468,7 @@ function ranks(v, { prior, expert }) {
         }),
       )
     }
-    return respond(matrix(mine, other, margin(v), limit))
+    return respond(matrix(mine, other, edge, limit))
   }
   const worth = (a, list) =>
     sum(list.map((b) => (stairs ? payoff(a, b) : sum(range(6).map((r) => payoff(a, b, r + 6))) / 6))) /
@@ -495,7 +510,9 @@ function small(v, { prior, expert }) {
   return 2 * move + Number(high > low || (high === low && Math.random() < 0.5))
 }
 
-function pokerChoice(v, { expert }) {
+function pokerChoice(v, ctx) {
+  if (v.overlapLow) return afterimageChoice(v, ctx)
+  const { expert } = ctx
   const shared = v.strip.map((c) => cardNumber(c.text))
   const h = v.memorize?.map(cardNumber) ?? v.actions.map((a) => cardNumber(a.label))
   const forgotten = !expert && v.memorize && Math.random() < 0.5 ? choose(range(6)) : -1
@@ -660,6 +677,7 @@ export function duel(v, ctx) {
       return last
     }
     case 'stock': {
+      if (v.market) return invest(v, ctx)
       const prices = v.log[2]?.match(/Tea\s+(\d+) · (\d+) · (\d+)/)
       if (!prices) return choose([0, 1, 2])
       return prices.slice(1).indexOf(ctx.relaxed && Math.random() < 0.26 ? '5' : '9')

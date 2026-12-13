@@ -1,6 +1,6 @@
 // Only a completed public reveal belongs here. The same versioned facts
 // travel with that round in a player's review. No names or log parsing.
-import { card, guildMark, poker, pokerEdge, pokerNames } from './scoring.js'
+import { card, guildMark, poker, pokerEdge, pokerNames, sharedPick } from './scoring.js'
 import { cellName } from './patterns.js'
 import { rollGain } from './rolling.js'
 import { seals } from './seals.js'
@@ -53,7 +53,7 @@ function auction(id, i, r) {
   return ['What was the jewel worth?', `${bids} ${gems[lot]} scored 1 point. ${bonus}`]
 }
 
-function showdown(i, { flop, shown }) {
+function showdown(i, { flop, shown, overlapLow }) {
   if (
     !Array.isArray(flop) ||
     flop.length !== 3 ||
@@ -75,6 +75,18 @@ function showdown(i, { flop, shown }) {
       `${reveal} Both hands had ${type(a)} with identical ranks. Suits never break a tie.`,
     ]
   const edge = pokerEdge(Math.max(a, b), Math.min(a, b))
+  if (overlapLow) {
+    const shared = sharedPick(...shown)
+    const ranking = edge
+      ? `Both hands had ${type(a)}. The first different rank was ${edge.replace(' over ', ' against ')}.`
+      : `You had ${type(i ? b : a)}. Your rival had ${type(i ? a : b)}.`
+    return shared != null
+      ? [
+          'Why did the weaker hand win?',
+          `${reveal} ${ranking} Both picked ${cards([shared])}, so the weaker hand scored.`,
+        ]
+      : ['Which hand won?', `${reveal} ${ranking} No position matched, so the stronger hand scored.`]
+  }
   if (edge)
     return [
       'Which rank broke the tie?',
@@ -210,6 +222,39 @@ function decision(id, i, r) {
     case 'stock': {
       if (!pair(shown, 2) || !pair(r.values, 9)) return
       const firm = (seat) => firms[shown[seat]] + ' at ' + r.values[seat]
+      if (pair(r.spent, 1) && r.round === 9) {
+        const result = tied
+          ? 'You both chose ' +
+            firm(i) +
+            '. Each share rounds down to ' +
+            Math.floor(r.values[i] / 2) +
+            ' before doubling.'
+          : gain.includes(22)
+            ? 'A warrant on 2 took both prices. Eleven doubled to 22.'
+            : 'Each firm paid twice its price.'
+        return [
+          'What changed at the final bell?',
+          result +
+            (r.spent[i] ? ' You spent a warrant.' : r.spent[j] ? ' Your rival spent a warrant.' : ''),
+        ]
+      }
+      if (pair(r.spent, 1) && r.spent.some(Boolean)) {
+        const spent =
+          r.spent[i] && r.spent[j]
+            ? 'You each spent a warrant.'
+            : r.spent[i]
+              ? 'You spent a warrant.'
+              : 'Your rival spent a warrant.'
+        if (r.values.includes(9))
+          return [
+            'Why did the 2 take eleven?',
+            `You chose ${firm(i)} and your rival chose ${firm(j)}. ${spent} The backed 2 takes both prices.`,
+          ]
+        return [
+          'Where did the warrant go?',
+          `${spent} Buying the 2 always spends one while you have any. ${tied ? 'A shared 2 pays one each.' : 'Against the 5, both firms pay their prices.'}`,
+        ]
+      }
       if (tied) {
         const split = r.values[i] % 2 ? 'Each share rounded down to' : 'You each earned'
         return ['How was the value split?', `You both chose ${firm(i)}. ${split} ${gain[i]}.`]
