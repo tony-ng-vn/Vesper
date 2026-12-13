@@ -204,6 +204,9 @@ function reflectedWorld(detailed) {
   if (!detailed || oldRoom.v === -2) return
   if (!reflector) {
     reflector = new T.WebGLRenderTarget(2, 2, {
+      // Preserve coverage of bright arches in the low-resolution reflection.
+      // A narrow line skipped here spreads across many polished floor pixels.
+      samples: globalThis.navigator?.deviceMemory <= 2 ? 0 : 4,
       minFilter: T.LinearMipmapLinearFilter,
       generateMipmaps: true,
     })
@@ -216,8 +219,6 @@ function reflectedWorld(detailed) {
   reflectionCam.position.y = 2 * built[oldRoom.id].position.y - cam.position.y
   reflectionCam.rotation.set(-cam.rotation.x, cam.rotation.y, 0, 'YXZ')
   reflectionCam.updateMatrixWorld()
-  mirrorPass.value = 1
-  renderer.setRenderTarget(reflector)
   // Sub-pixel trim in the half-resolution reflection adds shimmer and
   // doubles the cost of the glass trusses. Keep structural profiles.
   const reflected = []
@@ -228,13 +229,15 @@ function reflectedWorld(detailed) {
     obj.geometry.setDrawRange(0, primary)
   })
   try {
+    mirrorPass.value = 1
+    renderer.setRenderTarget(reflector)
     renderer.render(scene, reflectionCam)
     if (oldRoom.id === 'promenade') waterFeature?.reflect?.(renderer, scene, cam, software)
   } finally {
     for (const [geometry, count] of reflected) geometry.setDrawRange(0, count)
+    mirrorPass.value = 0
+    renderer.setRenderTarget(null)
   }
-  renderer.setRenderTarget(null)
-  mirrorPass.value = 0
   mirror.value = reflector.texture
   clarity.value = 1
 }
@@ -1215,6 +1218,8 @@ function flushLayers(leaded) {
     let mesh = new T.Mesh(geo, material)
     mesh.renderOrder = dst.halo ? 4 : soft ? 3 : 2
     mesh.frustumCulled = !dst.halo
+    if (room.id === 'arena' && (dst.texture === tex.hearts || dst.texture === tex.spades))
+      (root.userData.cardFaces ??= []).push(mesh)
     root.add(mesh)
   }
   layers = null
@@ -2511,7 +2516,8 @@ function tableModel(t) {
     z = t.z - room.z,
     r = t.radius,
     hero = t.id === 'crown',
-    top = hero ? 1.04 : 0.91
+    top = hero ? 1.04 : 0.91,
+    support = top - 0.25
   const cards = ['cards', 'council'].includes(room.id),
     felt = cold ? 0x254459 : cards ? 0x772536 : green
   if (t.id === 'seal') {
@@ -2554,7 +2560,7 @@ function tableModel(t) {
     [hero ? 0.18 : 0.127, 0.74, hero ? 0.16 : 0.254, iron, 1],
     [0.27, 0.69, 0.068, brass, 1],
     [0.51, 0.51, 0.53, walnut, 2],
-    [top - 0.25, 0.85, 0.11, brass, 1],
+    [support, 0.85, 0.11, brass, 1],
     [top - 0.15, 1, 0.24, walnut, 2],
     [top - 0.08, 1.008, 0.047, brass, 1],
     [top, 1, 0.11, walnut, 2],
@@ -2562,8 +2568,12 @@ function tableModel(t) {
     [top + 0.074, 0.914, 0.02, felt, 4],
     [top + 0.084, 0.77, 0.01, brass, 1],
     [top + 0.091, 0.76, 0.01, felt, 4],
-  ])
+  ]) {
     if (!compact || hero || h > 0.045) cyl(0, y, 0, r * size, h, c, k, hero ? 48 : cards ? 24 : 8)
+    // Preserve one uninterrupted arena vertex stream, even when only
+    // the tabletop is sampled more densely than the dais and pedestal.
+    if (compact && hero && y === support) root.userData.firstTop = batch.used
+  }
   const y = top + (hero ? 0.108 : 0.096)
   if (compact) {
     if (hero) {
@@ -3711,6 +3721,13 @@ function build(r) {
       compact = false
       finishMesh(mat, 0)
       const simple = root.children.at(-1)
+      if (t.id === 'crown') {
+        root.userData.crown = simple
+        const p = simple.geometry.attributes.position.array
+        root.userData.tableBounds = new T.Box3()
+          .setFromArray(p.subarray(3 * root.userData.firstTop))
+          .translate(root.position)
+      }
       for (const [obj, low] of [
         [detail, false],
         [simple, true],
@@ -4517,6 +4534,61 @@ function displayPass(material) {
 let portrait, actorLens, actorDepth, actorCopy
 const clip = new T.Matrix4(),
   cornerPoint = new T.Vector3()
+function cropLens(lens, region) {
+  lens.copy(cam, false)
+  // The buffer may have rounded dimensions. Apply the off-axis transform
+  // directly to the original projection so its pixel centres agree.
+  clip.set(
+    1 / region.z,
+    0,
+    0,
+    (1 - 2 * region.x) / region.z - 1,
+    0,
+    1 / region.w,
+    0,
+    (1 - 2 * region.y) / region.w - 1,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+  )
+  lens.projectionMatrix.premultiply(clip)
+  lens.projectionMatrixInverse.copy(lens.projectionMatrix).invert()
+}
+// One shared scratch box, consumed before the next projection.
+const projected = {}
+function pixelBounds(w, h, x0, y0, z0, x1, y1, z1) {
+  let left = w,
+    right = 0,
+    top = 0,
+    bottom = h
+  // Positive camera-space Z would invert a projected box.
+  for (let i = 0; i < 8; i++) {
+    cornerPoint.set(i & 1 ? x1 : x0, i & 2 ? y1 : y0, i & 4 ? z1 : z0)
+    cornerPoint.applyMatrix4(cam.matrixWorldInverse)
+    if (cornerPoint.z >= -0.045) continue
+    cornerPoint.applyMatrix4(cam.projectionMatrix)
+    const sx = (cornerPoint.x + 1) * 0.5 * w,
+      sy = (cornerPoint.y + 1) * 0.5 * h
+    left = Math.min(left, Math.floor(sx))
+    right = Math.max(right, Math.ceil(sx))
+    bottom = Math.min(bottom, Math.floor(sy))
+    top = Math.max(top, Math.ceil(sy))
+  }
+  left = Math.max(0, left)
+  bottom = Math.max(0, bottom)
+  right = Math.min(w, right)
+  top = Math.min(h, top)
+  projected.left = left
+  projected.right = right
+  projected.top = top
+  projected.bottom = bottom
+  return projected
+}
 function portraitRect(w, h) {
   let selected,
     nearest = quality === 'auto' ? 4.25 : 7.6
@@ -4525,28 +4597,17 @@ function portraitRect(w, h) {
     const { x, y, z } = g.position
     const dist = Math.hypot(x - me.x, z - me.z)
     if (dist >= nearest || dist < 0.66) continue
-    let left = w,
-      right = 0,
-      top = 0,
-      bottom = h
-    // Shoulder width, lifted arms and ceremonial headwear, with a margin
-    // for movement. Positive camera-space Z would invert a projected box.
-    for (let i = 0; i < 8; i++) {
-      cornerPoint.set(x + (i & 1 ? 0.5 : -0.5), y + (i & 2 ? 2.22 : -0.045), z + (i & 4 ? 0.5 : -0.5))
-      cornerPoint.applyMatrix4(cam.matrixWorldInverse)
-      if (cornerPoint.z >= -0.045) continue
-      cornerPoint.applyMatrix4(cam.projectionMatrix)
-      const sx = (cornerPoint.x + 1) * 0.5 * w,
-        sy = (cornerPoint.y + 1) * 0.5 * h
-      left = Math.min(left, Math.floor(sx))
-      right = Math.max(right, Math.ceil(sx))
-      bottom = Math.min(bottom, Math.floor(sy))
-      top = Math.max(top, Math.ceil(sy))
-    }
-    left = Math.max(0, left)
-    bottom = Math.max(0, bottom)
-    right = Math.min(w, right)
-    top = Math.min(h, top)
+    // Shoulder width, lifted arms, headwear and a movement margin.
+    const { left, right, top, bottom } = pixelBounds(
+      w,
+      h,
+      x - 0.5,
+      y - 0.045,
+      z - 0.5,
+      x + 0.5,
+      y + 2.22,
+      z + 0.5,
+    )
     if (right - left < 24 || top - bottom < 100) continue
     nearest = dist
     selected = [left, bottom, right - left, top - bottom]
@@ -4605,29 +4666,7 @@ function resolvePortrait() {
   }
   const region = actorDepth.uniforms.windowMap.value.set(x / w, y / h, width / w, height / h)
   actorCopy.uniforms.windowMap.value.set(0, 0, width / maxW, height / maxH)
-  actorLens.copy(cam)
-  // The buffer may have rounded dimensions. Apply the off-axis transform
-  // directly to the original projection so its pixel centres agree.
-  clip.set(
-    1 / region.z,
-    0,
-    0,
-    (1 - 2 * region.x) / region.z - 1,
-    0,
-    1 / region.w,
-    0,
-    (1 - 2 * region.y) / region.w - 1,
-    0,
-    0,
-    1,
-    0,
-    0,
-    0,
-    0,
-    1,
-  )
-  actorLens.projectionMatrix.premultiply(clip)
-  actorLens.projectionMatrixInverse.copy(actorLens.projectionMatrix).invert()
+  cropLens(actorLens, region)
   portrait.viewport.set(0, 0, 2 * width, 2 * height)
   portrait.scissor.copy(portrait.viewport)
   portrait.scissorTest = true
@@ -4792,6 +4831,288 @@ function panView(key, open) {
   displayPass(rayMaterial)
   composeActors(false)
 }
+// A tall pile of coins can project onto three rows of pixels across the hall.
+// Collect the subpixel samples only on this dense object. Keep the original
+// depth for the test against chairs, doors, shadows and guests.
+let tableLens, tablePlate, tableResolve, tableQuad
+const tableBounds = new T.Vector4(),
+  tableClear = new T.Color(),
+  occludedCards = []
+function photographTable() {
+  const arena = built.arena
+  const mesh = arena?.visible && arena.userData.crown
+  if (!mesh?.visible || !arena.userData.cardFaces) return false
+  const compactTarget = globalThis.navigator?.deviceMemory <= 2
+  const capX = compactTarget ? 576 : 1024,
+    capY = compactTarget ? 448 : 832
+  const { width: w, height: h } = plate
+  const { min, max } = arena.userData.tableBounds
+  const { left, bottom, right, top } = pixelBounds(w, h, min.x, min.y, min.z, max.x, max.y, max.z)
+  const width = right - left,
+    height = top - bottom
+  if (width <= 0 || height <= 0) return false
+  // Tilt the lattice so that the horizontal lip and vertical trim
+  // are sampled at different offsets. The smaller lattice is nested in
+  // the larger. Change their weights smoothly without any frame history.
+  // A narrow viewport can put a large part of the scene on one
+  // tabletop. Limit the extra rays to a fraction of the full buffer.
+  const area = (width * height) / (w * h)
+  const dense =
+    !plate.samples && 25 * area < 0.4 && 4 * width + 3 * height < capX && 3 * width + 4 * height < capY
+  const a = dense ? 4 : 2,
+    b = dense ? -3 : 1
+  const tw = a * width + Math.abs(b) * height,
+    th = Math.abs(b) * width + a * height
+  const occupied = Math.max(tw / capX, th / capY, ((dense ? 25 : 5) * area) / 0.4)
+  if (occupied >= 1) return false
+  if (!tablePlate) {
+    tableLens = new T.PerspectiveCamera()
+    tablePlate = new T.WebGLRenderTarget(capX, capY, {
+      depthTexture: new T.DepthTexture(capX, capY, T.UnsignedIntType),
+      type: plate.texture.type,
+      colorSpace: plate.texture.colorSpace,
+    })
+    tableResolve = new T.ShaderMaterial({
+      transparent: true,
+      uniforms: {
+        bounds: { value: tableBounds },
+        surface: { value: tablePlate.depthTexture },
+        image: { value: tablePlate.texture },
+        cell: { value: new T.Vector4() },
+      },
+      vertexShader: `uniform vec4 bounds;
+        void main(){
+          vec2 point=bounds.xy+bounds.zw*(.5+.5*position.xy);
+          gl_Position=vec4(2.*point-1.,0.,1.);
+        }`,
+      fragmentShader: `uniform vec4 cell;
+            uniform sampler2D image;
+            uniform sampler2D surface;
+            float nearest(ivec2 p,ivec2 d) {
+              ivec2 e=ivec2(-d.y,d.x);
+              return min(min(texelFetch(surface,p+d,0).r,texelFetch(surface,p-d,0).r),
+                         min(texelFetch(surface,p+e,0).r,texelFetch(surface,p-e,0).r));
+            }
+            vec4 collect(ivec2 p) {
+              vec4 value=texelFetch(image,p,0);
+              // Compact bright glints before filtering. A single reflection
+              // should not paint the entire chip white. The plate stores
+              // premultiplied colour at the cut edges of the cards.
+              vec3 divisor=max(vec3(.00001),value.a+.42*value.rgb);
+              return vec4(value.a*sqrt(value.rgb/divisor),value.a);
+            }
+            // Accumulate the four quarter turns of a single offset.
+            vec4 quarter(ivec2 p,ivec2 d) {
+              ivec2 e=ivec2(-d.y,d.x);
+              return collect(p+d)+collect(p-d)
+                   + collect(p+e)+collect(p-e);
+            }
+            void main() {
+              vec2 pos=floor(gl_FragCoord.xy)+.5-cell.xy;
+              bool dense=cell.z<0.;
+              ivec2 p=ivec2(dense ? vec2(4.*pos.x-3.*pos.y-cell.z,3.*pos.x+4.*pos.y)
+                                  : vec2(2.*pos.x+pos.y,cell.z-pos.x+2.*pos.y));
+              vec4 center=collect(p);
+              vec4 five=(center+quarter(p,dense?ivec2(1,2):ivec2(1,0)))*.2;
+              vec4 filtered;
+              if (dense) {
+                // Taper sensitivity toward each pixel corner. The radial
+                // weight 1 - (dx*dx + dy*dy)/25 sums to 20.84. Four
+                // common taps at radius sqrt(.2) are already in 'five'.
+                vec4 beam=.2*center+4.*five+.96*quarter(p,ivec2(1,0))
+                         +.84*quarter(p,ivec2(2,0))+.64*quarter(p,ivec2(3,0))
+                         +.92*quarter(p,ivec2(1,1))+.8*quarter(p,ivec2(2,1));
+                filtered=mix(five,beam/20.84,cell.w);
+              } else filtered=mix(center,five,cell.w);
+              if(filtered.a<.001) discard;
+              // Keep the centre depth whenever it exists. Only a silhouette
+              // with fractional coverage needs a neighbouring depth.
+              float depth=texelFetch(surface,p,0).r;
+              if(depth>=1.){
+                depth=nearest(p,dense?ivec2(1,2):ivec2(1,0));
+                if(depth>=1. && dense) {
+                  depth=min(min(nearest(p,ivec2(1,0)),nearest(p,ivec2(2,0))),nearest(p,ivec2(3,0)));
+                  depth=min(depth,min(nearest(p,ivec2(1,1)),nearest(p,ivec2(2,1))));
+                }
+              }
+              if(depth>=1.)discard;
+              gl_FragDepth=depth;
+
+              vec3 sampled=filtered.rgb/filtered.a;
+              vec3 radiance=sampled*sampled/max(vec3(.01),1.-sampled*sampled*.42);
+              gl_FragColor=vec4(radiance,clamp(filtered.a,0.,1.));
+              #include <colorspace_fragment>
+            }`,
+    })
+    tableQuad = new T.Mesh(new T.PlaneGeometry(2, 2), tableResolve)
+    tableQuad.frustumCulled = false
+  }
+  cropLens(tableLens, tableBounds.set(left / w, bottom / h, width / w, height / h))
+  // Rotate and scale the cropped projection in pixel space. Both
+  // transforms send native centres to texel centres and leave Z alone.
+  tableLens.projectionMatrix.premultiply(
+    clip.set(
+      (a * width) / tw,
+      (b * height) / tw,
+      0,
+      0,
+      (-b * width) / th,
+      (a * height) / th,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+    ),
+  )
+  tableLens.projectionMatrixInverse.copy(tableLens.projectionMatrix).invert()
+  tablePlate.viewport.set(0, 0, tw, th)
+  tablePlate.scissor.copy(tablePlate.viewport)
+  tablePlate.scissorTest = true
+  tableResolve.uniforms.cell.value.set(
+    left,
+    bottom,
+    dense ? -3 * height : width,
+    1 - T.MathUtils.smoothstep(occupied, 0.72, 1),
+  )
+  // Compaction can remove pedestal triangles but never reorders
+  // them across the top. Find the first surviving tabletop index.
+  const geometry = mesh.geometry
+  const { start, count } = geometry.drawRange
+  const end = Math.min(start + count, geometry.index.count)
+  let first = start,
+    last = end
+  while (first < last) {
+    const mid = (first + last) >>> 1
+    if (geometry.index.array[mid] < arena.userData.firstTop) first = mid + 1
+    else last = mid
+  }
+  if (first === end) return false
+  const autoClear = renderer.autoClear
+  const alpha = renderer.getClearAlpha()
+  renderer.getClearColor(tableClear)
+  try {
+    renderer.setRenderTarget(tablePlate)
+    renderer.setClearColor(0, 0)
+    geometry.setDrawRange(first, end - first)
+    renderer.render(mesh, tableLens)
+    // A hand of cards sits 3 mm over the felt. The same sample
+    // determines whether it or the brass below supplies the colour.
+    renderer.autoClear = false
+    for (const hand of arena.userData.cardFaces) {
+      if (!hand.visible) continue
+      renderer.render(hand, tableLens)
+      occludedCards.push(hand)
+      hand.visible = false
+    }
+    renderer.autoClear = autoClear
+    renderer.setClearColor(tableClear, alpha)
+    renderer.setRenderTarget(plate)
+    // Write the selected surface depth back to the room. Doors,
+    // chairs and guests still test against the same eye projection.
+    geometry.setDrawRange(start, first - start)
+    arena.add(tableQuad)
+    renderer.render(scene, cam)
+    return true
+  } finally {
+    for (const hand of occludedCards) hand.visible = true
+    occludedCards.length = 0
+    renderer.autoClear = autoClear
+    tableQuad.removeFromParent()
+    geometry.setDrawRange(start, count)
+    renderer.setClearColor(tableClear, alpha)
+  }
+}
+// A lit window two rooms away can fall between sample centres. Resolve
+// only the second doorway's footprint, including its reveal. These meshes
+// are prelit flat-colour proxies, so an RGBA8 target is sufficient.
+let doorLens, doorPlate, doorResolve
+const doorRay = new T.Vector4()
+function lightThroughDoors() {
+  if (!oldRoom || !distant.size || plate.samples) return
+  const cap = globalThis.navigator?.deviceMemory <= 2 ? 384 : 640
+  const { width: w, height: h } = plate
+  // Use plan order so network completion order cannot select a different door.
+  for (const far of rooms) {
+    const mesh = distant.get(far.id)
+    if (!mesh?.visible) continue
+    const du = far.u - oldRoom.u,
+      dv = far.v - oldRoom.v
+    if (Math.abs(du) + Math.abs(dv) !== 2 || (du && dv)) continue
+    const x = far.x - 6 * du,
+      z = far.z - 6 * dv
+    const y = level(x, z)
+    const rx = du ? 0.5 : 2.85,
+      rz = dv ? 0.5 : 2.85
+    const { left, bottom, right, top } = pixelBounds(
+      w,
+      h,
+      x - rx,
+      y - 0.4,
+      z - rz,
+      x + rx,
+      y + 5.6,
+      z + rz,
+    )
+    const width = right - left,
+      height = top - bottom
+    const occupied = (Math.max(width, height) * 4) / cap
+    if (width < 2 || height < 2 || occupied >= 1) continue
+    if (!doorPlate) {
+      doorLens = new T.PerspectiveCamera()
+      doorPlate = new T.WebGLRenderTarget(cap, cap)
+      doorResolve = new T.ShaderMaterial({
+        side: T.DoubleSide,
+        vertexColors: true,
+        uniforms: {
+          image: { value: doorPlate.texture },
+          region: { value: doorRay },
+          weight: { value: 1 },
+        },
+        vertexShader: `varying vec3 paint;
+          void main(){
+            gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+            paint=color;
+          }`,
+        fragmentShader: `uniform sampler2D image;
+          uniform vec4 region;
+          uniform float weight;
+          varying vec3 paint;
+          void main(){
+            vec2 p=floor(gl_FragCoord.xy)+.5-region.xy;
+            vec3 c=paint;
+            if(min(p.x,p.y)>0. && all(lessThan(p,region.zw))){
+              // Each bilinear tap integrates a square of four rays.
+              vec2 pixel=1./vec2(textureSize(image,0));
+              vec2 q=4.*p*pixel;
+              vec2 r=pixel*vec2(-1.,1.);
+              vec3 mean=textureLod(image,q+pixel,0.).rgb + textureLod(image,q-pixel,0.).rgb
+                       +textureLod(image,q+r,0.).rgb + textureLod(image,q-r,0.).rgb;
+              c=mix(c,.25*mean,weight);
+            }
+            gl_FragColor=vec4(c,1.);
+            #include <colorspace_fragment>
+          }`,
+      })
+    }
+    cropLens(doorLens, doorRay.set(left / w, bottom / h, width / w, height / h))
+    doorPlate.viewport.set(0, 0, 4 * width, 4 * height)
+    doorPlate.scissor.copy(doorPlate.viewport)
+    doorPlate.scissorTest = true
+    renderer.setRenderTarget(doorPlate)
+    renderer.render(mesh, doorLens)
+    doorRay.set(left, bottom, width, height)
+    doorResolve.uniforms.weight.value = 1 - T.MathUtils.smoothstep(occupied, 0.74, 1)
+    mesh.material = doorResolve
+    return mesh
+  }
+}
+
 function photograph(enabled) {
   if (!enabled) {
     renderer.render(scene, cam)
@@ -4820,9 +5141,37 @@ function photograph(enabled) {
       },
       depthWrite: false,
       depthTest: false,
-      vertexShader: screenVertex,
+      // Meter at the four film corners. The same exposure reaches
+      // every pixel, without a GPU readback or per-fragment fetches.
+      vertexShader: `
+   uniform sampler2D beauty;
+   uniform vec2 size;
+   uniform float hdr;
+   varying float exposure;
+   varying vec2 st;
+   void main(){
+     st=uv;
+     gl_Position=vec4(position.xy,0.,1.);
+     exposure=1.;
+     if(hdr>.5){
+       // A non-power-of-two mip pyramid can put a bright source on
+       // one side of the final 1x1 sample. Average broad overlapping
+       // fields in normalized coordinates and retain the centre meter.
+       vec3 avg=vec3(0.);
+       float radius=max(0.,log2(size.y/2.5));
+       for(int y=0;y<8;y++)for(int x=0;x<8;x++){
+         vec2 p=(vec2(float(x),float(y))+.5)/8.;
+         avg+=textureLod(beauty,p,radius).rgb;
+       }
+       vec3 mid=textureLod(beauty,vec2(.5),max(0.,log2(size.y)-2.2)).rgb;
+       vec3 measured=max(vec3(.01),mix(avg/64.,mid,.21));
+       float level=dot(measured,vec3(.24,.62,.14));
+       exposure=clamp(pow(.155/max(level,.025),.142),.866,1.214);
+     }
+   }`,
       fragmentShader: `
    varying vec2 st;
+   varying float exposure;
    uniform sampler2D beauty,depth;
    uniform float hdr;
    ${finishCurve}
@@ -4854,20 +5203,16 @@ function photograph(enabled) {
      vec3 e=texture2D(beauty,st+vec2(px.x,0.)).rgb;
      vec3 n=texture2D(beauty,st+vec2(0.,px.y)).rgb;
      vec3 s=texture2D(beauty,st-vec2(0.,px.y)).rgb;
-     vec2 edge=vec2(luma(w-e),luma(n-s));
+     vec2 edge=vec2(luma(e-w),luma(n-s));
      float power=length(edge);
      vec2 along=vec2(-edge.y,edge.x)/(power+.00001)*px*.64;
-     vec3 soft=(texture2D(beauty,st+along).rgb+texture2D(beauty,st-along).rgb)*.5;
-     c=mix(c,soft,smoothstep(.03,.16,power)*.73);
+     // Stay on the sensor grid through a corner. The direction of the
+     // edge can jump over a single pixel and would select a coarser mip.
+     vec3 soft=(textureLod(beauty,st+along,0.).rgb+textureLod(beauty,st-along,0.).rgb)*.5;
+     c=mix(c,soft,smoothstep(.03,.16,power)*.54);
      c*=1.-min(.46,occlusion*.081);
      vec3 bleed=texture2D(beauty,st,3.6).rgb;
      if(hdr>.5){
-       // Meter the brightest and central zones from the linear mip chain.
-       // This needs no readback, history buffer or exposure reset on cuts.
-       vec3 avg=textureLod(beauty,vec2(.5),14.).rgb;
-       vec3 mid=textureLod(beauty,vec2(.5),max(0.,log2(size.y)-2.2)).rgb;
-       float level=luma(max(vec3(.01),mix(avg,mid,.21)));
-       float exposure=clamp(pow(.155/max(level,.025),.142),.866,1.214);
        vec3 halo=texture2D(beauty,st,5.6).rgb;
        c+=.13*max(bleed-.53,vec3(0.))+.074*max(halo-.45,vec3(0.));
        c=displayLight(c*exposure);
@@ -4922,10 +5267,21 @@ function photograph(enabled) {
     plate.samples = samples
   }
   plate.setSize(viewport.value.x, viewport.value.y)
-  renderer.setRenderTarget(plate)
   rawLight.value = +(plate.texture.type === T.HalfFloatType)
-  renderer.render(scene, cam)
-  rawLight.value = 0
+  let vista
+  try {
+    vista = lightThroughDoors()
+    if (!photographTable()) {
+      renderer.setRenderTarget(plate)
+      renderer.render(scene, cam)
+    }
+  } catch (error) {
+    renderer.setRenderTarget(null)
+    throw error
+  } finally {
+    if (vista) vista.material = distantMaterial
+    rawLight.value = 0
+  }
   const light = postMaterial.uniforms.apertureSun.value
   light.set(-0.53, 0.83, -0.84).transformDirection(cam.matrixWorldInverse)
   const outdoors = oldRoom?.id === 'promenade',
@@ -4936,9 +5292,12 @@ function photograph(enabled) {
     light.set(0.5 + 0.5 * light.x, 0.5 + 0.5 * light.y, (1 - penumbra) * (outdoors ? 1 : 0.74))
   } else light.set(0, 0, 0)
   backdrop.setSize(viewport.value.x, viewport.value.y)
-  renderer.setRenderTarget(backdrop)
-  displayPass(postMaterial)
-  renderer.setRenderTarget(null)
+  try {
+    renderer.setRenderTarget(backdrop)
+    displayPass(postMaterial)
+  } finally {
+    renderer.setRenderTarget(null)
+  }
   composeActors(true)
 }
 
