@@ -113,6 +113,12 @@ for (const id of ['goats', 'mill']) {
     const first = view(s, 0)
     const expected = id === 'goats' ? [20, 0] : [9, 9]
     assert.deepEqual(first.reserve, expected)
+    const waiting = view(s, 1)
+    assert.deepEqual(waiting.actions, [])
+    assert.deepEqual(waiting.lines, first.lines)
+    waiting.lines[0][0] = -1
+    waiting.cells[0].text = ''
+    assert.deepEqual(view(s, 0), first)
     const { id: move } = first.actions[0]
     assert.ok(play(s, 0, move))
     assert.equal(play(s, 0, move), false)
