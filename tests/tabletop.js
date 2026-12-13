@@ -535,6 +535,7 @@ try {
         [320, 568],
         [568, 320],
         [520, 460], // A split window between portrait and widescreen controls.
+        [390, 360], // Both dealer lines and the full footer stay visible in split view.
         [390, 375], // Keep the footer reachable and the score beside the board.
         [844, 390],
         [768, 1024],
