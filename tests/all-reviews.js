@@ -92,7 +92,16 @@ try {
         assert.equal(m.memorize?.length, 6)
         assert.equal(m.strip, null)
         assert.deepEqual(m.actions.map((a) => a.id), ['turn'])
-        await page.locator('[data-do=act][data-v=turn]').press('Enter')
+        const turn = page.locator('[data-do=act][data-v=turn]')
+        if (actions.length === 1) {
+          // Check the covered cards in the same task, before any server answer.
+          const covered = await turn.evaluate((button) => {
+            button.focus()
+            button.click()
+            return [...document.querySelectorAll('.memorize .card')].map((c) => c.innerText.trim())
+          })
+          assert.deepEqual(covered, ['1', '2', '3', '4', '5', '6'])
+        } else await turn.press('Enter')
         await page.waitForSelector('[data-memory]')
         assert.equal(await page.evaluate(() => document.activeElement.dataset.memory), '1')
         const dealt = await page.evaluate(() => currentState().match)

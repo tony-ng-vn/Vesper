@@ -5819,7 +5819,7 @@ body.still #modal > .panel {
   #modal .inlaid:not(.board-layout) .felt {gap:4px;padding-block:8px 10px}
   #modal .inlaid:not(.board-layout) .felt .hint {font-size:15px}
   #modal .inlaid:not(.board-layout) .felt .hand.memorize .card {width:100%;max-width:none}
-  #modal .inlaid:not(.board-layout) .felt .hand.memorize {gap:4px}
+  #modal .inlaid:not(.board-layout) .felt .hand:is(.memorize,.position-cards) {gap:4px}
   #modal .inlaid[data-game=oracle] .hand .questions {display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
   #modal .inlaid[data-game=oracle] .hand .questions .move {font-size:11px;padding:1px;line-height:1.1;min-width:0;min-height:29px}
   #modal .inlaid[data-game=oracle] .hand .move {min-height:25px;padding-block:2px}
@@ -6084,12 +6084,37 @@ body.still #modal > .panel {
 
 /* Afterimage keeps the numbered backs in the same reading order as the
    deal. A picked card has a second physical mark besides the foil colour. */
-#modal .inlaid .felt .hand.position-cards {
+#modal .inlaid .felt .hand:is(.position-cards, .position-study) {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   width: min(100%, 60dvh, 564px);
   gap: clamp(5px, 1dvh, 10px);
 }
+#modal .inlaid .hand.position-study .card {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  aspect-ratio: .74;
+}
+.inlaid .strip .shared-card.covered {
+  border: 1px solid #c4a064aa;
+  outline: 1px solid #dcb57573;
+  outline-offset: -4px;
+  background: repeating-linear-gradient(45deg, #b87e4b12 0 1px, transparent 1px 5px), #331d21;
+  box-shadow: 0 2px #6a4228, 0 5px 7px #0e020180;
+}
+.inlaid .strip .shared-card.covered::after {
+  content: '';
+  width: 28%;
+  aspect-ratio: 1;
+  border: 1px solid #dcb575b0;
+  transform: rotate(45deg);
+  box-shadow: 0 0 0 3px #361e1e, 0 0 0 4px #b87e4b77;
+}
+#modal .inlaid .hand.position-study[inert] .card .card-index {
+  display: none;
+}
+#modal .inlaid .hand.position-study[inert] .card,
 .position-card {
   display: grid;
   place-items: center;
@@ -6111,6 +6136,13 @@ body.still #modal > .panel {
   box-shadow: 0 2px #8e5e34, 0 6px 9px #15060799;
   font: 600 clamp(19px, 3.9dvh, 35px)/1 VesperSerif, serif;
 }
+#modal .inlaid .hand.position-study[inert] .card small {
+  position: static;
+  transform: none;
+  font: inherit;
+  color: inherit;
+}
+#modal .inlaid .hand.position-study[inert] .card small,
 .position-card span {
   display: grid;
   place-items: center;
@@ -6139,17 +6171,24 @@ body.still #modal > .panel {
   outline: 2px solid #fff7dd;
   outline-offset: 1px;
 }
+.tabletop .position-study + .btn,
 .tabletop .position-seal {
-  min-width: 10em;
+  min-width: 11em;
+  min-height: min(44px, 13dvh);
+  padding-block: 10px;
 }
-@media (max-width: 849px) {
-  #modal .inlaid .felt .hand.position-cards {
+.inlaid[data-game='memory'] .strip .shared-card {
+  min-width: 0;
+  max-width: 9.5dvh;
+}
+@media (max-width: 849px) and (min-height: 630px), (max-width: 540px) and (min-height: 480px) and (orientation: portrait) {
+  #modal .inlaid .felt .hand:is(.position-cards, .position-study) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     width: min(72%, clamp(146px, 25dvh, 240px));
   }
 }
 @media (max-height: 545px) and (min-aspect-ratio: 6/5) {
-  #modal .inlaid .felt .hand.position-cards {
+  #modal .inlaid .felt .hand:is(.position-cards, .position-study) {
     grid-template-columns: repeat(6, minmax(0, 1fr));
     width: min(66vw, 99dvh);
   }
