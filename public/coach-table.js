@@ -413,6 +413,27 @@ function ranks(game, b, k, seat, earlier) {
     )
   }
   const payoff = (x, y) => swing(game, x, y, target)
+  if (game === 'stairs' && rival.length === 2) {
+    // Round eight is forced. Only two pairings are possible, regardless
+    // of who submits first. Nothing from either reveal is needed.
+    const last = squares(b).find((rank) => rank !== k)
+    const lead = b.score[seat] - b.score[1 - seat]
+    if (!last || !Number.isInteger(lead)) return ''
+    const [a, z] = rival
+    const first = lead + payoff(k, a) + payoff(last, z)
+    const second = lead + payoff(k, z) + payoff(last, a)
+    const result = (n) => (n === 0 ? 'draw' : n > 0 ? 'win by ' + n : 'lose by ' + -n)
+    if (first === second)
+      return `Against ${a} and ${z}, either order of your ${k} and ${last} would ${result(first)}.`
+    const lesson =
+      Math.sign(first) === Math.sign(second)
+        ? 'Only the margin could change.'
+        : 'Reversing your cards swaps the outcomes.'
+    return (
+      `Your ${k} then ${last} would ${result(first)} against ${a} then ${z} ` +
+      `and ${result(second)} against ${z} then ${a}. ${lesson}`
+    )
+  }
   const wins = rival.filter((y) => payoff(k, y) > 0)
   if (rival.length === 1) {
     const result = payoff(k, rival[0])

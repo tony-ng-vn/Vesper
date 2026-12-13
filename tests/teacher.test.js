@@ -125,6 +125,23 @@ test('Spent ranks require complete earlier public notices, never a future card o
   }
 })
 
+test('The Procession explains both final pairings before the opposing reveal', () => {
+  const past = [1, 1, 2, 2, 3, 3, 4, 5, 5, 7, 6, 8]
+  const tip = (r) => coach(r, r.events[6])
+  const a = sample('stairs', [...past, 7, 4, 8, 6])
+  const b = sample('stairs', [...past, 7, 6, 8, 4])
+  assert.equal(a.score[0] - a.score[1], 3)
+  assert.equal(b.score[0] - b.score[1], -2)
+  assert.equal(tip(a), tip(b))
+  assert.match(tip(a), /win by 3 against 4 then 6.*lose by 2 against 6 then 4/)
+  const ahead = sample('stairs', [1, 1, 2, 2, 3, 3, 4, 4, 5, 6, 6, 7, 7, 5, 8, 8])
+  assert.match(tip(ahead), /win by 8.*win by 11.*Only the margin/)
+  const tied = sample('stairs', [1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 8, 8, 7])
+  assert.match(tip(tied), /either order.*draw/)
+  tied.partial = true
+  assert.doesNotMatch(tip(tied), /either order/)
+})
+
 test('Each two-turn exchange matches the engine’s legal highest reply, including blocked tiles and emptied pits', () => {
   seeded(635, () => {
     for (const game of ['garden', 'sow', 'walls']) {
