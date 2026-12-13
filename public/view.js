@@ -25,7 +25,7 @@ export function captureRoom(done) {
 }
 
 function rooms(now) {
-  advance(Math.max(0, Math.min((now - previous) / 1000, 0.16)), hooks.free(), hooks.open())
+  advance((now - previous) / 1000, hooks.free(), hooks.open())
   previous = now
   hooks.paint(now, roomAt(me.x, me.z))
   roomFrame = requestAnimationFrame(rooms)

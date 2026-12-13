@@ -4174,8 +4174,9 @@ export function project(x, y, z) {
   if (p.z > 1 || p.z < 0 || Math.abs(p.x) > 1 || Math.abs(p.y) > 1) return
   return [((p.x + 1) * innerWidth) / 2, ((1 - p.y) * innerHeight) / 2]
 }
-function step(dt, free, open) {
-  const stride = advance(dt, free, open)
+function step(elapsed, free, open) {
+  const dt = Math.min(0.16, elapsed)
+  const stride = advance(elapsed, free, open)
   // Walk phase follows accepted displacement. Sliding along a pier, stopping
   // against it and releasing the keys should all settle the same way.
   if (reduced.matches || resting || studioPose || !free) {
@@ -4910,7 +4911,7 @@ export function init(canvas, hooks, device = {}) {
       quality === 'rooms' ||
       waitingForKit ||
       (!!fallback && hooks.paused() && !hooks.restoreSeat?.())
-    const dt = Math.min((now - prev) * 0.001, 0.16)
+    const dt = Math.max(0, (now - prev) * 0.001)
     prev = now
     if (roomsOnly) {
       showRooms(waitingForKit)
