@@ -5,6 +5,7 @@ import { openStore } from '../server/sqlite.js'
 import { createHash } from 'node:crypto'
 import { testDirectory } from './test-directory.js'
 import { join } from 'node:path'
+import { writeFileSync } from 'node:fs'
 const file = (t) => join(testDirectory(t), 'house.sqlite')
 const state = (matches = {}) => ({ users: {}, lobbies: {}, seasons: {}, matches })
 const row = (id, guest = 'a', ended = 1, action = '2') => ({
@@ -22,6 +23,21 @@ function damage(path, count = 1) {
     .run(count)
   edit.close()
 }
+
+test('A legacy JSON save imports once and cannot conceal a damaged SQLite save', (t) => {
+  const path = join(testDirectory(t), 'journey.json')
+  const seated = state({ X: { sealed: 7 } })
+  writeFileSync(path, JSON.stringify(seated))
+  const first = openStore(path)
+  assert.deepEqual(first.data, seated)
+  first.close()
+  writeFileSync(path, JSON.stringify(state()))
+  const returning = openStore(path)
+  assert.deepEqual(returning.data, seated)
+  returning.close()
+  damage(path + '.sqlite')
+  assert.throws(() => openStore(path), /corrupt/)
+})
 
 test('SQLite damage fallback detaches newer reviews from a still-running game without losing original bytes', (t) => {
   const path = file(t),

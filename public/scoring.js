@@ -72,6 +72,13 @@ export function poker(a) {
 // number. The first pair (0, 1) is therefore just "1". Each card occurs
 // once in the pack, so a shared pick is visible in the two revealed pairs
 // without storing the six positions in the public ruling.
+export function memoryPairs() {
+  const pairs = []
+  for (let i = 0; i < 5; i++)
+    for (let j = i + 1; j < 6; j++)
+      pairs.push({ id: String(i * 10 + j), label: i + 1 + ' + ' + (j + 1) })
+  return pairs
+}
 export const remembered = (cards, id) => [cards[Math.floor(id / 10)], cards[id % 10]]
 export const sharedPick = (a, b) => a.find((card) => b.includes(card))
 export function afterimage(a, b, left, right) {

@@ -479,6 +479,19 @@ function ranks(game, b, k, seat, earlier) {
       return 'Your 7 scores against 1 but overloads against 6. With best play afterward it earns 85.1% of match points against 1 and 32.0% against 6. A draw counts half.'
   }
   const payoff = (x, y) => swing(game, x, y, target)
+  // Conditional pairing counts from docs/PROCESSION.md. The rival's
+  // actual fourth rank and the ensuing score are irrelevant.
+  if (
+    game === 'stairs' &&
+    rival.join() === '1,2,3,4,5' &&
+    squares(b).join() === rival.join() &&
+    b.score[0] === b.score[1]
+  ) {
+    if (k === 2)
+      return 'Your 2 takes three from 3 but loses two to 5. With the rest shuffled, it earns 85.4% of match points against 3 and 45.8% against 5. Draws count half.'
+    if (k === 4)
+      return 'Your 4 takes three from 5 but gives three to 3. With the rest shuffled, it earns 75% of match points against 5 and 14.6% against 3. Draws count half.'
+  }
   if (game === 'stairs' && rival.length === 2) {
     // Round eight is forced. Only two pairings are possible, regardless
     // of who submits first. Nothing from either reveal is needed.

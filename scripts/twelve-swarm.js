@@ -92,6 +92,7 @@ function compete(seed) {
         t,
         stream,
         streams,
+        earlierRanks: args.earlierRanks === '1',
         index: i,
         game,
         ids,

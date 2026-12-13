@@ -257,6 +257,7 @@ await page.route('**/main.js', async (route) => {
     const clock=modal.querySelector('#timer')
     if(clock&&!m.over)clock.textContent='1∶30'
  }
+ let memoryFaces
  window.scanTable=(job)=>{
     window.putTable(job)
     const {m,step}=job
@@ -331,6 +332,7 @@ await page.route('**/main.js', async (route) => {
     if (m.id==='memory' && ['start','ten'].includes(step)) {
       const cards=all('.memorize .card')
       if (cards.length!==6) record('memory count')
+      if (step==='start') memoryFaces=cards.map(r)
       for (const [i,card] of cards.entries()) {
         const pos=card.querySelector('small'), rank=card.querySelector('.card-index')
         if (!rank || pos?.textContent!==String(i+1) || !card.getAttribute('aria-label')?.startsWith('Position '+(i+1)+',')) {
@@ -444,11 +446,21 @@ await page.route('**/main.js', async (route) => {
       const seal=root.querySelector('.position-seal')
       if(slots.length!==6||!seal?.disabled||acts.length)record('incomplete pair is live')
       else {
+        function checkPositions() {
+          if(step!=='flop')return
+          for(const [i,slot] of slots.entries()) {
+            const a=memoryFaces?.[i], b=r(slot)
+            if(!a || Math.max(...['left','top','right','bottom'].map(side=>Math.abs(a[side]-b[side])))>2)
+              record('position shifted after flip',i+1)
+          }
+        }
+        checkPositions()
         for(let i=0;i<6;i++)for(let j=i+1;j<6;j++){
           for(const [a,b] of [[i,j],[j,i]]){
             slots[a].click()
             if(!seal.disabled || seal.dataset.do)record('one card sealed')
             slots[b].click()
+            if(a===0 && b===1)checkPositions()
             if(seal.disabled || seal.dataset.do!=='act' || seal.dataset.v!==String(10*i+j))record('wrong seal',i,j)
             if(a===i)choices.push(seal.dataset.v)
             slots[a].click()

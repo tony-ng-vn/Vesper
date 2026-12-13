@@ -97,6 +97,22 @@ test(
       })
       user.on('roster', () => assert.fail('Internal outbox message was exposed'))
     }
+    // Quoted strings, a literal backslash and Unicode line separators
+    // must stay inside their own message when the recipients interleave.
+    const first = 'A "table", 🜁 \\n / Tuesday'
+    const second = 'Private response 1\u20282\u20293'
+    a.sendAction('chat', { to: b.s.me.id, text: first })
+    a.sendAction('chat', { to: c.s.me.id, text: second })
+    a.sendAction('chat', { to: b.s.me.id, text: 'Closing note' })
+    await until(() => b.chats.length >= 2 && c.chats.length >= 1)
+    assert.deepEqual(
+      b.chats.map((m) => m.text),
+      [first, 'Closing note'],
+    )
+    assert.deepEqual(
+      c.chats.map((m) => m.text),
+      [second],
+    )
     await delay(350)
     a.sendAction('move', { x: 0, z: 4, yaw: 0.22 })
     const avatar = (user) => user.people?.find((v) => v.id === a.s.me.id)

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { start } from '../server/games.js'
+import { start, play } from '../server/games.js'
 import { beginRecord, recordMove, completeRecord, playerRecord } from '../server/records.js'
 import { coach } from '../public/coach.js'
 import { lesson } from '../public/patterns.js'
@@ -102,6 +102,77 @@ test('Board tips respect turn order, masked ownership, board edges and stack hei
     [1, 2],
   ])
   assert.match(note(stack), /stack to 2/)
+})
+test('Morris distinguishes two stones in placement, the right to fly and a winning removal', () => {
+  // Black moves between D1 and D2, closing a different mill each time.
+  const path = [
+    31, 0, 45, 6, 22, 3, 31, 36, 8, 18, 12, 32, 42, 38, 21, 36, 23, 48, 17, 27, 18, 22, 36, 3, 10, 32,
+    36, 22, 10, 3, 17, 22, 36, 3, 10, 38, 45, 38, 10, 3, 23,
+  ]
+  function removal(at, limit = false) {
+    const [, r] = record(
+      'mill',
+      (s) => {
+        for (const k of path.slice(0, at)) assert(play(s, s.turn, String(k)))
+        if (limit) s.round = 180
+      },
+      [[1, path[at]]],
+    )
+    return r
+  }
+  const early = removal(6)
+  assert.equal(early.score[0], 2)
+  assert.doesNotMatch(note(early), /won|fly/)
+  const flight = removal(35)
+  assert.equal(flight.score[0], 3)
+  assert.match(note(flight), /D6.*three.*fly/)
+  const draw = removal(35, true)
+  assert.equal(draw.winner, -1)
+  assert.match(note(draw), /turn limit/)
+  const last = removal(path.length - 1)
+  assert.equal(last.winner, 1)
+  assert.match(note(last), /C4.*two.*won/)
+  assert.doesNotMatch(note(last), /would have/)
+})
+test('Bagh-Chal reviews a fifth capture only when the tiger commits to a destination', () => {
+  const moves = []
+  for (const from of [0, 2, 0, 2]) moves.push([0, 1], [1, from], [1, 2 - from])
+  moves.push([0, 1], [1, 4], [1, 'back'])
+  for (const [tiger, to, tip] of [
+    [4, 9, /tiger on A1.*jumping to C1.*won.*fifth/],
+    [0, 5, /jump to C1.*won.*fifth/],
+    [0, 2, /goat at B1.*fifth capture won/],
+  ]) {
+    const [goats, tigers] = record('goats', () => {}, [...moves, [1, tiger], [1, to]])
+    const last = tigers.events.length - 1
+    for (const i of [last - 3, last - 2, last - 1]) assert.equal(note(tigers, i), '')
+    assert.match(note(tigers, last), tip)
+    assert.equal(coach(goats, tigers.events[last], last), '')
+    if (tiger === 4) {
+      const before = tigers.events[last].before
+      before.legal = before.legal.filter((k) => k !== 'back')
+      assert.equal(note(tigers, last), '')
+    }
+  }
+})
+test('An unconnected diagonal cannot win Bagh-Chal', () => {
+  const [, tigers] = record(
+    'goats',
+    (s) => {
+      s.turn = 1
+      s.b[0] = -1
+      s.b[1] = 1
+      s.b[7] = 0
+      s.score = [1, 4]
+      s.reserve[0] = 15
+    },
+    [
+      [1, 4],
+      [1, 9],
+    ],
+  )
+  // B1, C2 and D3 line up, but B1 has no diagonal route.
+  assert.equal(note(tigers, 1), '')
 })
 test('Nonterminal maze endpoints, taking a goat, and full-set arithmetic use the actual phase', () => {
   const [tour] = record('tour', () => {}, [[0, 24]])

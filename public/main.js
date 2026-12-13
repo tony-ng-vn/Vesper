@@ -2085,7 +2085,8 @@ function matchView() {
       }),
     )
   }
-  let card = memoryKey !== m.key + m.round && m.memorize && m.play
+  const flip = m.id === 'memory' && m.actions[0]?.id === 'turn'
+  const card = m.memorize && m.play && (flip || memoryKey !== m.key + m.round)
   const sealed =
     m.id === 'dice' && m.sealedLabel ? 'Die ' + ('⚀⚁⚂⚃⚄⚅'.indexOf(m.sealedLabel) + 1) : m.sealedLabel
   let turn = m.over
@@ -2101,7 +2102,7 @@ function matchView() {
         : g.coop
           ? 'Partner’s turn'
           : 'Opponent’s turn'
-  if (m.overlapLow && m.play) turn = card ? 'Study six cards' : 'Pick two positions'
+  if ((m.overlapLow || flip) && m.play) turn = card ? 'Study six cards' : 'Pick two positions'
   let top =
     '<div class="seatTop">' +
     button(icon('back') + ' House', 'close') +
@@ -2152,7 +2153,12 @@ function matchView() {
       '</div>'
   else if (card)
     center +=
-      '<div class="hint">Remember these positions in order.</div><div class="hand memorize">' +
+      (flip || m.overlapLow
+        ? '<h3 class="hint">Remember each position</h3>' +
+          '<div class="row wrap strip" role="img" aria-label="Three shared cards, face down">' +
+          '<span class="chip shared-card covered"></span>'.repeat(3) +
+          '</div><div class="hand memorize position-study">'
+        : '<div class="hint">Remember these positions in order.</div><div class="hand memorize">') +
       m.memorize
         .map(
           (v, k) =>
@@ -2166,7 +2172,9 @@ function matchView() {
         )
         .join('') +
       '</div>' +
-      button('Turn over', 'hideCards', '', 'primary')
+      (flip
+        ? button('Turn over', 'act', 'turn', 'primary')
+        : button('Turn over', 'hideCards', '', 'primary'))
   else {
     let moves = new Set(m.actions.map((a) => a.id))
     let playBtn = (a) =>
@@ -2340,7 +2348,9 @@ function present(m, markup) {
   if (m.id === 'crown') fan.deal(root, m)
   if (proposed) showProposal()
   if (scroll) root.scrollTop = scroll
-  if (activeMove != null)
+  if (m.id === 'memory' && activeMove === 'turn')
+    modal.querySelector('[data-memory="1"]')?.focus({ preventScroll: true })
+  else if (activeMove != null)
     modal
       .querySelector('[data-do="act"][data-v="' + CSS.escape(activeMove) + '"]')
       ?.focus({ preventScroll: true })
@@ -2354,7 +2364,9 @@ function showProposal() {
   if (!root) return
   const prompt = root.querySelector('.royal-prompt, .matchTitle [role=status]')
   if (!proposed) {
-    root.querySelector('[data-do=act][aria-busy]')?.removeAttribute('aria-busy')
+    const busy = root.querySelector('[data-do=act][aria-busy]')
+    busy?.removeAttribute('aria-busy')
+    if (busy?.dataset.v === 'turn') root.querySelector('.position-study')?.removeAttribute('inert')
     if (prompt?.hasAttribute('data-before')) {
       prompt.firstChild.data = prompt.dataset.before
       delete prompt.dataset.before
@@ -2364,6 +2376,7 @@ function showProposal() {
   const action = root.querySelector('[data-do=act][data-v="' + CSS.escape(proposed.id) + '"]')
   if (!action) return
   action.setAttribute('aria-busy', 'true')
+  if (proposed.id === 'turn') root.querySelector('.position-study')?.setAttribute('inert', '')
   // Avoid flashing a second prompt for ordinary round trips. Keep the
   // authoritative countdown visible even while reconnecting.
   proposalTimer = setTimeout(() => {

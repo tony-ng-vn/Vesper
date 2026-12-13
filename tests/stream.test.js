@@ -331,3 +331,28 @@ test('Twelve seats reconstruct the whole private sheet through every roster and 
   assert.deepEqual(current.snapshots, tape)
   assert.ok(current.bytes * 4 < old.bytes)
 })
+
+test('Afterimage round trips the exact pair menu and changed legal sets for both readers', () => {
+  const deliver = createDelivery()
+  const current = client(deliver)
+  const older = client(deliver, 6)
+  const options = []
+  for (let a = 1; a <= 5; a++)
+    for (let b = a + 1; b <= 6; b++)
+      options.push({ id: String((a - 1) * 10 + b - 1), label: a + ' + ' + b })
+  const send = (actions) => {
+    const frame = { me: { id: 'a' }, match: { id: 'memory', key: 'key', actions } }
+    for (const c of [older, current]) {
+      c.send('state', frame)
+      assert.deepEqual(c.state, frame)
+    }
+  }
+  send([{ id: 'turn', label: 'Show shared cards' }])
+  send(options)
+  assert.ok(older.bytes > current.bytes + 300)
+  send(options.slice(1))
+  send([...options].reverse())
+  current.send('welcome', {})
+  send(options)
+  assert.deepEqual(current.snapshots[1].match.actions, options)
+})

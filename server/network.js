@@ -1,3 +1,4 @@
+import { readBook, saveBooks } from './journals.js'
 import { openStudy, studyMove, studyView } from './dice-study.js'
 import { practiceRoles } from '../public/practice.js'
 import { attachLocal } from './store.js'
@@ -40,6 +41,21 @@ const lobbyCommands = new Set(['leaveLobby', 'launch', 'invite', 'withdraw'])
 const matchCommands = new Set(['resign', 'autoplay', 'dismiss', 'rematch'])
 const seasonCommands = new Set(['ready', 'end', 'accord'])
 const timed = (m) => m.human || m.timed
+// Turning over is a private change in what a seat can see. The dealer,
+// bots and sealed-decision recorder still use the complete remembered deal.
+function seatView(m, seat) {
+  const v = view(m.s, seat)
+  if (!m.turned) return v
+  const covered = m.turned[seat] !== v.round
+  if (covered) v.strip = null
+  if (v.play && covered) {
+    // Even a previous browser can submit this single legal action after
+    // locally hiding the cards. Offer the new pair picker only afterwards.
+    v.overlapLow = false
+    v.actions = [{ id: 'turn', label: 'Show shared cards' }]
+  } else v.memorize = null
+  return v
+}
 function practicePartner(m, seat) {
   if (m.season || m.ids.length !== 2) return null
   const rival = m.ids[1 - seat]
@@ -257,14 +273,14 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
         offers: p.offers,
         wins: p.wins,
         training: !!p.training,
-        ...(p.lastBook ? { hasBook: true } : {}),
+        ...(p.lastBook || p.bookRef ? { hasBook: true } : {}),
         history: p.history,
         ledger: p.ledger || {},
         partner: p.partner,
       },
       match: m
         ? {
-            ...view(m.s, m.ids.indexOf(p.id)),
+            ...seatView(m, m.ids.indexOf(p.id)),
             ...(m.study ? { study: studyView(m) } : {}),
             ...(scout?.game === m.s.id ? { scout } : {}),
             // Seat order survives both perspectives and repeat names. Existing
@@ -396,6 +412,8 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
       deadline: clock(90),
       think: clock(0.74),
     })
+    // Old matches whose guests may already have turned locally keep that flow.
+    if (s.overlapLow) m.turned = [0, 0]
     if (!season && !m.human && !games[game].solo && !games[game].coop)
       s.skill = ['relaxed', 'expert'].includes(skill) ? skill : 'house'
     if (seasons[season]?.draw) prepareTable(seasons[season], m)
@@ -510,11 +528,14 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
       )
       if (gallery) t.draw.rows.at(-1).gallery = gallery
       if (t.winner && users[t.winner]) users[t.winner].pieces += 10
-      if (t.winner && t.draw)
+      if (t.winner && t.draw) {
+        const books = []
         for (const a of t.members) {
           const p = users[a.id]
-          if (p?.season === t.key) p.lastBook = twelveBook(t, a.id)
+          if (p?.season === t.key) books.push([p, twelveBook(t, a.id)])
         }
+        saveBooks(db, books)
+      }
       t.matches = []
       for (let k of completed) cleanup(k)
     }
@@ -576,7 +597,15 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
     // guest and table to which an interrupted button press belongs.
     if (d.owner != null && d.owner !== id) return
     if (d.verb === 'seasonBook') {
-      const book = t?.draw ? twelveBook(t, id) : p.lastBook
+      let book
+      if (t?.draw) book = twelveBook(t, id)
+      else {
+        try {
+          book = readBook(p, db)
+        } catch {
+          return notice(p, 'The house could not verify that season journal.')
+        }
+      }
       if (book) sockets.get(id).emit('seasonBook', { ...book, owner: id, active: !!t?.draw })
       else notice(p, 'No season record yet.')
       return
@@ -868,12 +897,23 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
       (!m.s.expiry || Date.now() < m.s.expiry) &&
       d.key === p.match &&
       (d.seat == null || d.seat === m.ids.indexOf(id)) &&
-      d.rev === m.s.rev &&
-      recordMove(m, m.ids.indexOf(id), d.id, 'human')
+      d.rev === m.s.rev
     ) {
+      const seat = m.ids.indexOf(id)
+      if (m.turned && m.turned[seat] !== m.s.round) {
+        if (d.id !== 'turn' || !active(m.s, seat)) return update(p, false)
+        // Commit only this seat’s phase. No reveal to the rival, extra time,
+        // bot wakeup, revision or phantom decision in the review.
+        m.turned[seat] = m.s.round
+        return update(p)
+      }
+      if (!recordMove(m, seat, d.id, 'human')) return update(p, false)
       m.think = clock(0.6)
       if (m.s.rev !== d.rev) m.deadline = clock(90)
       if (m.s.over) settle(p.match)
+      // An unresolved pair changes only its owner's view. Even an empty
+      // delivery to the other seat would signal exactly when it was sealed.
+      else if (m.turned && m.s.rev === d.rev) update(p)
       else publishMove(m, d.rev)
       return
     }

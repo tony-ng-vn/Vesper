@@ -28,12 +28,18 @@ function initialize(db, legacy) {
   `)
   const write = db.prepare('INSERT INTO revisions(body,hash,created) VALUES (?,?,?)')
   const latest = db.prepare('SELECT MAX(id) AS id FROM revisions')
-  const previous = db.prepare('SELECT * FROM revisions ORDER BY id DESC').all()
-  let id = previous[0]?.id ?? null,
+  let id = null,
     data,
     good
-  if (previous.length) {
-    good = previous.find((r) => checksum(r.body) === r.hash)
+  // Keep the latest ID for the writer guard even if that revision is
+  // damaged. Read older bodies only when a checksum fails.
+  for (const row of db.prepare('SELECT id,body,hash FROM revisions ORDER BY id DESC').iterate()) {
+    id ??= row.id
+    if (checksum(row.body) !== row.hash) continue
+    good = row
+    break
+  }
+  if (id !== null) {
     if (!good) throw Error('Vesper save is corrupt. Restore the last backup.')
     data = JSON.parse(good.body)
   } else if (legacy && existsSync(legacy)) data = JSON.parse(readFileSync(legacy, 'utf8'))
@@ -140,7 +146,7 @@ function initialize(db, legacy) {
       return next
     })
   }
-  if (data && !previous.length) commit(data)
+  if (data && id === null) commit(data)
   return { data, records, commit, close: () => db.close() }
 }
 

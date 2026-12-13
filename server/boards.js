@@ -275,6 +275,10 @@ function mover(goat) {
   // The board graph never changes. Use the same links for the visible
   // lines and the move rules, and copy any edge exported to a seat.
   const points = goat ? seq(25) : dots
+  const cols = goat ? 5 : 7
+  const pieces = goat ? ['♙', '♜'] : tokens
+  // Only 24 squares of the printed Morris board are intersections.
+  const slots = seq(cols * cols, (k) => points.indexOf(k))
   const links = points.map((_, k) => (goat ? nearby(k, 5, k % 2 === 0) : millLinks(k)))
   const connections = goat
     ? links.flatMap((edges, i) => edges.filter((j) => j > i).map((j) => [i, j]))
@@ -310,41 +314,41 @@ function mover(goat) {
       if (goat) for (let a of [0, 4, 20, 24]) s.b[a] = 1
     },
     view(s, i) {
-      let state = s.take
+      const state = s.take
         ? 'Remove an enemy'
         : s.reserve[i]
           ? 'Place from reserve (' + s.reserve[i] + ')'
           : s.from != null
             ? 'Select destination'
             : 'Choose a piece'
-      let values = Array(goat ? 25 : 49).fill(null),
-        decor = {}
-      points.forEach((k, j) => {
-        values[k] = s.b[j] < 0 ? '·' : (goat ? ['♙', '♜'] : tokens)[s.b[j]]
-        decor[k] = { lit: j === s.from }
+      const cells = slots.map((j, k) => {
+        const id = String(k)
+        if (j === -1) return { text: '', id }
+        const text = s.b[j] < 0 ? '·' : pieces[s.b[j]]
+        return { text, id, lit: !s.over && j === s.from }
       })
-      let out = grid(
-        goat ? 5 : 7,
-        values,
-        legal(s, i).map((j) => points[j]),
-        decor,
-      )
-      if (s.from != null) out.actions.push(act('back', 'Change piece'))
+      const actions = []
+      if (active(s, i)) {
+        for (const j of legal(s, i)) actions.push(act(points[j], points[j] + 1, 'cell'))
+        if (s.from != null) actions.push(act('back', 'Change piece'))
+      }
       return {
-        ...out,
+        cols,
+        cells,
+        actions,
         reserve: [...s.reserve],
         // Return mutable copies of the static graph so a view cannot
         // mutate another caller's available lines.
-        lines: connections.map((edge) => edge.slice()),
-        hint: (goat ? ['Goats ♙', 'Tigers ♜'][i] : tokens[i]) + ' · ' + state,
+        lines: connections.map((edge) => [edge[0], edge[1]]),
+        hint: s.over ? s.summary : (goat ? ['Goats ♙', 'Tigers ♜'][i] : tokens[i]) + ' · ' + state,
       }
     },
     move(s, i, id) {
-      let k = goat ? +id : dots.indexOf(+id)
       if (id === 'back') {
         s.from = null
         return
       }
+      const k = slots[+id]
       if (s.take) {
         s.b[k] = -1
         s.score[1 - i]--
@@ -363,17 +367,13 @@ function mover(goat) {
             s.b[(s.from + k) / 2] = -1
             s.score[1]++
             s.score[0]--
-            if (s.score[1] === 5) {
-              s.b[s.from] = -1
-              s.b[k] = 1
-              return finish(s, 1, 'Five goats captured')
-            }
           }
           s.b[s.from] = -1
           s.from = null
           s.quiet = captured ? 0 : s.quiet + 1
         }
         s.b[k] = i
+        if (goat && s.score[1] === 5) return finish(s, 1, 'Five goats captured')
         if (!goat && inMill(s, i, k) && s.score[1 - i]) {
           s.take = true
           return

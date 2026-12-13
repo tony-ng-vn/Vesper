@@ -398,20 +398,27 @@ function territory(id, b, k, i, after) {
     ? square(capture, n) + ' offered an immediate flank. A capture changes both scores.'
     : ''
 }
-// Compare the four tigers' legal exits before and after a placement or
-// move, using the actual connections drawn on the recorded board.
-function trap(b, k, from) {
+// A jump needs both halves of a straight line on the recorded board.
+function tigerPaths(b) {
   const neighbours = b.cells.map(() => [])
   for (const [a, z] of b.lines) {
     neighbours[a].push(z)
     neighbours[z].push(a)
   }
-  const free = (cells, tiger) =>
-    neighbours[tiger].some((q) => {
-      if (cells[q] === '·') return true
+  function landing(cells, tiger) {
+    for (const q of neighbours[tiger]) {
       const beyond = 2 * q - tiger
-      return cells[q] === '♙' && cells[beyond] === '·' && neighbours[q].includes(beyond)
-    })
+      if (cells[q] === '♙' && cells[beyond] === '·' && neighbours[q].includes(beyond)) return beyond
+    }
+  }
+  const free = (cells, tiger) =>
+    neighbours[tiger].some((q) => cells[q] === '·') || landing(cells, tiger) != null
+  return { free, landing }
+}
+
+// Compare the four tigers' legal exits before and after a placement or move.
+function trap(b, k, from) {
+  const { free } = tigerPaths(b)
   const next = b.cells.slice()
   if (from != null) next[from] = '·'
   next[k] = '♙'
@@ -439,14 +446,37 @@ function mover(id, b, k, seat) {
     if (seat === 1 && from != null) {
       const jump = (j) =>
         Math.abs((j % 5) - (from % 5)) === 2 || Math.abs(Math.floor(j / 5) - Math.floor(from / 5)) === 2
+      const fifth = b.score[1] === 4
       if (jump(k))
         return (
           'This jump captured the goat at ' +
           square((from + k) / 2, 5) +
-          '. Five captures end the match.'
+          (fifth ? '. Your fifth capture won the match.' : '. Five captures end the match.')
         )
       const capture = squares(b).find(jump)
-      return capture != null ? 'A jump to ' + square(capture, 5) + ' could have captured a goat.' : ''
+      if (capture != null)
+        return (
+          'A jump to ' +
+          square(capture, 5) +
+          (fifth ? ' would have won with your fifth capture.' : ' could have captured a goat.')
+        )
+      // Choosing a piece is reversible. Judge only the committed destination.
+      if (fifth && b.legal.includes('back')) {
+        const { landing } = tigerPaths(b)
+        for (const j of b.cells.keys()) {
+          if (j === from || b.cells[j] !== '♜') continue
+          const to = landing(b.cells, j)
+          if (to != null)
+            return (
+              'Switching to the tiger on ' +
+              square(j, 5) +
+              ' and jumping to ' +
+              square(to, 5) +
+              ' would have won with your fifth capture.'
+            )
+        }
+      }
+      return ''
     }
     if (seat === 0 && b.cells[k] === '·') {
       for (const [a, z] of b.lines) {
@@ -489,6 +519,22 @@ function mover(id, b, k, seat) {
     return ''
   }
   if (b.cells[k] === piece(1 - seat)) {
+    // Placement and any removal share a turn. White places its ninth
+    // stone on turn 17 and black on 18, so an earlier low count alone
+    // cannot establish a win or the right to fly.
+    if (Number.isInteger(b.round) && b.round >= 19 - seat) {
+      const taken = 'Removing ' + square(k, 7)
+      if (b.score[1 - seat] === 3)
+        return taken + ' left two opposing stones and none in reserve. You won the match.'
+      if (b.score[1 - seat] === 4)
+        return (
+          taken +
+          ' left three opposing stones. ' +
+          (b.round < 180
+            ? 'Your rival could now fly any of them to an open intersection.'
+            : 'The turn limit ended play before your rival could fly.')
+        )
+    }
     const removable = squares(b)
     let alternative = ''
     for (const [a, z] of b.lines) {

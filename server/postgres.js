@@ -9,15 +9,23 @@ import { randomUUID } from 'node:crypto'
 // restore or a legacy writer produce a new tuple. Limit the lifetime well
 // below a possible wrap of PostgreSQL's transaction identifiers.
 const revision = "tableoid::text || '/' || xmin::text || '/' || ctid::text"
+// If no worker has mail, avoid sending every socket UUID on each poll.
+// A concurrent commit becomes visible to the next poll, as in DELETE.
+// Seeing any pending row falls back to the addressed claim for this cache.
+const idle = `SELECT NOT EXISTS(SELECT FROM vesper_outbox) AS empty
+  FROM vesper_house WHERE id=1 AND (${revision})=$1`
 const lockHouse = `SELECT ${revision} AS stamp,
   CASE WHEN (${revision}) = $1 THEN NULL ELSE body::text END AS snapshot
   FROM vesper_house WHERE id=1 FOR UPDATE`
+// Remove one JSONB wrapper in PostgreSQL. An ordered JSON string and a
+// legacy JSON array both arrive as the plain text of [event, value].
+const packetColumns = "seq,socket,event #>> '{}' AS event"
 // A quiet worker still has to collect remote messages. The tuple check
 // and DELETE share a snapshot. If the house changed, leave every message
 // for the normal locked batch that follows.
 const quiet = `WITH same AS (SELECT 1 FROM vesper_house WHERE id=1 AND (${revision})=$1),
   pending AS (DELETE FROM vesper_outbox WHERE socket=ANY($2::uuid[]) AND EXISTS(SELECT FROM same)
-    RETURNING seq,socket,event)
+    RETURNING ${packetColumns})
   SELECT socket,event FROM same LEFT JOIN pending ON true ORDER BY seq`
 function quietUntil(db, now, local) {
   let next = now + 4000
@@ -50,24 +58,28 @@ async function exchange(query, peers, remote, text) {
   const values = [peers]
   const steps = [
     `claimed AS (DELETE FROM vesper_outbox WHERE socket=ANY($1::uuid[])
-    RETURNING seq,socket,event)`,
+    RETURNING ${packetColumns})`,
   ]
   if (text) {
-    steps.push(
-      `saved AS (UPDATE vesper_house SET body=$2 WHERE id=1 RETURNING ${revision} AS stamp)`,
-    )
+    steps.push(`saved AS (UPDATE vesper_house SET body=$2 WHERE id=1 RETURNING ${revision} AS stamp)`)
     values.push(text)
   }
   if (remote.length) {
-    values.push(JSON.stringify(remote))
-    // A JSONB object reorders keys and breaks the socket's exact field
-    // signatures on every switch between local and remote turns. Keep
-    // projected state as ordered JSON text only for capable owners.
+    const part = values.length + 1
+    // Keep JSON packets together. JSON.stringify escapes every embedded
+    // newline, so one separator always advances exactly one socket and
+    // one ordering flag. The arrays and payload are bound parameters.
+    values.push(
+      remote.map((m) => m.socket),
+      remote.map((m) => !!m.ordered),
+      remote.map(({ event }) => (typeof event === 'string' ? event : JSON.stringify(event))).join('\n'),
+    )
+    // Capable recipients decode JSON text. Older peers still receive a
+    // normal JSONB array, including any public roster addressed to them.
     steps.push(`sent AS (INSERT INTO vesper_outbox(socket,event)
-      SELECT (item->>'socket')::uuid,
-        CASE WHEN item->>'ordered'='true' THEN to_json((item->'event')::text)
-             ELSE item->'event' END
-      FROM json_array_elements($${values.length}::json) WITH ORDINALITY AS m(item,ord)
+      SELECT socket, CASE WHEN ordered THEN to_jsonb(packet) ELSE packet::jsonb END
+      FROM unnest($${part}::uuid[], $${part + 1}::boolean[],
+        string_to_array($${part + 2}::text, E'\\n')) WITH ORDINALITY AS m(socket,ordered,packet,ord)
       ORDER BY ord)`)
   }
   const stamp = text ? '(SELECT stamp FROM saved)' : 'NULL'
@@ -137,6 +149,15 @@ export function attachDatabase(io, house, emptyHouse) {
     nextSweep = 0
   const local = new Map(),
     worker = randomUUID()
+  // Optional on a direct, session-persistent PostgreSQL connection.
+  // The empty notification is a hint. Socket ownership, row locks and the
+  // periodic poll remain authoritative if a notice is late or lost.
+  let alert = process.env.VESPER_PG_WAKE === '1'
+  const listeners = new WeakSet()
+  function disableAlerts(error) {
+    alert = false
+    console.warn('Using periodic PostgreSQL delivery', error.code || error.name)
+  }
   function recipients() {
     return [...local.keys(), worker]
   }
@@ -148,6 +169,7 @@ export function attachDatabase(io, house, emptyHouse) {
   }
   function dispatchCommitted(messages) {
     for (const { socket, event } of messages) {
+      if (socket !== worker && !local.has(socket)) continue
       const [name, value] = typeof event === 'string' ? JSON.parse(event) : event
       if (socket === worker && name === 'roster') {
         for (const id of value.to) sendOne(id, 'people', value.people)
@@ -214,12 +236,32 @@ export function attachDatabase(io, house, emptyHouse) {
     try {
       client = await pool.connect()
       const query = (sql, values) => client.query(sql, values)
+      if (alert && !listeners.has(client)) {
+        try {
+          const inbox = 'vesper_mail_' + worker
+          await query('LISTEN ' + pg.escapeIdentifier(inbox))
+          listeners.add(client)
+          client.on('notification', ({ channel }) => {
+            if (alert && local.size && !queue.length && channel === inbox) wake()
+          })
+        } catch (error) {
+          disableAlerts(error)
+        }
+      }
       const valid = cache?.client === client && cache.until > Date.now()
       if (!tasks.length && valid && cache.quiet > Date.now()) {
-        const { rows } = await query(quiet, [cache.stamp, recipients()])
-        if (rows.length) {
-          if (rows[0].socket) dispatchCommitted(rows)
-          return
+        if (!cache.pending) {
+          const { rows } = await query(idle, [cache.stamp])
+          if (rows[0]?.empty) return
+          // An obsolete revision still requires a locked refresh below.
+          cache.pending = rows.length > 0
+        }
+        if (cache.pending) {
+          const { rows } = await query(quiet, [cache.stamp, recipients()])
+          if (rows.length) {
+            if (rows[0].socket) dispatchCommitted(rows)
+            return
+          }
         }
       }
       await client.query('BEGIN')
@@ -264,6 +306,7 @@ export function attachDatabase(io, house, emptyHouse) {
       // socket IDs, so a later arrival or replacement cannot inherit earlier
       // messages. Workers from older versions keep individual deliveries.
       const rosters = new WeakMap()
+      const alerts = alert ? new Set() : null
       function peer(id, user, owner) {
         return {
           id,
@@ -271,21 +314,30 @@ export function attachDatabase(io, house, emptyHouse) {
           owner,
           emit(event, value) {
             if (event === 'people' && owner) {
-              let batch = rosters.get(value)
-              if (!batch) {
-                batch = { people: structuredClone(value), groups: new Map() }
-                rosters.set(value, batch)
-              }
-              let group = batch.groups.get(owner)
+              // publish() builds fresh public projections after the last
+              // command. Keep that snapshot, never a live player object.
+              let groups = rosters.get(value)
+              if (!groups) rosters.set(value, (groups = new Map()))
+              let group = groups.get(owner)
               if (!group) {
-                group = { to: [], people: batch.people }
-                batch.groups.set(owner, group)
-                output.push({ socket: owner, event: ['roster', group] })
+                group = { to: [], people: value }
+                groups.set(owner, group)
+                // One socket advertising ordered JSON identifies the
+                // exact receiving worker as a text-capable reader.
+                output.push({ socket: owner, event: ['roster', group], ordered: ordered.has(id) })
               }
               group.to.push(id)
               return
             }
-            output.push({ socket: id, event: [event, structuredClone(value)] })
+            // Keep movement broadcasts on their normal coalescing interval.
+            if (owner && owner !== worker) alerts?.add(owner)
+            // Capture now, before another command mutates this guest's
+            // hand. The owner decodes in sequence after a successful commit.
+            output.push({
+              socket: id,
+              event: JSON.stringify([event, value]),
+              ordered: event === 'state' && ordered.has(id),
+            })
           },
         }
       }
@@ -335,7 +387,12 @@ export function attachDatabase(io, house, emptyHouse) {
               id: p.id,
               owner: p.owner,
               ordered: local.has(p.id) || ordered.has(p.id) || undefined,
-              until: db.online?.[user]?.id === p.id ? db.online[user].until : now + 24000,
+              // Renew local guests together on a write we already owe.
+              // Another worker's guests must still expire after a crash.
+              until:
+                !local.has(p.id) && db.online?.[user]?.id === p.id
+                  ? db.online[user].until
+                  : now + 24000,
             },
           ]),
         )
@@ -344,8 +401,6 @@ export function attachDatabase(io, house, emptyHouse) {
       if (h.completed.length || h.lookups.length) await archive(query, h.completed, h.lookups)
       const peers = recipients()
       const remote = output.filter((m) => m.socket !== worker && !local.has(m.socket))
-      for (const m of remote)
-        if (m.event[0] === 'state' && ordered.has(m.socket)) m.ordered = true
       const { stamp, events } = await exchange(query, peers, remote, text)
       if (text) saved = { stamp, text, until: Date.now() + 24000 }
       if (now > nextSweep) {
@@ -359,6 +414,12 @@ export function attachDatabase(io, house, emptyHouse) {
       initialized = true
       dispatchCommitted(events)
       dispatchCommitted(output)
+      // Never make a game commit depend on notification queue capacity.
+      if (alerts?.size)
+        await query(
+          "SELECT pg_notify('vesper_mail_' || id::text, '') FROM unnest($1::uuid[]) AS t(id)",
+          [[...alerts]],
+        ).catch(disableAlerts)
     } catch (e) {
       await client?.query('ROLLBACK').catch(() => {})
       console.error('House transaction failed', e.code || e.name)
