@@ -108,6 +108,10 @@ for (const { id, solo } of catalog()) {
 }
 {
   const s = start('formula', ['Alexandra', 'Montgomery'])
+  add(s, 'claim')
+  assert.ok(play(s, 0, 'pair' + s.offers[0]))
+  add(s, 'sealed-pair')
+  assert.ok(play(s, 1, 'pair' + s.offers[1]))
   for (const [key, step] of [
     ['0', 'operator'],
     ['×', 'choice'],
@@ -156,6 +160,8 @@ for (const id of ['race', 'risk', 'draw', 'twenty']) {
 }
 {
   const s = start('formula', ['Alexandra', 'Montgomery'])
+  assert.ok(play(s, 0, 'pair' + s.offers[0]))
+  assert.ok(play(s, 1, 'pair' + s.offers[1]))
   s.h[0] = [1, 3, 3, 7, 7]
   add(s, 'duplicates')
 }
@@ -325,6 +331,10 @@ await page.route('**/main.js', async (route) => {
     if(m.id==='small' && m.play && all('.wager').length*2!==acts.length)record('wagers')
     if(m.id==='oracle' && m.play && (all('.questions button').length!==4||all('.numbers>*').length!==24))record('oracle')
     if(m.id==='formula' && m.play && all('.digits button, .strip .chip').length!==m.strip.length)record('digits')
+    if(m.id==='formula' && m.play && m.turn===-1){
+      if(all('.formula-offers button span').length!==4)record('pair tiles')
+      if(acts.some(b=>!b.getAttribute('aria-label')?.startsWith('Claim two ')))record('pair labels')
+    }
     if(m.rematch){
       const b=root.querySelector('[data-do="rematch"]')
       const text=m.rematch.requested?'Cancel request':!m.rematch.online?'Guest offline':m.rematch.offered?'Accept rematch':'Rematch'

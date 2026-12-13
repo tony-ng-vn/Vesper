@@ -66,6 +66,8 @@ test('Thread pairings prove wins against exhaustive play on every open 3×3 sub-
 
 test('Golden Mean uses each position once and respects a committed operation and the bank threshold', () => {
   const s = start('formula')
+  assert(play(s, 0, 'pair' + s.offers[0]))
+  assert(play(s, 1, 'pair' + s.offers[1]))
   s.h[0] = [9, 9, 9, 9, 9]
   s.target = 26
   let count = 0

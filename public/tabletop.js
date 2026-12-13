@@ -736,14 +736,34 @@ function predictions(felt, m, buttons) {
   }
   rack.append(...wagers.values())
 }
-function formula(felt, buttons) {
+function formula(felt, m, buttons) {
   if (!buttons.length) return
-  const digits = buttons.every((b) => /^\d+$/.test(b.dataset.v))
   const rack = buttons[0].parentElement
+  if (m.turn === -1) {
+    rack.classList.add('formula-offers')
+    const strip = felt.querySelector('.strip')
+    strip?.prepend(part('span', 'formula-private', 'Your digits'))
+    for (const button of buttons) {
+      const digit = button.dataset.v.at(-1)
+      button.setAttribute('aria-label', 'Claim two ' + digit + 's')
+      button.replaceChildren(part('span', '', digit), part('span', '', digit))
+    }
+    rack.before(part('p', 'operation', 'Pick one pair. Matching claims cancel.'))
+    return
+  }
+  const digits = buttons.every((b) => /^\d+$/.test(b.dataset.v))
   rack.classList.add(digits ? 'digits' : 'operators')
   if (digits) felt.querySelector('.strip')?.remove()
-  const help = part('p', 'operation', digits ? 'Choose a digit' : 'Choose an operation')
-  rack.before(help)
+  const message = m.hint?.endsWith('0 of 3')
+    ? 'Pair blocked. Use all three digits.'
+    : m.hint?.endsWith('0 of 5')
+      ? 'Pairs split. Choose a digit.'
+      : digits
+        ? 'Choose a digit'
+        : buttons.some((b) => b.dataset.v === 'bank')
+          ? 'Choose an operation or bank'
+          : 'Choose an operation'
+  rack.before(part('p', 'operation', message))
 }
 function drawAction(felt, m, buttons) {
   const name = { twenty: 'pack', draw: 'pack', race: 'shaker', risk: 'well' }[m.id]
@@ -838,7 +858,7 @@ function hand(felt, m, actionFace) {
   }
   if (id === 'small') predictions(felt, m, buttons)
   if (id === 'oracle') oracle(felt, buttons)
-  if (id === 'formula') formula(felt, buttons)
+  if (id === 'formula') formula(felt, m, buttons)
   if (id === 'doubt') {
     const first = buttons.find((b) => b.dataset.v !== 'check')
     if (first) first.style.setProperty('--begin', ((Number(first.dataset.v) - 1) % 6) + 1)
@@ -900,7 +920,7 @@ const guidance = {
   relay: 'Turn all lights off together. Presses flip a cross.',
   eclipse: 'Turn all lights off. Each press flips a cross.',
   seven: 'Choose two tiles to exchange them.',
-  formula: 'Work left to right. Bank after three digits.',
+  formula: 'Take a pair you want, or block one your rival needs.',
   oracle: 'Ask privately or guess their secret number.',
   order: 'Use 1 to 5 once each. Only exact spots count.',
   ledger: 'Stay at or below 25 after four picks.',
@@ -945,6 +965,7 @@ function dealer(root, felt, m, actionFace) {
         tip = 'High bid pays the gap. A tie splits the lot at your bid.'
       if (id === 'walls' && m.wallCredit)
         tip = 'The highest free neighbour scores for your rival.'
+      if (id === 'formula' && m.turn !== -1) tip = 'Work left to right. Bank after three digits.'
       if (id === 'sow' && m.harvestPick)
         tip = 'Take the last pit. Lower score opens next round. Swap starters on ties.'
       const note = part('div', 'dealer-note', tip)
@@ -962,7 +983,8 @@ function dealer(root, felt, m, actionFace) {
     const split = m.hint?.lastIndexOf('·')
     if (split > 0 && hint.lastChild?.nodeType === Node.TEXT_NODE)
       hint.lastChild.data = m.hint.slice(0, split).trim()
-  } else if (id === 'dice') hint.textContent = validThrow(m.kept) ? throwClass(m.kept) : 'Discarded die'
+  } else if (id === 'formula' && m.turn === -1) hint.textContent = m.hint.split('·')[0].trim()
+  else if (id === 'dice') hint.textContent = validThrow(m.kept) ? throwClass(m.kept) : 'Discarded die'
   else if (id === 'stock') hint.textContent = 'Your investment'
   else if (id === 'pact') hint.textContent = 'Your decision'
   else if (id === 'memory') hint.textContent = 'Flop'

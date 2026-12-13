@@ -29,7 +29,7 @@ There are nine possible queries and 28 unordered pairs of other covered squares 
 
 ## Golden Mean · when both players find the best total
 
-These calculations use the three-round rules at `7fe15bf`. Each player draws five independent digits from 1 to 9. The target from 11 to 47 is public and common to both seats. Use at least three digits. Work left to right. With 2, 3, 4, 7 and 9 against target 20, start with 2 + 3, multiply by 4 and bank. A more elaborate exact answer earns the same point if the other player misses.
+See [the pair claim study](GOLDEN.md) for current play. These calculations use the three-round rules at `7fe15bf`. Each player draws five independent digits from 1 to 9. The target from 11 to 47 is public and common to both seats. Use at least three digits. Work left to right. With 2, 3, 4, 7 and 9 against target 20, start with 2 + 3, multiply by 4 and bank. A more elaborate exact answer earns the same point if the other player misses.
 
 For every nonempty subset of the five positions, append each possible last digit to all totals reachable on the smaller subset. Try addition, subtraction and multiplication. Collect the totals by expression length. Equal digits still occupy different positions. Sorting leaves 1,287 distinct hands. Weight each by its number of orderings to recover all 59,049 deals. The script independently checks an Expert expression against the digits, arithmetic, best error and shortest optimal length for all 47,619 sorted hand and target combinations.
 
