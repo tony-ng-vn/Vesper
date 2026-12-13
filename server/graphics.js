@@ -31,7 +31,6 @@ export function graphics(root) {
       ) {
         const raw = readFileSync(input)
         const packed = packAsset(file, raw, { gzipBins: true })
-        if (packed.length >= raw.length && !parts.length) continue
         for (const [name, bytes] of roomFiles(file, raw)) publish(join(dir, name), bytes)
         publish(target, packed.length < raw.length ? packed : raw)
       }
