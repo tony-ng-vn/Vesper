@@ -31,6 +31,19 @@ test('Coach uses only the participant’s event, never a missing or sealed outco
   a.events[1].id = '19'
   assert.equal(note(a, 0), earlier)
 })
+test('Ticker coaching distinguishes quoted prices from shared earnings and unchosen firms', () => {
+  const [a] = record(
+    'stock',
+    (s) => {
+      s.prices = [[5, 9, 2], [9, 2, 5], [2, 5, 9]]
+    },
+    [[0, 1], [1, 1], [0, 1], [1, 2]],
+  )
+  assert.deepEqual(a.events[0].after.score, [4, 4])
+  assert.match(note(a), /Salt was quoted at nine.*four each when shared.*day 4/)
+  assert.deepEqual(a.events[1].after.score, [6, 9])
+  assert.match(note(a, 1), /Silk was quoted at nine.*day 5/)
+})
 test('Board tips respect turn order, masked ownership, board edges and stack heights', () => {
   const [a] = record(
     'five',
