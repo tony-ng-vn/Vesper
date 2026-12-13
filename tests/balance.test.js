@@ -125,6 +125,7 @@ test('Oracle uses balanced visible questions and guesses when only three possibi
 
 test('Gold Standard saves a complete collection for the three unopposed colours', () => {
   const s = start('bound')
+  delete s.splitLots // Original tables discard equal bids.
   s.lots = [
     [0, 6],
     [1, 6],

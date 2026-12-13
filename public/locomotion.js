@@ -22,11 +22,18 @@ export function strideGoal(me, keys, stick, dt, open) {
 
 // Never consume a waypoint, rotate to a target, or report arrival if the
 // next stride has become invalid since the route was found.
-export function followPath(me, path, target, dt, open) {
+export function followPath(me, path, target, elapsed, open) {
   const p = path[0],
     distanceLeft = distance(me, p)
-  const reaches = distanceLeft <= 8.8 * dt
-  const part = reaches ? 1 : (8.8 * dt) / distanceLeft
+  // Catch up only on a straight, visible stretch. Corners and the camera
+  // keep their original limit and a frame never skips a waypoint.
+  const dt = Math.min(elapsed, 0.16)
+  const ahead =
+    elapsed > dt &&
+    (me.x - p.x) * Math.sin(me.yaw) + (me.z - p.z) * Math.cos(me.yaw) > distanceLeft * 0.86
+  const stride = 8.8 * (ahead ? elapsed : dt)
+  const reaches = distanceLeft <= stride
+  const part = reaches ? 1 : stride / distanceLeft
   const next = reaches
     ? p
     : {

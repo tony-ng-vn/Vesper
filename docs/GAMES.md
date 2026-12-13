@@ -90,7 +90,7 @@ Memorize the sequence before turning it over. Remember which symbol was in the r
 
 Duel · Strategy · `sow`
 
-Sow any occupied pit clockwise, one seed per pit. Start at the top left and follow the perimeter. Score the new number in your last pit, then empty it. Highest harvest after six turns apiece or an empty granary wins.
+Empty a pit. Sow clockwise around the edge, one seed per pit, starting in the next pit. Take every seed in the last pit you reach. Each player sows once per round. The lower total opens the next round. On a tie, switch starters. Highest score wins after six rounds or when the pits are empty.
 
 ### The Spire
 
@@ -186,7 +186,7 @@ Alternate claiming numbered tiles for their value. Under the house rule the seco
 
 Duel · Strategy · `stack`
 
-Connect four visible stones on a 5 × 5 board. You can cover an enemy stone, up to a height of three. Numbers show stack height. Diagonals count. No moves left means a draw.
+Connect four visible stones in a row on a 5 × 5 board. Diagonals count. Place a stone on an empty square or cover a rival stone. A new second layer is protected for one reply. A third layer locks that square for good. Numbers show height. Scores show the longest line so far. With no legal move, the game draws.
 
 ### Pilgrim’s Path
 
@@ -311,7 +311,7 @@ A secret sequence contains 1–5 once each. Build a guess by choosing digits. Ea
 
 Duel · Arithmetic · `formula`
 
-You each get five digits and a target. Pick a digit, then operations and unused digits. Calculate strictly left to right. You may bank after three digits. Closest to the target wins a point, ties score nothing. Play three rounds.
+Start with three private digits. Both players see a target and two pairs. Claim one pair in secret. Different choices give each player their pair. If both choose the same pair, neither gets extra digits. Take turns building a total from left to right. Use each tile at most once. Bank after at least three digits or use them all. Closest to the target earns one point. Fewer digits break ties. A full tie scores nothing. Most points after three rounds wins.
 
 ### The Oracle
 
@@ -332,7 +332,7 @@ Arrange the numbers 1–49 in a 7 × 7 square. Each row, column and long diagona
 
 Duel · Auction · `bound`
 
-Build a personal cache by bidding 0–4 coins from a supply of 12. Only the high bidder pays. Equal bids discard the lot. At the end of six sales, score twice your smallest collection of red, blue or yellow plus the coins you saved.
+Bid 0–4 from 12 coins. High bid takes the lot and pays the difference. A tie splits the lot and each pays their bid. After six sales, add saved coins to twice your smallest color total. Highest score wins.
 
 ### Star Chart
 
@@ -350,7 +350,7 @@ Alternate drawing one edge. Complete a square to claim it and move again. A doub
 
 Cooperative pair · Cooperative · `constellation`
 
-Connect both pairs of stars without crossing paths. The first player traces the suns, then the second links the moons. Move orthogonally. Covering every space is optional. A trapped star ends the attempt.
+The stars can start in different places. The first player joins the suns, then the second joins the moons. Starting at the highlighted star, move one square up, down, left or right. Paths cannot cross or share a square. Empty spaces are allowed. A trapped star ends the attempt.
 
 
 ## XVIII · The Orangery · Vesper · Season 1 · The Invitation
@@ -404,7 +404,7 @@ Race to uncover a hidden lantern. Take turns searching. Every miss reveals the d
 
 Duel · Spatial · `cube`
 
-Roll a cube from the top left to the opposite corner. Each face is numbered and opposite faces sum to seven. Score the upward face after each roll. You can only roll right or down. Both players take the same course. Higher sum wins.
+Roll right or down from the top left to the opposite corner in eight steps. Both players choose in secret. Your die is light. The dark die belongs to your rival. Each die shows its top, north and east faces. Roll right to lift the opposite of east. Roll down to lift north. Opposite faces add to seven. Each roll scores the new top face. Gold squares double it. A dark dot marks a possible meeting. On the same square, the lower face takes both scores. On equal faces, each keeps their own. You always meet at the finish. Highest total wins.
 
 
 ## XX · The Mint · Vesper · Season 3 · The Reliquary

@@ -107,7 +107,20 @@ for (const { id, solo } of catalog()) {
   add(s, 'raise', 1)
 }
 {
+  const s = start('stack', ['Alexandra', 'Montgomery'])
+  for (const k of [0, 0, 1, 1, 0, 2, 1, 24]) assert.ok(play(s, s.turn, String(k)))
+  add(s, 'two-anchors')
+  assert.ok(play(s, 0, '2'))
+  add(s, 'guarded', 1)
+  assert.ok(play(s, 1, '3'))
+  add(s, 'finish')
+}
+{
   const s = start('formula', ['Alexandra', 'Montgomery'])
+  add(s, 'claim')
+  assert.ok(play(s, 0, 'pair' + s.offers[0]))
+  add(s, 'sealed-pair')
+  assert.ok(play(s, 1, 'pair' + s.offers[1]))
   for (const [key, step] of [
     ['0', 'operator'],
     ['×', 'choice'],
@@ -156,6 +169,8 @@ for (const id of ['race', 'risk', 'draw', 'twenty']) {
 }
 {
   const s = start('formula', ['Alexandra', 'Montgomery'])
+  assert.ok(play(s, 0, 'pair' + s.offers[0]))
+  assert.ok(play(s, 1, 'pair' + s.offers[1]))
   s.h[0] = [1, 3, 3, 7, 7]
   add(s, 'duplicates')
 }
@@ -186,12 +201,37 @@ for (const ties of [true, false]) {
   add(s, ties ? 'tied' : 'opponent', 1)
   if (!ties) add(s, 'legacy', 1, { key: 'restored-dice', trios: undefined })
 }
+{
+  const saved = seed
+  const s = start('crown', ['Iris', 'Juno', 'Mara', 'Edda'])
+  seed = saved
+  s.pots = [3, -4, 5, -2, 2, 1, 4]
+  for (const [i, card] of [3, 6, 2, 6].entries()) assert.ok(play(s, i, String(card)))
+  assert.equal(s.reveal.winner, -1)
+  assert.ok(play(s, 2, '7'))
+  add(s, 'burned', 1)
+}
 // Exercise a ten on a multi-index traditional face and at every position size.
 for (const id of ['river', 'memory']) {
   const s = start(id, ['Alexandra', 'Montgomery'])
   const front = [5, 6, 8, 9, 22, 35, 48, 11, 12]
   s.deck = [...front, ...s.deck.filter((n) => !front.includes(n))]
   add(s, 'ten')
+}
+{
+  const s = start('cube', ['Alexandra', 'Montgomery'])
+  s.course = { at: [0, 0], dice: [263, 541], gold: [1, 9] }
+  add(s, 'double')
+  for (const [a, b] of [[1, 1], [6, 2], [7, 7], [8, 8], [9, 13], [14, 18], [19, 19], [24, 24]]) {
+    assert.ok(play(s, 0, String(a)) && play(s, 1, String(b)))
+    if (a === 6) add(s, 'separated', 1)
+    if (a === 19) add(s, 'reunited', 1)
+  }
+  add(s, 'final', 1)
+  const old = start('cube')
+  delete old.course
+  Object.assign(old, { pos: 0, turn: 0, faces: [1, 2, 3] })
+  add(old, 'legacy')
 }
 if (process.env.NO_MATERIALS) await page.route('**/materials/**', (r) => r.abort())
 page.on('pageerror', (e) => errors.push(e.message))
@@ -242,6 +282,21 @@ await page.route('**/main.js', async (route) => {
         if (mark.clientWidth && parseFloat(getComputedStyle(mark).fontSize)<11.9) record('small suit')
       const seats = all('.royal-seat .seat-number')
       if (m.names.length>2 && seats.length!==m.names.length) record('seat labels')
+      if (m.names.length>2) {
+        const below = m.winner===-1 && m.score.some(x=>x>m.score[m.seat])
+        if (below && !root.querySelector('.royal-condition')?.textContent.includes('Rivals tied for first'))
+          record('draw without placing')
+        const shown = all('.royal-seat .last-card')
+        if (shown.length!==m.names.length) record('missing reveal')
+        for (const [i,node] of shown.entries()) {
+          const card=node.textContent
+          if (card!==String(m.reveal?.ranks[i] ?? '')) record('wrong last card',i)
+          if (card) {
+            const a=r(node), b=r(node.nextElementSibling)
+            if (!a.width || a.right>b.left || node.scrollWidth>node.clientWidth+1) record('covered last card',i)
+          }
+        }
+      }
       for (const [i, prize] of all('.prize').entries()) {
         const winner = m.awards?.[i+1] ?? (m.reveal?.round === i+1 ? m.reveal.winner : undefined)
         const expected = winner === -1 ? 'burned' : winner === m.seat ? 'own' : winner != null ? 'other' : ''
@@ -318,6 +373,29 @@ await page.route('**/main.js', async (route) => {
         if(el.querySelectorAll('.diceFace i').length!==face)record('pips',face)
       }
     }
+    if(m.id==='stack' && step==='guarded'){
+      const safe=root.querySelector('.cell.guarded')
+      if(!safe?.disabled || !safe.getAttribute('aria-label')?.includes('C1 Ivory stack of 2, protected'))record('guard')
+      if(all('[data-height="3"]:disabled').length!==2)record('anchors')
+    }
+    if(m.id==='cube' && m.course){
+      const {at,dice,gold}=m.course
+      const squares=all('.grid .cell')
+      const values=all('.bearings b').map(el=>el.textContent).join('')
+      if(!m.over&&values!==dice.join(''))record('bearings',values)
+      for(const i of [0,1]){
+        const die=squares[at[i]].querySelector(i?'.dark-die':'.light-die')
+        if(!die||die.querySelectorAll('.diceFace i').length!==Math.floor(dice[i]/100))record('top face',i)
+      }
+      if(gold.some(k=>!squares[k].classList.contains('double')))record('gold')
+      for(const a of m.actions){
+        const k=Number(a.id), cell=squares[k]
+        const canMeet=(k===at[1]+1&&at[1]%5<4)||k===at[1]+5
+        if(!cell.dataset.direction||!!cell.querySelector('.meeting-dot')!==canMeet)record('approach',k)
+        if(!cell.getAttribute('aria-label')?.includes('Roll '))record('roll label',k)
+      }
+      if(all('.grid [data-direction]').length!==m.actions.length)record('stale arrows')
+    }
     if(m.id==='cube' && m.faces && all('.grid .diceFace i').length!==m.faces[0])record('orientation')
     if(m.id==='seven' && !m.over && all('.sum-mark,.diagonal').length!==16)record('totals')
     if(m.id==='cubes' && m.cells.some((c,k)=>all('.quarry')[k]?.childElementCount!==Number(c.text)))record('blocks')
@@ -325,6 +403,10 @@ await page.route('**/main.js', async (route) => {
     if(m.id==='small' && m.play && all('.wager').length*2!==acts.length)record('wagers')
     if(m.id==='oracle' && m.play && (all('.questions button').length!==4||all('.numbers>*').length!==24))record('oracle')
     if(m.id==='formula' && m.play && all('.digits button, .strip .chip').length!==m.strip.length)record('digits')
+    if(m.id==='formula' && m.play && m.turn===-1){
+      if(all('.formula-offers button span').length!==4)record('pair tiles')
+      if(acts.some(b=>!b.getAttribute('aria-label')?.startsWith('Claim two ')))record('pair labels')
+    }
     if(m.rematch){
       const b=root.querySelector('[data-do="rematch"]')
       const text=m.rematch.requested?'Cancel request':!m.rematch.online?'Guest offline':m.rematch.offered?'Accept rematch':'Rematch'

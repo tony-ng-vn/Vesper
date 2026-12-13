@@ -192,7 +192,9 @@ export function lesson(game, event) {
       return 'Work upwards. (' + b[3] + ' ' + b[2] + ') ' + b[1] + ' ' + b[0] + ' = ' + answer + '.'
     case 'magic': {
       const k = b.indexOf('?')
-      const line = [
+      const dots = b.flatMap((v, j) => (v === '·' ? [j] : []))
+      if (b.length !== 9 || k < 0 || dots.length !== 2 || b.lastIndexOf('?') !== k) return ''
+      const lines = [
         [0, 1, 2],
         [3, 4, 5],
         [6, 7, 8],
@@ -201,19 +203,31 @@ export function lesson(game, event) {
         [2, 5, 8],
         [0, 4, 8],
         [2, 4, 6],
-      ].find((l) => l.includes(k) && l.every((j) => b[j] !== '·'))
-      if (line)
-        return (
-          'Complete the line through the gap. 15 − ' +
-          line
-            .filter((j) => j !== k)
-            .map((j) => b[j])
-            .join(' − ') +
-          ' = ' +
-          answer +
-          '.'
+      ]
+      function fill(board, target) {
+        const line = lines.find(
+          (cells) =>
+            cells.includes(target) && cells.every((j) => j === target || /^[1-9]$/.test(board[j])),
         )
-      return 'Use the opposite pairs around 5. Each pair adds up to 10.'
+        if (!line) return
+        const [a, c] = line.filter((j) => j !== target).map((j) => Number(board[j]))
+        const n = 15 - a - c
+        if (n < 1 || n > 9) return
+        return { n, text: cellName(target, 3) + ' = 15 − ' + a + ' − ' + c + ' = ' + n + '.' }
+      }
+      const direct = fill(b, k)
+      if (direct)
+        return direct.n === Number(answer) ? 'Complete the line through the gap. ' + direct.text : ''
+      for (const j of dots) {
+        const first = fill(b, j)
+        if (!first) continue
+        const other = [...b]
+        other[j] = first.n
+        const second = fill(other, k)
+        if (second && second.n === Number(answer))
+          return 'Find one covered tile first. ' + first.text + ' Then ' + second.text
+      }
+      return ''
     }
   }
   return ''

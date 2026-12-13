@@ -818,14 +818,15 @@
   .twelve > small {
     font-size: 10px;
     letter-spacing: 0.09em;
-    margin-inline: 24px;
+    margin-inline: 34px;
+    text-wrap: balance;
   }
   .twelve > small::before,
   .twelve > small::after {
     display: none;
   }
   #modal > .twelve > h2 {
-    margin: 6px 17px 3px;
+    margin: 6px 33px 3px;
     font-size: clamp(21px, 5.7vw, 29px);
   }
   #modal > .twelve.xii-setup > h2 {
@@ -1111,4 +1112,235 @@
 .xii-recut output strong {
   color: #ffe7af;
   font-weight: 500;
+}
+
+/* The chronicle only loads the final table on demand. Its three columns
+   stay in seat order while the live numbers and the round change. */
+.xii-page:has(.xf) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: safe center;
+}
+.xf {
+  width: min(100%, 690px);
+  margin-inline: auto;
+  text-align: center;
+  container-type: inline-size;
+}
+.xf-controls {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 16px;
+  max-width: 470px;
+  margin: clamp(12px, 3dvh, 28px) auto 0;
+}
+.xf-controls input {
+  appearance: auto;
+  width: 100%;
+  height: 44px;
+  accent-color: #edca84;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.xf-controls button {
+  height: 44px;
+  padding: 0 0 5px;
+  font:
+    34px/1 Georgia,
+    serif;
+  color: var(--x-light);
+  border: 1px solid var(--x-rule);
+  border-radius: 50%;
+  background: #1b1714;
+}
+.xf-controls button:disabled {
+  opacity: 0.36;
+}
+.xf-controls :focus-visible {
+  outline: 2px solid var(--x-light);
+  outline-offset: 3px;
+}
+.xf-counter,
+.xf-face i {
+  font:
+    600 clamp(10px, 2.8cqw, 12px)/1.45 VesperUI,
+    sans-serif;
+  color: var(--x-light);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+.xf-baize {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr 1fr;
+  padding: clamp(14px, 3dvh, 32px) 0;
+  align-items: center;
+  font-family: VesperSerif, Georgia, serif;
+  color: #ffedca;
+  background: radial-gradient(closest-side, #edb55d14, transparent);
+}
+.xf-player {
+  display: grid;
+  grid-template-rows: 2.42em auto 3.35em;
+  align-items: center;
+  min-width: 0;
+  gap: clamp(7px, 2.4cqw, 16px);
+  font-size: clamp(14px, 3.9cqw, 23px);
+}
+.xf-player > span {
+  align-self: end;
+  line-height: 1.19;
+  text-wrap: balance;
+}
+.xf-player > div,
+.xf-center {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.xf-player strong {
+  align-self: start;
+  font:
+    500 clamp(24px, 7cqw, 38px)/1.1 VesperSerif,
+    Georgia,
+    serif;
+  color: #cfc0a8;
+}
+.xf-player strong small {
+  display: block;
+  margin: 0;
+  color: var(--x-muted);
+  font:
+    500 10px/1.3 VesperUI,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.11em;
+}
+.xf-earned strong {
+  color: #ffe5a9;
+  text-shadow: 0 1px 12px #f5bc504a;
+}
+.xf-face,
+.xf-card {
+  width: clamp(54px, 21cqw, 104px);
+  aspect-ratio: 0.763;
+  border: 1px solid #dcb476bc;
+  border-radius: 9%;
+  box-shadow:
+    0 8px 14px #0006,
+    inset 0 0 0 3px #22100054,
+    inset 0 0 0 4px #e7c57d94;
+  display: flex;
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(150deg, #226460, #0b2928);
+  font:
+    600 clamp(26px, 10cqw, 55px)/1 VesperSerif,
+    Georgia,
+    serif;
+  text-shadow: 0 2px 3px #170c09ab;
+}
+.xf-side1 .xf-face {
+  background: linear-gradient(150deg, #96433b, #4b1814);
+}
+.xf-center .xf-face {
+  background: linear-gradient(150deg, #f1cf85, #b37633 55%, #77451d);
+  box-shadow:
+    0 4px 27px #eda03238,
+    inset 0 0 0 3px #d48e444d,
+    inset 0 0 0 4px #ffdf98c2;
+  color: #fff0bc;
+}
+.xf-earned .xf-face,
+.xf-earned .xf-card {
+  outline: 2px solid #ffdb93;
+  outline-offset: 1px;
+}
+.xf-face i {
+  position: absolute;
+  bottom: 8%;
+  font-size: clamp(9px, 2.5cqw, 11px);
+  color: inherit;
+}
+.xf-face:has(i) {
+  padding-bottom: 0.24em;
+}
+.xf-face.xf-word {
+  font-size: clamp(15px, 4.95cqw, 29px);
+}
+.xf-fan {
+  display: inline-flex;
+  justify-content: center;
+}
+.xf-card {
+  aspect-ratio: 0.68;
+  width: clamp(23px, 8.8cqw, 65px);
+  background: linear-gradient(128deg, #fff7dd, #e8d6ae);
+  color: #171e20;
+  text-shadow: none;
+  flex-direction: column;
+  gap: 0.13em;
+  box-shadow: 0 4px 8px #0006;
+  font-size: clamp(17px, 5.4cqw, 36px);
+}
+.xf-card + .xf-card {
+  margin-left: clamp(2px, 0.9cqw, 7px);
+}
+.xf-card i {
+  font-style: normal;
+  font-size: 0.82em;
+}
+.xf-card.xf-red {
+  color: #9c3129;
+}
+.twelve .xf h3 {
+  margin: 0;
+  color: #f7dfb6;
+}
+.twelve .xf p {
+  text-wrap: balance;
+  margin-top: 5px;
+  min-height: 3em;
+}
+@media (max-height: 650px) {
+  .twelve .xii-page:has(.xf) {
+    padding-block: 6px;
+  }
+  .twelve .xf p {
+    min-height: 2.65em;
+    line-height: 1.3;
+  }
+  .xf-player strong {
+    font-size: 24px;
+  }
+  .xf-controls {
+    margin-top: 2px;
+  }
+
+  .xf-face {
+    width: min(21cqw, 72px);
+    font-size: 32px;
+  }
+  .xf-card {
+    width: min(8.8cqw, 43px);
+    font-size: 22px;
+  }
+  .xf-player {
+    font-size: 14px;
+    grid-template-rows: minmax(1.25em, auto) auto 2.85em;
+    gap: 5px;
+  }
+  .xf-baize {
+    align-items: center;
+    padding-block: 7px;
+  }
+}
+
+.twelve .xii-sample {
+  grid-column: 1/-1;
+  min-height: 44px;
+  color: var(--gold);
+  margin: auto;
 }

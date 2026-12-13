@@ -84,7 +84,8 @@ function compete(seed) {
         ids.map((id) => player(id).name),
       )
       prepareTable(t, { s, ids })
-      if (policy === 'no-study') delete s.prepared
+      if (policy === 'no-study' && s.prepared)
+        s.prepared = s.prepared.map((plan) => (plan ? { ...plan, facts: [] } : null))
       const moves = []
       const seats = ids.map((id) => player(id).seed)
       for (let j = 0; !s.over; j++) {

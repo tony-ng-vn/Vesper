@@ -7,13 +7,13 @@ From the South Gardens, walk between the fountains toward the clock. The paired 
 * The Orangery has nine iron ribs on a 2.963 m grid. A four-sided extrusion joins the faces along each curve. Broad ribs, gallery arches, the main door and the wing fanlights remain in place as the guest walks. Narrow secondary bands can drop out. The two tower frames bear on the roof deck above the Mint and Clock Court. The side bays contain recessed planters, sills and transoms. Bracketed lanterns flank the entrance.
 * Water sits at 0.576 m, inside a stone coping that rises to 0.674 m. Fourteen angled outlets per basin match the existing ballistic streams. Each central jet leaves the 2.25 m nozzle as a continuous rising column and breaks up into droplets. The [basin reflections](WATER.md) remain live.
 * Each glass panel has local coordinates tied to its frame. The sky, the glazing and moving water share the same sky lookup. Wrapped longitude derivatives avoid a dotted mip boundary as the player turns. The sky and sun direction match the opaque shader. Garden foliage receives the directional visibility at the corners of each spray. Geometry that occludes the sun is collected from both rooms.
-* The organ case carries seven groups of thirteen visible pipes. The silk canopy gathers below the truss and clears the circular vault. The console beside the north door has two 61-key manuals, eight stops and 32 pedals. The ivory and black key banks stay visible in motion. Its music desk is drawn once when needed on a 1024 × 672 canvas, with three staves per system. Bars 9–16 use the same melody, left hand and pedal values as [First Light](../public/organ.js). Start the recital from the in-game music control.
+* The organ case carries seven groups of thirteen visible pipes. The silk canopy gathers below the truss and clears the circular vault. The console beside the north door has two 61-key manuals, eight stops and 32 pedals. The ivory and black key banks stay visible in motion. The 1024 × 672 score shows three staves per system. The porcelain drawknobs name the pedal, accompanying manual II and solo manual I. Each inscription takes its rank and foot length directly from the recital registration. Bars 9–16 use the same melody, left hand and pedal values as [First Light](../public/organ.js). Start the recital from the in-game music control.
 
 The bandstand and planting beyond the railing give depth to the view. They are scenery outside the walkable boundary. The console displays the recital score and does not accept individual key presses. Garden leaves are intersecting textured sprays, with soft approximate shadows under distant trees. Window reflections sample the sky with a small curvature per pane. They do not trace guests or interior furnishings.
 
 ## Geometry and release checks
 
-The [geometry checks](../tests/grounds.js) trace rays around both rims and through both doors, inspect the terrace gaps, test occupied space below the towers, and verify the canopy, organ and banner clearances. They check six navigation targets from the garden, including all four tables. An additional graph checks that no opaque component is wholly separated by air from its supports at a tolerance of 2 mm. This bounding-box test cannot verify the exact joinery of every part.
+The [geometry checks](../tests/grounds.js) trace rays around both rims and through both doors, inspect the terrace gaps, test occupied space below the towers, and verify the canopy, organ and banner clearances. They trace the sightlines to the drawknobs and check the backing under the ink. They also check six navigation targets from the garden, including all four tables. An additional graph checks that no opaque component is wholly separated by air from its supports at a tolerance of 2 mm. This bounding-box test cannot verify the exact joinery of every part.
 
 | Both rooms combined | Initial | Revised |
 | --- | ---: | ---: |
@@ -34,7 +34,7 @@ The scalar visibility maps are fallbacks for the RGB lighting. The new RGB field
 | All seven maps on disk | 2,359,958 B | 2,341,412 B |
 | Palace source under `gzip -9nc` | 13,222 B | 26,138 B |
 
-The three PNG files grew by 134,089 bytes. A normal session downloads the color fields and skips the two scalar fallbacks, so its five maps grew by 54,526 bytes. The score texture needs 2.63 MiB of RGBA8 storage before mipmaps. It adds no image request.
+The three PNG files grew by 134,089 bytes. A normal session downloads the color fields and skips the two scalar fallbacks, so its five maps grew by 54,526 bytes. The score and all eight inscriptions share one 1120 × 672 canvas. It needs 2.87 MiB of RGBA8 storage before mipmaps. The lettering adds sixteen triangles to the score pass and no image request.
 
 ## Eye-level checks
 
@@ -53,6 +53,18 @@ Keeping the structural arches visible during travel increases the number of subm
 * At `(9.25, 63.6)` with yaw −1.04 and pitch 0.36, the seam in the sky over the east facade vanished. Along the computed longitude wrap, 122 of 276 sky rows previously showed a sharp dark step above ten luminance levels. The revision showed two. This is a local contrast check on the captured JPEG, sensitive to cloud edges and encoding.
 * All 36 sightlines to the four gallery and portal signs were clear. Neither edited room lost its RGB lighting across the original 116 frames or the eight follow-ups. The Clock Court side room used its fallback at one hall pose on the first run. Repeating that pose confirmed the color field loaded in all six visible rooms. The garden and wing views also drew without errors when the foliage received no sun map.
 * At 960 × 540 the [water test](../tests/water.js) rendered both basins and the near lip. Disabling reflected architecture changed 26,269 pixels at the terrace. Advancing the water changed 23,746. A forced WebGL reset regenerated the reflection.
+
+## Daylight at eye height
+
+The sky, glass and water sample the same panorama. The bright cloud opening near 18 degrees lines up with the sun at 40 degrees. The mapping keeps the horizon level and leaves the sky opposite the sun unchanged. The two faces of a thin pane contribute to the reflection at grazing angles.
+
+The shadow map stores height along the sun rays. On the building, the full view compares the receiver height with four neighbouring samples before blending their coverage. The paving keeps its baked solar penumbra. In the hall, eight samples of the visibility field estimate how much of the view ray reaches sunlight. Skylight and direct scatter share one attenuation term. Performance mode uses a room average for air visibility.
+
+The outer decks extend past the sun map. Beyond its boundary, the shader projects the two roof rectangles onto the lawn. This estimate omits the finer ribs and trees.
+
+The two porch lamps project through both ends of the arched soffit. The [light test](../tests/grounds-light.py) compares those projections with 16,384 lines of sight from the aisle. The projection approximates the opening and omits smaller obstructions.
+
+The organ canopy takes light through the cloth from the fanlight behind it. As the folds become too narrow to resolve, their normals approach the slope of the gathered fabric.
 
 ## Reproduce the pair
 

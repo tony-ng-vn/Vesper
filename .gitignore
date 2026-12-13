@@ -9,3 +9,7 @@ dist/
 *.sqlite*
 # Vercel's private function bundle may generate a fresh key during a local build.
 server/preview.js
+
+# Local Python checks and offline light bakes.
+__pycache__/
+*.pyc

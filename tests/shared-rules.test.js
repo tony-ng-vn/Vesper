@@ -4,6 +4,7 @@ import { card, start } from '../server/games.js'
 import { beginRecord, completeRecord, decisions, recordMove } from '../server/records.js'
 import { cardNumber, seatResult } from '../public/scoring.js'
 import { cellName } from '../public/patterns.js'
+import { classicStars } from './fixtures.js'
 
 test('All 52 engine labels round-trip through the bot and coach card reader', () => {
   const labels = Array.from({ length: 52 }, (_, i) => card(i))
@@ -21,10 +22,11 @@ test('All 52 engine labels round-trip through the bot and coach card reader', ()
   )
 })
 
-function table(game, n = 2) {
+function table(game, n = 2, setup) {
   const ids = ['North', 'East', 'West'].slice(0, n)
   const users = Object.fromEntries(ids.map((id) => [id, { training: true }]))
   const m = { ids, human: true, s: start(game, ids) }
+  setup?.(m.s)
   m.record = beginRecord(m, users)
   return {
     play(seat, id) {
@@ -77,7 +79,7 @@ test('A tied Crown game and a third-seat win carry through every decision', () =
 
 test('Both partners share a completed or trapped Constellation outcome', () => {
   for (const win of [true, false]) {
-    const game = table('constellation')
+    const game = table('constellation', 2, classicStars)
     for (const cell of [1, 2, 3, 4, 9, 14, 19]) game.play(0, cell)
     for (const cell of win ? [10, 15, 20, 21, 22, 23, 24] : [10, 11, 6, 7, 12, 13, 8])
       game.play(1, cell)

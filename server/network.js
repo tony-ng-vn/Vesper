@@ -5,6 +5,7 @@ import { guestStyles } from '../public/wardrobe.js'
 import {
   checkpoint,
   beginRecord,
+  finalReveals,
   recordMove,
   recordBotMove,
   completeRecord,
@@ -494,6 +495,7 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
       if (p.match !== key) continue
       if (t && !sockets.has(id)) p.match = null
     }
+    const gallery = t?.draw?.publicFinal && t.phase === 'final' ? finalReveals(m) : null
     delete m.record
     if (t && t.matches.every((k) => matches[k].closed)) {
       let completed = t.matches
@@ -506,6 +508,7 @@ export function house(db, sockets, vault, batch = false, requestPublish) {
           ...(t.draw ? { record: k, observed: matches[k].s.recalled } : {}),
         })),
       )
+      if (gallery) t.draw.rows.at(-1).gallery = gallery
       if (t.winner && users[t.winner]) users[t.winner].pieces += 10
       if (t.winner && t.draw)
         for (const a of t.members) {

@@ -29,6 +29,19 @@ export const score = [
   [4.16, 0.63, 38, [54, 57], [74, 0, 0, 0, 0, 0]],
 ]
 
+// The porcelain faces read from the bottom up on each jamb. Manual II
+// accompanies the solo on I. Foot length sets the octave at the same key.
+export const drawknobs = {
+  pedalBourdon: { division: 'PED', rank: 'bourdon', feet: 8, tower: 1 },
+  pedalFlute: { division: 'PED', rank: 'flute', feet: 16, tower: 1 },
+  leftFlute: { division: 'II', rank: 'flute', feet: 8, tower: 0 },
+  leftPrincipal: { division: 'II', rank: 'principal', feet: 8, tower: 2 },
+  soloFlute: { division: 'I', rank: 'flute', feet: 8, tower: 1 },
+  soloPrincipal: { division: 'I', rank: 'principal', feet: 8, tower: 1 },
+  soloViol: { division: 'I', rank: 'viol', feet: 8, tower: 0 },
+  octaveFlute: { division: 'I', rank: 'flute', feet: 4, tower: 2 },
+}
+
 const stops = {
   // Coefficients of the harmonics at a speaking pipe's steady pressure.
   bourdon: [1, 0.079, 0.316, 0.037, 0.086, 0.021, 0.043],
@@ -148,10 +161,11 @@ export function openOrgan(c, destination, noise, room, listener, level) {
     env.gain.value = 0
     return env.gain
   }
-  function pipe(stop, tower, note, t, end, weight, cents = 0) {
+  function pipe({ rank, tower, feet }, key, t, end, weight, cents = 0) {
     const oscillator = c.createOscillator()
     const env = wind(oscillator, tower)
-    oscillator.setPeriodicWave(waves[stop])
+    oscillator.setPeriodicWave(waves[rank])
+    const note = key + 12 * Math.log2(8 / feet)
     const freq = 440 * 2 ** ((note - 69) / 12)
     const attack = (note < 44 ? 0.124 : 0.059) + random() * 0.009
     const level = weight * (1 + random() * 0.025)
@@ -182,14 +196,15 @@ export function openOrgan(c, destination, noise, room, listener, level) {
     const half = (length * 58.12) / duration / 6
     const end = start + 6 * half
     const lift = bar === 19 ? 0.13 : bar % 4 === 3 ? 0.085 : 0.026
-    pipe('bourdon', 1, bass, start, end - lift, 0.106 * swell)
-    if (bar >= 8 && bar <= 16) pipe('flute', 1, bass - 12, start + 0.024, end - lift, 0.058 * swell, -1)
+    pipe(drawknobs.pedalBourdon, bass, start, end - lift, 0.106 * swell)
+    if (bar >= 8 && bar <= 16)
+      pipe(drawknobs.pedalFlute, bass, start + 0.024, end - lift, 0.058 * swell, -1)
     const voices = left.length / 2
     for (let j = 0; j < voices; j++) {
       const t = start + (6 * half * j) / voices
       const release = t + (6 * half) / voices - lift
-      pipe('flute', 0, left[j * 2], t + 0.031, release, 0.061 * swell)
-      pipe('principal', 2, left[j * 2 + 1], t + 0.043, release, 0.045 * swell)
+      pipe(drawknobs.leftFlute, left[j * 2], t + 0.031, release, 0.061 * swell)
+      pipe(drawknobs.leftPrincipal, left[j * 2 + 1], t + 0.043, release, 0.045 * swell)
     }
     for (let k = 0; k < 6; k++) {
       const note = line[k]
@@ -199,9 +214,10 @@ export function openOrgan(c, destination, noise, room, listener, level) {
       const t = start + half * k + 0.049 + random() * 0.009
       const release = start + half * next - (next === 6 ? lift : 0.012)
       const voice = swell * (k === 0 ? 1.03 : k % 2 ? 0.94 : 1)
-      pipe(bar < 4 ? 'flute' : 'principal', 1, note, t, release, 0.102 * voice)
-      if (bar >= 4) pipe('viol', 0, note, t + 0.026, release, 0.028 * voice, -4.1)
-      if (bar >= 8 && bar <= 16) pipe('flute', 2, note + 12, t + 0.021, release, 0.029 * voice, 1.7)
+      pipe(bar < 4 ? drawknobs.soloFlute : drawknobs.soloPrincipal, note, t, release, 0.102 * voice)
+      if (bar >= 4) pipe(drawknobs.soloViol, note, t + 0.026, release, 0.028 * voice, -4.1)
+      if (bar >= 8 && bar <= 16)
+        pipe(drawknobs.octaveFlute, note, t + 0.021, release, 0.029 * voice, 1.7)
       // Wind escaping the pipe mouth as the key opens.
       const chiff = c.createBufferSource()
       chiff.buffer = noise

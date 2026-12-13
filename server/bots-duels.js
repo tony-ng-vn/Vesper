@@ -3,6 +3,7 @@ import { mixture, sample } from './bots-mix.js'
 import { openings, reply } from './bots-crown.js'
 import { stopping } from './bots-stopping.js'
 import { raisePolicy } from './bots-doubt.js'
+import { goldBid, projectSale } from './bots-gold.js'
 import { guild, nineLines } from './bots-guild.js'
 import { tempo } from './bots-tempo.js'
 import { auctionBids } from './bots-sale.js'
@@ -298,11 +299,15 @@ function auction(v, { prior, expert, nerve }) {
 function bound(v, { prior, expert }) {
   const [own, rival] = numbers(v.prompt)
   const lots = v.strip.map((c) => ['RBY'.indexOf(c.text[0]), numbers(c.text)[0]])
+  // On the last sale the result is knowable. A repeated low bid or
+  // a larger possible margin should never distract from a sure win.
+  if (v.splitLots && (expert || v.round === lots.length)) return goldBid(v, prior, lots, own, rival)
   const us = numbers(v.hint),
     them = [0, 0, 0]
   prior.forEach((m, i) => {
-    if (m[v.seat] < m[1 - v.seat])
-      them[lots[i + v.round - 1 - prior.length][0]] += lots[i + v.round - 1 - prior.length][1]
+    const [colour, amount] = lots[i + v.round - 1 - prior.length]
+    if (m[v.seat] < m[1 - v.seat]) them[colour] += amount
+    else if (v.splitLots && m[0] === m[1]) them[colour] += amount / 2
   })
   // A rival who repeatedly bids zero or one is often buying a cheap
   // set. Model the continuation using only bids that have already
@@ -321,14 +326,15 @@ function bound(v, { prior, expert }) {
       // Paying more than one above the estimate cannot change the award.
       const moves = range(Math.min(cash, rivalBid + 1) + 1)
       function value(bid) {
-        const collection = bid > rivalBid ? us : them
-        if (bid !== rivalBid) collection[colour] += amount
-        const score = forecast(
-          k + 1,
-          cash - (bid > rivalBid ? bid : 0),
-          other - (bid < rivalBid ? rivalBid : 0),
-        )
-        if (bid !== rivalBid) collection[colour] -= amount
+        const split = v.splitLots && bid === rivalBid
+        const p = v.splitLots && !split ? Math.abs(bid - rivalBid) : Math.max(bid, rivalBid)
+        const mine = split ? amount / 2 : bid > rivalBid ? amount : 0
+        const theirs = split ? amount / 2 : bid < rivalBid ? amount : 0
+        us[colour] += mine
+        them[colour] += theirs
+        const score = forecast(k + 1, cash - (mine ? p : 0), other - (theirs ? p : 0))
+        us[colour] -= mine
+        them[colour] -= theirs
         return score
       }
       return k === v.round - 1 ? best(moves, value) : Math.max(...moves.map(value))
@@ -355,27 +361,40 @@ function bound(v, { prior, expert }) {
         )
     )
   }
-  // All losing bids have identical continuations. Evaluate each possible
-  // winning price once per side and reuse it in the payoff matrix.
-  function matrix(a, b, cash, other, k, depth) {
+  // Only the gap matters on outright wins. Equal bids have their own
+  // continuations because both purses shrink. Evaluate at most 13 different
+  // settlements instead of 25, even with both purses full.
+  function quote(a, b, cash, other, k, depth, root = false) {
     const [j, q] = lots[k]
-    function future(delta) {
-      const aa = a.slice(),
-        bb = b.slice()
-      if (delta > 0) aa[j] += q
-      if (delta < 0) bb[j] += q
-      const x = cash - Math.max(0, delta),
-        y = other + Math.min(0, delta)
+    function future(delta, splitPrice = 0) {
+      const half = delta === 0 && v.splitLots ? q / 2 : 0
+      const mine = delta > 0 ? q : half
+      const theirs = delta < 0 ? q : half
+      const x = cash - Math.max(0, delta) - splitPrice,
+        y = other + Math.min(0, delta) - splitPrice
+      a[j] += mine
+      b[j] += theirs
       const last = k === lots.length - 1
-      if (!last && depth > 1) return mixture(matrix(aa, bb, x, y, k + 1, depth - 1), 32).value
-      const rest = remaining[k + 1]
-      const d = projected(aa, x, x + y + 2, rest) - projected(bb, y, x + y + 2, rest)
-      return last ? Math.sign(d) * 12 + d : d
+      let result
+      if (!last && depth > 1) {
+        const equal = x === y && a[0] === b[0] && a[1] === b[1] && a[2] === b[2]
+        result = equal && !v.stakes ? 0 : quote(a, b, x, y, k + 1, depth - 1).value
+      } else {
+        const rest = remaining[k + 1]
+        const d = projected(a, x, x + y + 2, rest) - projected(b, y, x + y + 2, rest)
+        result = last ? (Math.sign(d) || v.stakes || 0) * 12 + d : d
+      }
+      a[j] -= mine
+      b[j] -= theirs
+      return result
     }
-    return priceMatrix(Math.min(4, cash, other + 1), Math.min(4, other, cash + 1), future)
+    const max = Math.min(4, cash, other + 1),
+      otherMax = Math.min(4, other, cash + 1)
+    return v.splitLots
+      ? projectSale(max, otherMax, future, root)
+      : mixture(priceMatrix(max, otherMax, future), root ? 96 : 32)
   }
-  const pay = matrix(us, them, own, rival, v.round - 1, expert ? 3 : 2)
-  return sample(mixture(pay).policy)
+  return sample(quote(us, them, own, rival, v.round - 1, expert ? 3 : 2, true).policy)
 }
 
 function ranks(v, { prior, expert }) {

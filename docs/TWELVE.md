@@ -28,7 +28,24 @@ Ready closes unanswered invitations involving your seat. A signed agreement surv
 - `public/programme.js` supplies the schedule, board order and payout calculation used by the house and the illustrated examples.
 - `server/twelve.js` advances the draw once per resolved fixture. Readiness and match records are handled by the existing house. Ten or eleven stages should produce 33 or 34 matches.
 - `server/accords.js` distinguishes private replies from scores. A report is reconstructed from resolved observations. The public sheet and each guest’s chronicle use separate field lists.
-- `server/rivals.js` gives residents different preferences for risk, partnerships and sample size. These are heuristics. They make no claim to model human personalities.
+- `server/rivals.js` gives residents different preferences for risk, partnerships and sample size. The [resident study](RIVALRY.md) compares their choices across matched seasons and shows two championships where cover changed who got through.
 - `node --test tests/twelve.test.js` checks payouts and offers, paired fixtures, invalid results, the privacy of notes, stale reports and all final continuations. The total of all tournament pieces is 36 after the first day, 108 after day three and 156 at the end.
 
 A fair draw is different from a fair game. Track wins by seating position and split ties out of win rates. To assess the social experience, play a session with familiar rivals, record what you expected a signed offer would change, and compare that expectation with the chronicle. Only the participants can say whether they want to meet for another season.
+
+### The gallery
+
+After any completed game of a new final, go to **Season chronicle → Watch the reveals**. Even after elimination, you can scrub through the public plays, check the score after each reveal and see what decided it. Arrow keys step through the rounds. Back to result returns to the same game. A finalist can also use **Review my moves** for their private decisions.
+
+Older seasons, partial records and forfeits retain the result without a reconstruction. See [the record boundary](RECORDS.md#final-table-reveals).
+
+### Try a season decision
+
+Open **The Twelve → Try a season decision**. Read the standings before the duels and either sign for cover or play alone. After choosing, compare your finish with the recorded deal. Both trials use the signed season for every later round. Only the current cut is recalculated. The sample chronicle never replaces a personal one.
+
+These are synthetic fixtures exported from the December league experiment with its mixed roster, variant 1 and one season per seed. Each [sample](../public/study-books.js) is a single seat’s projection, with no private match identifiers or live accounts. To reproduce the captures at the experiment revision, run `node scripts/twelve-league.js --mode=mixed --seed=817015 --count=1 --variant=1 --book=7` or change the seed to 817412 and the seat to 8. Later revisions of the bots can produce different votes and bids. The two published projections and the live settlement in `node --test tests/recut.test.js` keep the original question reproducible.
+
+* Mercer faced Juno on day three. Signed cover dropped Mercer from third to fifth, so a 7–6 win still meant a play-in. Sable, who received the pieces, eventually won the season.
+* Iona faced Edda, her previous partner, on day five. Cover paid for by Juno raised Iona from seventh to sixth. The two met again in the semi-final.
+
+The other results stay fixed while you change the contract. A different bracket would need another set of games.

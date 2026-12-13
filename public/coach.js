@@ -4,9 +4,52 @@ import { cellName as square, signal, seenTiles, oracleTests, codeOptions } from 
 import { compareProbes } from './code-probes.js'
 import { marks, nums, squares, word } from './counterplay.js'
 import { twinRisk } from './twins.js'
+import { formulaChart, pairOffer, threeDigitHands } from './formula-pairs.js'
 import { formulaPlan } from './deduction.js'
 import { boardLesson } from './coach-board.js'
 import { tableLesson } from './coach-table.js'
+
+// A sealed offer is judged against the other claim only after both
+// lock. The rival's hand is never inferred from a subsequent total.
+function pairLesson(offer, hand, id, note) {
+  if (hand.length !== 3 || !hand.every((x) => Number.isInteger(x) && x >= 1 && x <= 9)) return ''
+  const { target, low, high } = offer
+  const blocked = note?.startsWith('Both claimed ')
+  if (!blocked && !note?.startsWith('Pairs split ')) return ''
+  const chosen = Number(id.at(-1))
+  const other = chosen === low ? high : low
+  const rival = blocked ? chosen : other
+  const chart = formulaChart(target, low, high)
+  const improved = rival === low ? chart.left : chart.right
+  const count = threeDigitHands.reduce(
+    (n, { weight }, i) => n + (chart.base[i] >= 3 && improved[i] < 3 ? weight : 0),
+    0,
+  )
+  function best(pair) {
+    const cards = pair ? [...hand, pair, pair] : hand
+    const proof = {}
+    formulaPlan('Target ' + target + '  ·  Total —  ·  0 of ' + cards.length, cards, true, proof)
+    return proof.line + ' = ' + proof.value
+  }
+  const free = blocked ? other : chosen
+  const base = best(),
+    added = best(free)
+  const difference =
+    base === added
+      ? 'Either way, your best was ' + base
+      : blocked
+        ? 'Blocking left ' + base + '. With ' + free + 's, you had ' + added
+        : 'With ' + free + 's, you had ' + added + '. A block leaves ' + base
+  return (
+    'Read left to right. ' +
+    difference +
+    '. Two ' +
+    rival +
+    's turn a miss into an exact hit on ' +
+    count +
+    ' of 729 starting rolls.'
+  )
+}
 
 function quiz(game, b, after, id) {
   const answer = after.answer,
@@ -368,6 +411,8 @@ export function coach(record, event, moveIndex) {
     case 'formula': {
       if (!b.strip?.length) return ''
       const digits = marks(b).map(Number)
+      const offer = pairOffer(b.hint, b.legal)
+      if (offer) return pairLesson(offer, digits, id, after.note)
       const plan = {}
       const action = formulaPlan(b.hint, digits, true, plan)
       if (action == null || !b.legal.includes(String(action))) return ''
@@ -376,11 +421,21 @@ export function coach(record, event, moveIndex) {
       if (chosen !== plan && formulaPlan(b.hint, digits, true, chosen, id) == null) return ''
       const miss = Math.abs(plan.target - chosen.value)
       const finish = gap ? 'the closest finish, ' + gap + ' away' : 'an exact finish'
-      if (miss > gap) {
+      if (miss > gap || (miss === gap && chosen.digits > plan.digits)) {
         const route =
           action === 'bank'
             ? 'Banking ' + plan.value
             : 'Going left to right, ' + plan.line + ' = ' + plan.value
+        if (miss === gap)
+          return (
+            'The same gap takes fewer digits. ' +
+            route +
+            ' used ' +
+            plan.digits +
+            ' instead of ' +
+            chosen.digits +
+            '.'
+          )
         return 'This choice left a minimum gap of ' + miss + '. ' + route + ' gave ' + finish + '.'
       }
       if (id === 'bank')

@@ -108,6 +108,8 @@ function mayImprovise(v) {
         (v.seat !== 1 || v.round !== 12) &&
         v.score[v.seat] + v.strip.reduce((n, c) => n + Number(c.text), 0) < 30
       )
+    case 'bound':
+      return !v.splitLots || v.round !== 6
     case 'claim':
       return v.round !== 6
     case 'hunt':

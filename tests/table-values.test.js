@@ -20,7 +20,7 @@ test('Twenty One has a strict first-seat deficit even with optimal stopping', ()
   assert.equal(value.margin, '-149829529020869350912726284921456263910000')
   assert(Math.abs(value.score - 0.42508523548956534) < 1e-12)
 })
-test('Every die path can be copied and sixteen reach the maximum', () => {
+test('Every archived die path can be copied and sixteen reach the maximum', () => {
   const result = cubeValue()
   assert.equal(result.best, 31)
   assert.equal(result.optimal.length, 16)

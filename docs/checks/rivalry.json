@@ -1,0 +1,1049 @@
+{
+  "date": "2026-12-13",
+  "runtime": "Node 24.22.3 / Linux",
+  "intervals": "paired mean change per entrant, lower and upper normal 95% bounds",
+  "historicalRules": "6f91f26",
+  "revisedRules": "e97ffd2",
+  "mixed-full": {
+    "seed": 817001,
+    "count": 2400,
+    "mode": "mixed",
+    "only": "full",
+    "summary": [
+      {
+        "entered": 28800,
+        "rank7": 9709,
+        "sole": 5196,
+        "burn": 106052,
+        "blank": 310,
+        "rank4": 1689,
+        "rank5": 2663,
+        "pieces": 81756,
+        "cover": 11510,
+        "reports": 43505,
+        "bye": 9049,
+        "survive": 18768,
+        "partner": 9784,
+        "rank6": 12235,
+        "semi": 8956,
+        "direct": 4252,
+        "final": 4385,
+        "winner": 2190,
+        "received": 1568,
+        "sent": 1502,
+        "rank2": 934,
+        "rank3": 1462,
+        "lost2": 81,
+        "rank1": 108,
+        "lost4": 56,
+        "saved4": 176,
+        "saved6": 75,
+        "saved2": 43,
+        "lost6": 10
+      },
+      {
+        "entered": 28800,
+        "rank3": 3641,
+        "sole": 7452,
+        "burn": 106052,
+        "blank": 310,
+        "rank6": 5681,
+        "rank4": 4020,
+        "rank5": 4310,
+        "pieces": 91044,
+        "cover": 18626,
+        "reports": 42901,
+        "bye": 10151,
+        "survive": 19632,
+        "partner": 9012,
+        "direct": 5348,
+        "semi": 10244,
+        "final": 5215,
+        "winner": 2610,
+        "rank7": 8576,
+        "rank2": 2437,
+        "sent": 2570,
+        "rank1": 135,
+        "received": 2504,
+        "saved6": 142,
+        "saved4": 315,
+        "saved2": 73,
+        "lost2": 41,
+        "lost4": 37,
+        "lost6": 3
+      }
+    ],
+    "intervals": {
+      "pieces": [
+        0.3225,
+        0.2817109,
+        0.3632891
+      ],
+      "bye": [
+        0.0382639,
+        0.0321566,
+        0.0443712
+      ],
+      "survive": [
+        0.03,
+        0.0231873,
+        0.0368127
+      ],
+      "direct": [
+        0.0380556,
+        0.0323298,
+        0.0437813
+      ],
+      "semi": [
+        0.0447222,
+        0.0375375,
+        0.051907
+      ],
+      "final": [
+        0.0288194,
+        0.0229178,
+        0.0347211
+      ],
+      "winner": [
+        0.0145833,
+        0.0101769,
+        0.0189898
+      ]
+    },
+    "tables": 160801,
+    "moves": 2400428,
+    "cpuUs": 323828888,
+    "sha256": "28567d5e9ef62e73d14ea70bde92a2a016178999714c325b4bac049512cfa0c3",
+    "partnerships": [
+      {
+        "cover": 5586,
+        "across": 6189,
+        "partner": 4186,
+        "repeated": 885
+      },
+      {
+        "cover": 9482,
+        "repeated": 989,
+        "across": 7939,
+        "partner": 5212
+      }
+    ],
+    "championsByEdition": {
+      "1": [
+        690,
+        910
+      ],
+      "2": [
+        764,
+        836
+      ],
+      "3": [
+        736,
+        864
+      ]
+    }
+  },
+  "mixed-desk": {
+    "seed": 960001,
+    "count": 900,
+    "mode": "mixed",
+    "only": "desk",
+    "summary": [
+      {
+        "entered": 10800,
+        "rank7": 3688,
+        "sole": 2391,
+        "burn": 39988,
+        "blank": 112,
+        "rank6": 4557,
+        "rank3": 600,
+        "pieces": 32400,
+        "cover": 4551,
+        "reports": 16344,
+        "bye": 3548,
+        "sent": 607,
+        "received": 616,
+        "survive": 7155,
+        "partner": 3719,
+        "direct": 1768,
+        "semi": 3537,
+        "rank5": 980,
+        "final": 1761,
+        "winner": 894,
+        "rank2": 344,
+        "rank4": 606,
+        "saved2": 24,
+        "lost2": 30,
+        "lost6": 4,
+        "saved4": 79,
+        "rank1": 25,
+        "lost4": 20,
+        "saved6": 28
+      },
+      {
+        "entered": 10800,
+        "rank7": 3688,
+        "sole": 2391,
+        "burn": 39988,
+        "blank": 112,
+        "rank5": 980,
+        "rank3": 600,
+        "rank6": 4557,
+        "pieces": 32400,
+        "cover": 6641,
+        "reports": 15948,
+        "bye": 3652,
+        "survive": 7245,
+        "partner": 3271,
+        "direct": 1832,
+        "sent": 899,
+        "semi": 3663,
+        "final": 1839,
+        "winner": 906,
+        "received": 890,
+        "rank4": 606,
+        "saved4": 124,
+        "rank2": 344,
+        "saved2": 23,
+        "rank1": 25,
+        "saved6": 56,
+        "lost4": 14,
+        "lost2": 17
+      }
+    ],
+    "intervals": {
+      "pieces": [
+        0,
+        0,
+        0
+      ],
+      "bye": [
+        0.0096296,
+        0.0038077,
+        0.0154516
+      ],
+      "survive": [
+        0.0083333,
+        0.0009731,
+        0.0156936
+      ],
+      "direct": [
+        0.0059259,
+        -0.0025044,
+        0.0143562
+      ],
+      "semi": [
+        0.0116667,
+        0.0016774,
+        0.0216559
+      ],
+      "final": [
+        0.0072222,
+        -0.0018881,
+        0.0163326
+      ],
+      "winner": [
+        0.0011111,
+        -0.0059679,
+        0.0081901
+      ]
+    },
+    "tables": 60381,
+    "moves": 901170,
+    "cpuUs": 146305368,
+    "sha256": "74a0bf6f88f278766f280e6045ed414b14cc316eab0c1ec153ff678ab88371d6"
+  },
+  "visitor-full": {
+    "seed": 903001,
+    "count": 1050,
+    "mode": "visitor",
+    "only": "full",
+    "summary": [
+      {
+        "entered": 1050,
+        "rank5": 1050,
+        "sole": 486,
+        "burn": 3756,
+        "blank": 15,
+        "pieces": 4193,
+        "eligible2": 1050,
+        "invited2": 300,
+        "cover": 855,
+        "sent": 121,
+        "eligible3": 1050,
+        "invited3": 277,
+        "reports": 1736,
+        "choice3": 182,
+        "bye": 456,
+        "survive": 754,
+        "eligible4": 754,
+        "invited4": 199,
+        "eligible5": 754,
+        "invited5": 278,
+        "semi": 393,
+        "partner": 199,
+        "choice2": 203,
+        "choice5": 196,
+        "direct": 226,
+        "final": 202,
+        "lost4": 9,
+        "received": 112,
+        "choice4": 143,
+        "lost2": 5,
+        "winner": 88,
+        "saved2": 5,
+        "saved4": 14,
+        "saved6": 3
+      },
+      {
+        "entered": 1050,
+        "rank5": 1050,
+        "sole": 227,
+        "burn": 4094,
+        "blank": 12,
+        "pieces": 2608,
+        "eligible2": 1050,
+        "invited2": 134,
+        "eligible3": 1050,
+        "invited3": 248,
+        "reports": 1614,
+        "survive": 660,
+        "eligible4": 660,
+        "invited4": 237,
+        "partner": 237,
+        "eligible5": 660,
+        "invited5": 240,
+        "cover": 622,
+        "sent": 92,
+        "bye": 323,
+        "semi": 318,
+        "final": 141,
+        "choice4": 130,
+        "choice2": 82,
+        "choice5": 70,
+        "direct": 139,
+        "winner": 73,
+        "choice3": 99,
+        "received": 81,
+        "lost6": 4,
+        "saved6": 5,
+        "saved4": 5,
+        "lost4": 9,
+        "lost2": 3,
+        "saved2": 1
+      }
+    ],
+    "intervals": {
+      "pieces": [
+        -1.5095238,
+        -1.7061448,
+        -1.3129028
+      ],
+      "bye": [
+        -0.1266667,
+        -0.1582584,
+        -0.095075
+      ],
+      "survive": [
+        -0.0895238,
+        -0.1239388,
+        -0.0551088
+      ],
+      "direct": [
+        -0.0828571,
+        -0.1117766,
+        -0.0539377
+      ],
+      "semi": [
+        -0.0714286,
+        -0.1071396,
+        -0.0357176
+      ],
+      "final": [
+        -0.0580952,
+        -0.0877098,
+        -0.0284807
+      ],
+      "winner": [
+        -0.0142857,
+        -0.0359675,
+        0.0073961
+      ]
+    },
+    "tables": 70401,
+    "moves": 1050907,
+    "cpuUs": 125142244,
+    "sha256": "c616a007671d2fe82f87636ced3dc9cba8d8d7d5a164ab006345fe2b72b18867"
+  },
+  "initiative": {
+    "seed": 1400001,
+    "count": 1500,
+    "mode": "initiative",
+    "only": "full",
+    "summary": [
+      {
+        "entered": 1500,
+        "rank7": 515,
+        "sole": 328,
+        "burn": 5626,
+        "blank": 15,
+        "pieces": 4620,
+        "eligible2": 1500,
+        "invited2": 233,
+        "eligible3": 1500,
+        "invited3": 431,
+        "survive": 975,
+        "eligible4": 975,
+        "invited4": 382,
+        "eligible5": 975,
+        "invited5": 371,
+        "choice5": 128,
+        "rank6": 655,
+        "direct": 238,
+        "semi": 476,
+        "rank5": 132,
+        "choice3": 195,
+        "bye": 507,
+        "final": 255,
+        "winner": 135,
+        "choice2": 124,
+        "rank3": 87,
+        "choice4": 188,
+        "rank2": 33,
+        "rank4": 76,
+        "rank1": 2
+      },
+      {
+        "entered": 1500,
+        "rank7": 515,
+        "sole": 328,
+        "burn": 5626,
+        "blank": 15,
+        "pieces": 4620,
+        "eligible2": 1500,
+        "invited2": 233,
+        "eligible3": 1500,
+        "invited3": 420,
+        "survive": 978,
+        "eligible4": 978,
+        "invited4": 382,
+        "unavailable": 2393,
+        "eligible5": 978,
+        "invited5": 347,
+        "choice5": 111,
+        "rank6": 655,
+        "accepted": 751,
+        "cover": 750,
+        "direct": 234,
+        "semi": 480,
+        "rank5": 132,
+        "choice3": 193,
+        "bye": 519,
+        "final": 235,
+        "winner": 126,
+        "choice2": 124,
+        "rank3": 87,
+        "choice4": 191,
+        "partner": 172,
+        "sent": 97,
+        "rank2": 33,
+        "received": 90,
+        "initiated": 171,
+        "rank4": 76,
+        "saved2": 4,
+        "saved4": 14,
+        "rank1": 2,
+        "lost2": 1,
+        "saved6": 3,
+        "lost4": 3
+      }
+    ],
+    "intervals": {
+      "pieces": [
+        0,
+        0,
+        0
+      ],
+      "bye": [
+        0.008,
+        0.0010953,
+        0.0149047
+      ],
+      "survive": [
+        0.002,
+        -0.0050382,
+        0.0090382
+      ],
+      "direct": [
+        -0.0026667,
+        -0.0129579,
+        0.0076246
+      ],
+      "semi": [
+        0.0026667,
+        -0.0109165,
+        0.0162498
+      ],
+      "final": [
+        -0.0133333,
+        -0.0262554,
+        -0.0004113
+      ],
+      "winner": [
+        -0.006,
+        -0.0158637,
+        0.0038637
+      ]
+    },
+    "tables": 100621,
+    "moves": 1501714,
+    "cpuUs": 188439091,
+    "sha256": "6dbb94a92ca3f05969a2a11f6e13dfa12e59ef634a775647c1ef7870853945a6",
+    "guestExamples": {
+      "guestLoss": 1400096,
+      "guestWin": 1400146,
+      "guestBye": 1400281,
+      "guestTeam": 1400660
+    }
+  },
+  "new-mixed-full": {
+    "seed": 817001,
+    "count": 2400,
+    "mode": "mixed",
+    "only": "full",
+    "summary": [
+      {
+        "entered": 28800,
+        "rank7": 9709,
+        "sole": 5196,
+        "burn": 106052,
+        "blank": 310,
+        "rank4": 1689,
+        "rank5": 2663,
+        "pieces": 81756,
+        "cover": 11529,
+        "reports": 43452,
+        "bye": 9049,
+        "survive": 18842,
+        "partner": 9755,
+        "rank6": 12235,
+        "semi": 8941,
+        "direct": 4243,
+        "sent": 1499,
+        "lost2": 59,
+        "final": 4407,
+        "received": 1547,
+        "winner": 2216,
+        "rank2": 934,
+        "rank3": 1462,
+        "rank1": 108,
+        "lost4": 56,
+        "saved4": 176,
+        "saved6": 61,
+        "saved2": 45,
+        "lost6": 13
+      },
+      {
+        "entered": 28800,
+        "rank3": 3641,
+        "sole": 7452,
+        "burn": 106052,
+        "blank": 310,
+        "rank6": 5681,
+        "rank4": 4020,
+        "rank5": 4310,
+        "pieces": 91044,
+        "cover": 18685,
+        "reports": 42466,
+        "bye": 10151,
+        "survive": 19558,
+        "partner": 8929,
+        "direct": 5357,
+        "semi": 10259,
+        "final": 5193,
+        "winner": 2584,
+        "rank7": 8576,
+        "rank2": 2437,
+        "received": 2502,
+        "saved2": 96,
+        "sent": 2550,
+        "rank1": 135,
+        "saved6": 123,
+        "lost2": 34,
+        "saved4": 315,
+        "lost4": 37,
+        "lost6": 4
+      }
+    ],
+    "intervals": {
+      "pieces": [
+        0.3225,
+        0.2817109,
+        0.3632891
+      ],
+      "bye": [
+        0.0382639,
+        0.0321566,
+        0.0443712
+      ],
+      "survive": [
+        0.0248611,
+        0.0177082,
+        0.0320141
+      ],
+      "direct": [
+        0.0386806,
+        0.0330579,
+        0.0443032
+      ],
+      "semi": [
+        0.0457639,
+        0.0386898,
+        0.052838
+      ],
+      "final": [
+        0.0272917,
+        0.0213222,
+        0.0332611
+      ],
+      "winner": [
+        0.0127778,
+        0.0083498,
+        0.0172058
+      ]
+    },
+    "tables": 160849,
+    "moves": 2401196,
+    "cpuUs": 292207195,
+    "sha256": "4b45dbfff1f18d9f2f47abd99850a561796f615d852dc26e408d125e227e35db",
+    "partnerships": [
+      {
+        "cover": 5610,
+        "across": 6282,
+        "partner": 4201,
+        "repeated": 894
+      },
+      {
+        "cover": 9497,
+        "repeated": 927,
+        "across": 7944,
+        "partner": 5141
+      }
+    ],
+    "championsByEdition": {
+      "1": [
+        690,
+        910
+      ],
+      "2": [
+        764,
+        836
+      ],
+      "3": [
+        762,
+        838
+      ]
+    }
+  },
+  "probes": {
+    "seed": 1288001,
+    "count": 1600,
+    "crown": {
+      "field": [
+        {
+          "wins": 377,
+          "draws": 201,
+          "pieces": 4915,
+          "burn": 5846,
+          "blank": 15,
+          "decisions": 44800,
+          "cpuUs": 1407719
+        },
+        {
+          "wins": 375,
+          "draws": 173,
+          "pieces": 4854,
+          "burn": 6140,
+          "blank": 18,
+          "decisions": 44800,
+          "cpuUs": 1245955
+        }
+      ],
+      "sorted": [
+        {
+          "wins": 757,
+          "draws": 260,
+          "pieces": 6489,
+          "burn": 5689,
+          "blank": 18,
+          "decisions": 44800,
+          "cpuUs": 1275243
+        },
+        {
+          "wins": 356,
+          "draws": 222,
+          "pieces": 3946,
+          "burn": 6150,
+          "blank": 25,
+          "decisions": 44800,
+          "cpuUs": 631839
+        }
+      ],
+      "rush": [
+        {
+          "wins": 191,
+          "draws": 167,
+          "pieces": 4274,
+          "burn": 5948,
+          "blank": 18,
+          "decisions": 44800,
+          "cpuUs": 714530
+        },
+        {
+          "wins": 258,
+          "draws": 183,
+          "pieces": 4957,
+          "burn": 6474,
+          "blank": 35,
+          "decisions": 44800,
+          "cpuUs": 583628
+        }
+      ],
+      "random": [
+        {
+          "wins": 194,
+          "draws": 156,
+          "pieces": 3452,
+          "burn": 4920,
+          "blank": 7,
+          "decisions": 44800,
+          "cpuUs": 601795
+        },
+        {
+          "wins": 136,
+          "draws": 186,
+          "pieces": 3311,
+          "burn": 5249,
+          "blank": 10,
+          "decisions": 44800,
+          "cpuUs": 586581
+        }
+      ],
+      "expert": [
+        {
+          "wins": 377,
+          "draws": 201,
+          "pieces": 4915,
+          "burn": 5846,
+          "blank": 15,
+          "decisions": 44800,
+          "cpuUs": 815793
+        },
+        {
+          "wins": 336,
+          "draws": 191,
+          "pieces": 4954,
+          "burn": 6053,
+          "blank": 22,
+          "decisions": 44800,
+          "cpuUs": 674865
+        }
+      ],
+      "house": [
+        {
+          "wins": 408,
+          "draws": 194,
+          "pieces": 5049,
+          "burn": 5666,
+          "blank": 11,
+          "decisions": 44800,
+          "cpuUs": 859870
+        },
+        {
+          "wins": 322,
+          "draws": 174,
+          "pieces": 4807,
+          "burn": 5945,
+          "blank": 15,
+          "decisions": 44800,
+          "cpuUs": 884591
+        }
+      ]
+    },
+    "small": {
+      "expert": [
+        {
+          "wins": 417,
+          "draws": 787,
+          "decisions": 19200,
+          "cpuUs": 323195
+        },
+        {
+          "wins": 274,
+          "draws": 720,
+          "decisions": 19200,
+          "cpuUs": 309017
+        }
+      ],
+      "house": [
+        {
+          "wins": 119,
+          "draws": 482,
+          "decisions": 19200,
+          "cpuUs": 292830
+        },
+        {
+          "wins": 270,
+          "draws": 778,
+          "decisions": 19200,
+          "cpuUs": 271218
+        }
+      ],
+      "+-": [
+        {
+          "wins": 979,
+          "draws": 457,
+          "decisions": 19200,
+          "cpuUs": 283716
+        },
+        {
+          "wins": 270,
+          "draws": 708,
+          "decisions": 19200,
+          "cpuUs": 265882
+        }
+      ],
+      "-+": [
+        {
+          "wins": 125,
+          "draws": 489,
+          "decisions": 19200,
+          "cpuUs": 269749
+        },
+        {
+          "wins": 252,
+          "draws": 768,
+          "decisions": 19200,
+          "cpuUs": 274340
+        }
+      ],
+      "++": [
+        {
+          "wins": 359,
+          "draws": 799,
+          "decisions": 19200,
+          "cpuUs": 284724
+        },
+        {
+          "wins": 406,
+          "draws": 682,
+          "decisions": 19200,
+          "cpuUs": 242875
+        }
+      ],
+      "--": [
+        {
+          "wins": 389,
+          "draws": 854,
+          "decisions": 19200,
+          "cpuUs": 274730
+        },
+        {
+          "wins": 191,
+          "draws": 665,
+          "decisions": 19200,
+          "cpuUs": 268897
+        }
+      ]
+    }
+  },
+  "search": {
+    "seed": 1600001,
+    "count": 1200,
+    "crown": {
+      "1234567": [
+        {
+          "wins": 567,
+          "draws": 216,
+          "pieces": 4893,
+          "burn": 4330,
+          "blank": 13,
+          "decisions": 33600,
+          "cpuUs": 571925
+        },
+        {
+          "wins": 247,
+          "draws": 175,
+          "pieces": 2871,
+          "burn": 4638,
+          "blank": 16,
+          "decisions": 33600,
+          "cpuUs": 495774
+        }
+      ],
+      "1256347": [
+        {
+          "wins": 707,
+          "draws": 103,
+          "pieces": 5557,
+          "burn": 4460,
+          "blank": 5,
+          "decisions": 33600,
+          "cpuUs": 583267
+        },
+        {
+          "wins": 247,
+          "draws": 115,
+          "pieces": 3356,
+          "burn": 4787,
+          "blank": 6,
+          "decisions": 33600,
+          "cpuUs": 481975
+        }
+      ],
+      "2156473": [
+        {
+          "wins": 237,
+          "draws": 96,
+          "pieces": 4043,
+          "burn": 4324,
+          "blank": 5,
+          "decisions": 33600,
+          "cpuUs": 617584
+        },
+        {
+          "wins": 441,
+          "draws": 95,
+          "pieces": 4592,
+          "burn": 4616,
+          "blank": 7,
+          "decisions": 33600,
+          "cpuUs": 487685
+        }
+      ]
+    },
+    "small": {},
+    "train": 507001,
+    "search": [
+      [
+        {
+          "plan": "1326457",
+          "pieces": 223,
+          "wins": 31
+        },
+        {
+          "plan": "2154367",
+          "pieces": 195,
+          "wins": 23
+        },
+        {
+          "plan": "1426357",
+          "pieces": 200,
+          "wins": 23
+        },
+        {
+          "plan": "1256437",
+          "pieces": 199,
+          "wins": 23
+        },
+        {
+          "plan": "1256437",
+          "pieces": 241,
+          "wins": 29
+        },
+        {
+          "plan": "1256437",
+          "pieces": 217,
+          "wins": 26
+        },
+        {
+          "plan": "1246357",
+          "pieces": 230,
+          "wins": 31
+        },
+        {
+          "plan": "1246357",
+          "pieces": 221,
+          "wins": 28
+        },
+        {
+          "plan": "1256347",
+          "pieces": 869,
+          "wins": 109
+        }
+      ],
+      [
+        {
+          "plan": "5163274",
+          "pieces": 170,
+          "wins": 11
+        },
+        {
+          "plan": "3165274",
+          "pieces": 184,
+          "wins": 16
+        },
+        {
+          "plan": "2163574",
+          "pieces": 188,
+          "wins": 18
+        },
+        {
+          "plan": "2165473",
+          "pieces": 174,
+          "wins": 13
+        },
+        {
+          "plan": "2165473",
+          "pieces": 193,
+          "wins": 18
+        },
+        {
+          "plan": "2156473",
+          "pieces": 178,
+          "wins": 14
+        },
+        {
+          "plan": "2136574",
+          "pieces": 202,
+          "wins": 22
+        },
+        {
+          "plan": "3156472",
+          "pieces": 184,
+          "wins": 11
+        },
+        {
+          "plan": "2156473",
+          "pieces": 768,
+          "wins": 68
+        }
+      ]
+    ]
+  },
+  "partnerAudit": {
+    "seed": 1980001,
+    "count": 144,
+    "invitations": [
+      {
+        "asked": 874,
+        "leader": 728,
+        "previous": 107,
+        "signed": 264
+      },
+      {
+        "asked": 984,
+        "leader": 45,
+        "previous": 49,
+        "signed": 292
+      }
+    ],
+    "hash": "1fa15273439eada169bd3b9ce7b400df250e5e0e869a07255f64eb6c6e9409a5"
+  },
+  "bookDigests": {
+    "817412": "4d8bd5ab4b9677975fdc3dbc542144d4061b17c12e60707031a2846da5cc7b49",
+    "817015": "69c839b79cb17d5d5502db6799dffb53273d20a6632cf8600361d49340bffc45",
+    "1400146-0": "cb58874339466075a42c35bfc4cbceff73fd138fdfa6a28652b300f076dbb832",
+    "1400146-1": "ce7b975911b184449d32b7cc66fd88bf0f04f30f8f755d3a15b1b4e49c775f48"
+  }
+}

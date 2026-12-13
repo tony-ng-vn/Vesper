@@ -493,6 +493,19 @@ body:not(.still):has(#modal .regalia:not(.from-chair)) #view {
 .royal-scores.many span:after {
   display: none;
 }
+.royal-scores.many .last-card {
+  margin-left: auto;
+  flex: none;
+  min-width: 1.08em;
+  background: linear-gradient(120deg, #fff4db, #eac68c);
+  border-radius: 2px;
+  color: #322415;
+  text-shadow: none;
+  font: 600 clamp(12px, 2.1cqh, 19px)/1.2 VesperSerif, serif;
+}
+.royal-scores.many .last-card:empty {
+  visibility: hidden;
+}
 @media (max-aspect-ratio: 5/4) {
   #modal .regalia {
     width: 96vw;
@@ -925,6 +938,27 @@ body:not(.still):has(#modal .regalia:not(.from-chair)) #view {
 }
 .score-question div:last-child {
   padding-bottom: 13px;
+}
+.roll-sheet table {
+  width: 100%;
+  margin: 0 0 12px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  text-align: center;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.roll-sheet caption {
+  padding-bottom: 10px;
+  text-align: left;
+}
+.roll-sheet :is(td, th) {
+  padding: 7px 1px;
+  border-top: 1px solid #edc58040;
+}
+.roll-sheet :is(th, b) {
+  color: #ffe0a8;
+  font-weight: 600;
 }
 .record-board {
   position: relative;
@@ -2881,6 +2915,32 @@ body:not(.still):has(#modal .regalia:not(.from-chair)) #view {
     0 5px 8px #12060196,
     inset 0 1px #ffdbc455;
 }
+.inlaid[data-game='formula'] .formula-private {
+  font-size: 14px;
+  color: #f4d6a8;
+}
+#modal .inlaid[data-game='formula'] .operators .move.bank {
+  min-height: 44px;
+}
+#modal .inlaid[data-game='formula'] .hand.formula-offers .move {
+  display: inline-flex;
+  gap: 4px;
+  padding: 5px 7px;
+  border-radius: 10px;
+  min-height: 52px;
+}
+.inlaid[data-game='formula'] .formula-offers .move span {
+  display: grid;
+  place-items: center;
+  width: clamp(30px, min(11vw, 6.5dvh), 58px);
+  aspect-ratio: 0.76;
+  background: #f8e3bd url(/materials/ivory-card.webp) 39.158788% 43% / 104.125% 104% no-repeat;
+  color: #3c1b0d;
+  border-radius: 6%;
+  text-shadow: none;
+  box-shadow: 0 2px #8b673e;
+  font: 600 clamp(22px, min(6vw, 4dvh), 34px)/1 VesperSerif, serif;
+}
 .inlaid[data-game='formula'] .hand.digits .move {
   min-width: 0;
   display: grid;
@@ -3122,6 +3182,14 @@ body:not(.still):has(#modal .regalia:not(.from-chair)) #view {
     0 5px #4d331b,
     0 7px 4px #3b1d0aad;
 }
+.inlaid .grid.lineGame .cell.guarded {
+  background: #1f514f;
+  box-shadow: inset 0 0 0 2px #173531;
+}
+.inlaid .grid.lineGame .cell.guarded .stone {
+  outline: 2px solid #ffe1a3;
+  outline-offset: 2px;
+}
 .inlaid .grid.lineGame .cell[data-height='3'] .stone {
   transform: translateY(-7%);
   box-shadow:
@@ -3247,6 +3315,131 @@ body:not(.still):has(#modal .regalia:not(.from-chair)) #view {
     background: #fff8ce;
     box-shadow: inset 0 0 0 2px #a5510f;
   }
+}
+/* Paired dice share one course. Colours stay relative to the viewer. */
+#modal .inlaid[data-game='cube'] .felt .hint.bearings {
+  display: grid;
+  grid-template-columns: auto repeat(3, auto);
+  align-items: center;
+  justify-content: center;
+  gap: 2px clamp(12px, 4.5vw, 30px);
+  font: 500 clamp(13px, 2.2dvh, 19px)/1.14 VesperUI, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #fff5d7;
+}
+.bearings .bearing-label {
+  color: #dfc291;
+  font-size: .88em;
+}
+.bearings :is(.your-die, .other-die) {
+  display: flex;
+  align-items: center;
+  gap: .45em;
+}
+.bearings :is(.your-die, .other-die)::before {
+  content: '';
+  width: .8em;
+  aspect-ratio: 1;
+  border-radius: 22%;
+  background: #f2ddab;
+  border: 1px solid #e2bf85;
+}
+.bearings .other-die::before {
+  background: #13202a;
+}
+.inlaid .grid.passage .cell.course-dice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4%;
+  overflow: visible;
+}
+.inlaid .grid.passage .cell.together .pip-die {
+  width: 43%;
+}
+.inlaid .grid.passage .dark-die {
+  background: radial-gradient(ellipse at 30% 0, #475463, #192633 72%, #0b1119);
+  border: 1px solid #0c1823;
+  box-shadow: inset 0 1px #7f8f9f, 0 2px #060b10, 0 5px 6px #1509038c;
+}
+.inlaid .grid.passage .dark-die .diceFace i {
+  background: #fff0cc;
+  box-shadow: inset 0 1px 1px #a78a65, 0 1px #121a27;
+}
+#modal .inlaid[data-game='cube'] .felt .grid.passage .cell.double:not(.course-dice, .destination) {
+  background:
+    radial-gradient(circle, #fff4c3, #ecb647 43%, #b8761e 45%, #ffe098 49%, transparent 51%),
+    #9b5b1c2b;
+  color: #482209;
+  font-size: min(calc(var(--sz) * .33), 23px);
+}
+.inlaid .grid.passage .cell[data-direction].double.destination {
+  background: linear-gradient(145deg,#ffeda7,#ffc249 63%,#df8f1a);
+  box-shadow: inset 0 0 0 2px #ffe698, inset 0 -3px 5px #9d4b0d, 0 1px #8e540d;
+}
+.inlaid .grid.passage .cell.double.destination::after {
+  content: '×2';
+  position: absolute;
+  top: 4%;
+  right: 5%;
+  font: 700 clamp(11px, calc(var(--sz) * .22), 17px)/1 VesperUI, sans-serif;
+  color: #542503;
+}
+.inlaid .grid.passage .cell.meeting::before {
+  content: attr(data-direction);
+  color: #482700;
+  font-family: Georgia, serif;
+  line-height: 1;
+}
+.inlaid .grid.passage .meeting-dot {
+  position: absolute;
+  bottom: 8%;
+  left: 8%;
+  width: 15%;
+  aspect-ratio: 1;
+  background: #1a2330;
+  border-radius: 50%;
+}
+@media (max-height: 545px) and (min-aspect-ratio: 7/5), (max-height: 545px) and (min-width: 470px) and (min-aspect-ratio: 6/5) {
+  #modal .inlaid[data-game='cube'].board-layout .felt .hint.bearings {
+    gap: 6px 5%;
+    font-size: clamp(12px, 2.4vw, 18px);
+    grid-template-columns: auto repeat(3, minmax(0,1fr));
+    top: 59%;
+  }
+  #modal .inlaid[data-game='cube'] .felt .score:not(.group) .rival strong {
+    white-space: nowrap;
+    padding: 0;
+    font-size: clamp(13px, 4dvh, 17px);
+  }
+  .bearings .bearing-label[data-short] {
+    font-size: 0;
+  }
+  .bearings .bearing-label[data-short]::before {
+    content: attr(data-short);
+    font-size: clamp(11px, 2.2vw, 16px);
+  }
+}
+@media (max-width: 345px) and (min-height: 556px) {
+  #modal .inlaid.board-layout[data-game='cube'] .felt .grid.passage {
+    --sz: 44px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #modal .course-dice .roll-east {
+    animation: roll-east .26s ease-out;
+  }
+  #modal .course-dice .roll-south {
+    animation: roll-south .26s ease-out;
+  }
+}
+@keyframes roll-east {
+  from { transform: translateX(calc(-1 * var(--sz))) rotate(-82deg) }
+  50% { transform: translate(-45%, -19%) rotate(-38deg) }
+}
+@keyframes roll-south {
+  from { transform: translateY(calc(-1 * var(--sz))) rotateX(82deg) }
+  50% { transform: translateY(-50%) rotateX(36deg) }
 }
 .inlaid .grid.starmap:not(.lights) {
   background:

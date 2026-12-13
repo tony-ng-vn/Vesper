@@ -93,7 +93,11 @@ for (const level of ['relaxed', 'house', 'expert'])
           )
         }
         assert.ok(s.over, id)
-        if (id === 'cube' && level === 'expert') assert.equal(s.score[0], s.score[1])
+        if (id === 'cube') {
+          assert.deepEqual(s.course.at, [24, 24])
+          assert.equal(s.round, 8)
+          assert.equal(m.record.events.length, 16)
+        }
         if (solved.has(id)) assert.equal(s.winner, 0, id)
         const row = completeRecord('example', m, players)
         const data = [...decisions(row)]

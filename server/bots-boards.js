@@ -1,3 +1,6 @@
+import { courseMoves, rollHouseDepth, rollPlan } from '../public/rolling.js'
+import { highGround } from './bots-height.js'
+import { perimeter as pits, harvestAgain, harvestTurn } from '../public/granary.js'
 import { ledgerMoves } from '../public/ledger.js'
 import { fenceMoves } from '../public/fence.js'
 import { fiveThreats, pathPairing } from '../public/deduction.js'
@@ -45,7 +48,7 @@ function line(v, { prior, expert, relaxed, casual }) {
     plan = structure(n),
     { rows, goal, middle } = plan,
     stack = v.id === 'stack'
-  if (stack && expert) return highGround(v, plan)
+  if (stack && !relaxed) return highGround(v, plan, expert ? 6 : 3, expert ? 2 : 0)
   const b = tiles(v).map((x) => (x ? stones.indexOf(x[0]) : -1))
   if (v.id === 'blind') {
     // The decorative sigil is not an ownership marker. Only use observed
@@ -117,79 +120,6 @@ function line(v, { prior, expert, relaxed, casual }) {
     },
     expert ? 0.95 : 2.6,
   )
-}
-// A cover at height three locks a cell permanently. An empty fourth
-// space and a coverable enemy stone are both immediate winning moves.
-// Search four plies with a bounded beam, ordered by the lines affected.
-const stackStrength = Int32Array.from(range(625), (n) => {
-  const a = n % 5,
-    b = Math.floor(n / 5) % 5,
-    x = Math.floor(n / 25) % 5,
-    y = Math.floor(n / 125)
-  const reward = [0, 3, 32, 250, 1e7]
-  return (y ? 0 : reward[a] + x * 13) - (x ? 0 : reward[b] + y * 13)
-})
-function highGround(v, { slots, rows: unique, lines: byCell }) {
-  const tops = v.cells.map((c) => (c.text ? stones.indexOf(c.text[0]) : -1))
-  const height = v.cells.map((c) => +c.text[1] || 0),
-    own = v.seat
-  const weights = (seat, h) => (seat === -1 ? 0 : seat === own ? (h === 3 ? 26 : 1) : h === 3 ? 130 : 5)
-  const counts = unique.map((row) => sum(row.map((j) => weights(tops[j], height[j]))))
-  // Encode visible counts and locked counts separately as four base-five digits.
-  function update(k, delta) {
-    const rows = byCell[k]
-    for (let j = 0; j < rows.length; j++) counts[rows[j]] += delta
-  }
-  function order(k, delta) {
-    let gain = 0
-    const rows = byCell[k]
-    for (let j = 0; j < rows.length; j++) {
-      const q = counts[rows[j]]
-      gain += stackStrength[q + delta] - stackStrength[q]
-    }
-    return gain
-  }
-  function search(side, depth, value, low, high) {
-    const maximizing = side === own,
-      sign = maximizing ? 1 : -1
-    const moves = []
-    let best = -Infinity,
-      action
-    for (const k of slots)
-      if (tops[k] !== side && height[k] < 3) {
-        const delta = weights(side, height[k] + 1) - weights(tops[k], height[k])
-        const gain = sign * order(k, delta)
-        if (gain > 1e6) return depth === 4 ? k : sign * (1e7 + depth)
-        if (depth === 1) best = Math.max(best, gain)
-        else moves.push([k, gain, delta])
-      }
-    if (depth === 1) return best === -Infinity ? 0 : value + sign * best
-    if (!moves.length) return 0
-    moves.sort((a, b) => b[1] - a[1])
-    let tied = 0
-    for (let j = 0; j < Math.min(moves.length, depth === 4 ? 8 : 4); j++) {
-      const [k, gain, delta] = moves[j],
-        old = tops[k]
-      update(k, delta)
-      tops[k] = side
-      height[k]++
-      const outcome = sign * search(1 - side, depth - 1, value + sign * gain, low, high)
-      update(k, -delta)
-      height[k]--
-      tops[k] = old
-      if (outcome > best) {
-        best = outcome
-        action = k
-        tied = 1
-      } else if (depth === 4 && outcome === best && Math.random() * ++tied < 1) action = k
-      if (maximizing) low = Math.max(low, best)
-      else high = Math.min(high, -best)
-      if (high < low) break
-    }
-    return depth === 4 ? action : sign * best
-  }
-  const base = sum(counts.map((q) => stackStrength[q]))
-  return search(own, 4, base, -Infinity, Infinity)
 }
 function territory(v, { prior, expert }) {
   const n = v.cols,
@@ -365,33 +295,42 @@ function ledger(v, { expert }) {
     expert ? 0 : 0.55,
   )
 }
-const pits = [0, 1, 2, 3, 7, 11, 15, 14, 13, 12, 8, 4]
 function sow(v, { expert }) {
   const b = pits.map((k) => +v.cells[k].text)
-  function turn(board, k, depth, alpha, beta) {
-    let seeds = board[k]
-    // Only the landing pit contributes at the leaf. Account for a complete
-    // lap landing back in the newly emptied pit, without copying the board.
-    if (depth === 1) {
-      const last = (k + seeds) % 12
-      return (last === k ? 0 : board[last]) + Math.ceil(seeds / 12)
-    }
-    const next = board.slice()
-    next[k] = 0
-    while (seeds--) next[(k = (k + 1) % 12)]++
-    const score = next[k]
-    next[k] = 0
-    let response = -Infinity
+  const turn = harvestTurn(v.round, v.harvestPick)
+  const depth = Math.min(13 - turn, expert ? 5 : 3)
+  const lead = v.score[v.seat] - v.score[1 - v.seat]
+  function search(k, ply, left, margin, alpha, beta) {
+    const seeds = b[k]
+    const last = (k + seeds) % 12
+    const gain = (last === k ? 0 : b[last]) + Math.ceil(seeds / 12)
+    if (left <= 1) return gain
+    b[k] = 0
+    for (let t = 1; t <= seeds; t++) b[(k + t) % 12]++
+    b[last] = 0
+    // Finishing a round behind or level keeps the turn. Translate a
+    // score window without reversing it if the same player picks twice.
+    const same = v.harvestPick && harvestAgain(Math.ceil(ply / 2), ply % 2 ? 1 : 2, margin + gain)
+    let low = same ? alpha - gain : gain - beta
+    const high = same ? beta - gain : gain - alpha
+    const nextLead = same ? margin + gain : -margin - gain
+    let reply = -Infinity
     for (let j = 0; j < 12; j++)
-      if (next[j]) {
-        response = Math.max(response, turn(next, j, depth - 1, score - beta, score - alpha))
-        if (score - response <= alpha) break
-        beta = Math.min(beta, score - response)
+      if (b[j]) {
+        reply = Math.max(reply, search(j, ply + 1, left - 1, nextLead, low, high))
+        if (reply >= high) break
+        low = Math.max(low, reply)
       }
-    return response === -Infinity ? score : score - response
+    b[last] = gain
+    for (let t = 1; t <= seeds; t++) b[(k + t) % 12]--
+    b[k] = seeds
+    return reply === -Infinity ? gain : gain + (same ? reply : -reply)
   }
-  const depth = Math.min(13 - v.round, expert ? 5 : 3)
-  return best(ids(v), (k) => turn(b, pits.indexOf(k), depth, -Infinity, Infinity), expert ? 0 : 0.7)
+  return best(
+    ids(v),
+    (k) => search(pits.indexOf(k), turn, depth, lead, -Infinity, Infinity),
+    expert ? 0 : 0.7,
+  )
 }
 
 function fence(v, { expert }) {
@@ -400,7 +339,16 @@ function fence(v, { expert }) {
 }
 
 const cubeMemo = new Map()
-function cube(v) {
+function cube(v, { expert, relaxed }) {
+  if (v.course) {
+    if (relaxed) {
+      const moves = courseMoves(v.course)
+      return best(moves, (m) => m.top * (v.course.gold.includes(m.at) ? 2 : 1)).at
+    }
+    const margin = v.score[v.seat] - v.score[1 - v.seat]
+    const { p, rows } = rollPlan(v.course, margin, expert ? 8 : rollHouseDepth)
+    return Math.random() < p ? rows[0] : rows[1]
+  }
   const pos = v.cells.findIndex((c) => c.lit)
   function advance(k, [u, n, e], j) {
     const faces = j === k + 1 ? [7 - e, n, u] : [n, 7 - u, e]
@@ -557,7 +505,7 @@ export function board(v, ctx) {
     case 'sow':
       return sow(v, ctx)
     case 'cube':
-      return cube(v)
+      return cube(v, ctx)
     case 'fence':
       return fence(v, ctx)
     case 'path':

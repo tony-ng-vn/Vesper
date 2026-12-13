@@ -2,6 +2,7 @@ import { signal, lesson } from './patterns.js'
 import { crownWinner, leader } from './scoring.js'
 import { crownPair } from './crown-pair.js'
 import { scoreQuestion } from './ruling.js'
+import { rollComparison } from './rolling-review.js'
 // The no-database preview keeps only the current guest's filtered reviews.
 // A normal house always reads its authoritative archive via the server.
 const pageSize = 15
@@ -108,6 +109,8 @@ const result = (r) => (r.winner < 0 ? 'Draw' : r.winner === (r.coop ? 0 : r.seat
 // groups and never reorder a record used by export, swaps or coaching.
 export function scores(r, score) {
   if (!Array.isArray(score) || !score.length) return '—'
+  if (r.game === 'constellation')
+    return score.length === 2 ? 'Suns ' + score[0] + ' · Moons ' + score[1] : '—'
   if (r.mode === 'solo' || r.coop) return score[0]
   if (score.length === 2 && r.seat === 1) return score[1] + ' – ' + score[0]
   return score.join(' – ')
@@ -185,8 +188,10 @@ function finalPairLesson(record, event) {
   const lead = `Seal ${a.rank} first`
   if (a.wins === ways)
     return `${lead} to lock in first place outright. Starting with ${b.rank} lets a rival catch you.`
-  if (a.top === ways && b.top < ways && record.mode === 'season' && before.score.length > 2)
-    return `${lead} to secure the two-piece bonus, even on a shared lead. Starting with ${b.rank} puts it at risk.`
+  // Survival and The Twelve pay a shared lead differently. Older records
+  // identify both as season play, so explain the rank that is certain.
+  if (a.top === ways && b.top < ways && before.score.length > 2)
+    return `${lead} to guarantee at least a share of first place. You win outright in ${a.wins} of ${ways} possible rival orders.`
   if (!a.low && b.low)
     return `${lead} to avoid last place against every rival order. Starting with ${b.rank} leaves a way to finish last.`
   const [field, label] =
@@ -423,7 +428,7 @@ export function reviews({
   }
   function tryBids(r, e) {
     return (
-      r?.game === 'bid' &&
+      (r?.game === 'bid' || (r?.game === 'bound' && e?.before?.splitLots)) &&
       !r.partial &&
       r.reason === 'completed' &&
       e?.seat === r.seat &&
@@ -734,10 +739,12 @@ export function reviews({
         ruling.gain.every((n, i) => n === e.after.score?.[i] - b.score?.[i])
       )
         detail += scoreQuestion(r.game, r.seat, e.round, ruling, esc)
-      if (!incomplete && !drill && !reveal && answer === undefined && e.after) detail += advice(e)
+      if (!incomplete && !drill && !reveal && answer === undefined && e.after)
+        detail += advice(e) + rollComparison(r, e)
       if (!drill && e.after)
         detail +=
-          '<div class="record-score">Score &nbsp;' +
+          '<div class="record-score">' +
+          (r.game === 'constellation' ? 'Steps ' : 'Score &nbsp;') +
           esc(scores(r, b.score)) +
           ' &nbsp; → &nbsp; ' +
           esc(scores(r, e.after.score)) +
@@ -922,7 +929,9 @@ export function reviews({
       const pending = 'Testing bid ' + bid + '…'
       node.textContent = pending
       try {
-        const { bidLesson } = await import('./auction-review.js')
+        const { bidLesson } = await (current.game === 'bound'
+          ? import('./gold-review.js')
+          : import('./auction-review.js'))
         if (
           node.textContent !== pending ||
           !node.isConnected ||

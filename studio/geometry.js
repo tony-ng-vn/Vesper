@@ -1,52 +1,17 @@
-// Extract the production meshes, including each room’s actual game layout, for
-// the offline lighting pass. Skip alpha billboards and distant LOD duplicates.
-import { worldSource } from './world-source.js'
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { writeFileSync, mkdirSync } from 'node:fs'
 import * as T from 'three'
-import * as plan from '../public/plan.js'
-import { seatsAt } from '../public/life.js'
-import { furnish } from '../public/furnish.js'
-import { palace } from '../public/palace.js'
+import { rooms } from '../public/plan.js'
+import { litMeshes } from './lit-meshes.js'
+
 const dir = process.env.STUDIO + '/geometry/'
 mkdirSync(dir, { recursive: true })
-const src = worldSource('public/world.js', 'decodeKit(buffer)')
-const getRoom = new Function(
-  'T',
-  'plan',
-  'buffer',
-  'palace',
-  'seatsAt',
-  'furnish',
-  `
-const {residents,rooms,roomAt,tables,level,distance,traversable,route}=plan
-const matchMedia=()=>({matches:true}),sign=()=>({}),rand=()=>.5
-${src}
-tex=new Proxy({},{get:(_,prop)=>({uuid:prop})})
-scene=new T.Scene()
-return r=>{build(r);return built[r.id]}
-`,
-)(
-  T,
-  plan,
-  Uint8Array.from(
-    Buffer.concat([
-      readFileSync('public/materials/atelier.bin'),
-      readFileSync('public/materials/watch.bin'),
-    ]),
-  ).buffer,
-  palace,
-  seatsAt,
-  furnish,
-)
-for (const r of plan.rooms) {
+for (const r of rooms) {
   if (process.argv.length > 2 && !process.argv.slice(2).includes(r.id)) continue
-  const group = getRoom(r),
-    parts = [],
+  const parts = [],
     finishes = [],
     tableLayout = {},
     corners = []
-  for (const child of group.children) {
-    if (child.userData.low || child.userData.basic || !child.geometry.attributes.finish) continue
+  for (const child of litMeshes(r)) {
     const { attributes, index } = child.geometry,
       v = attributes.position.array
     const triangles = new Float32Array(index.array.length * 3)
@@ -54,11 +19,13 @@ for (const r of plan.rooms) {
       for (let j = 0; j < 3; j++) triangles[3 * i + j] = v[3 * id + j]
     // Colour and surface type for each Embree primitive, in scene order.
     // The first vertex identifies the homogeneous material of this face.
-    const sample = Buffer.alloc(index.array.length / 3 * 4)
+    const sample = Buffer.alloc((index.array.length / 3) * 4)
     for (let tri = 0; tri < index.array.length / 3; tri++) {
       const id = index.array[tri * 3]
       for (let j = 0; j < 3; j++)
-        sample[tri * 4 + j] = Math.round(255 * Math.sqrt(Math.min(1, attributes.tint.array[id * 3 + j])))
+        sample[tri * 4 + j] = Math.round(
+          255 * Math.sqrt(Math.min(1, attributes.tint.array[id * 3 + j])),
+        )
       sample[tri * 4 + 3] = attributes.finish.array[id]
     }
     if (child.userData.chairs) {

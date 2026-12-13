@@ -1,3 +1,4 @@
+import { dieFaces, courseMoves } from './rolling.js'
 // Live table finishing pass. The legal buttons, HUD, clock and actions all come
 // from matchView's private server projection. Artwork can fail independently.
 import { cellName } from './patterns.js'
@@ -257,6 +258,65 @@ function pieceScores(felt, m) {
     felt.append(rack)
   })
 }
+// The light die is always local. Show both sets of public bearings
+// even while a sealed player waits for the other roll.
+function showCourse(grid, m, previous, actionFace) {
+  const { at, dice, gold } = m.course
+  const header = grid.parentElement.querySelector('.hint')
+  const labels = ['You', 'Rival']
+  const sides = dice.map(dieFaces)
+  if (header) {
+    header.replaceChildren()
+    header.classList.add('bearings')
+    header.setAttribute('aria-label', m.hint)
+    for (const label of ['', 'Top', 'North', 'East']) {
+      const heading = part('span', 'bearing-label', label)
+      if (label) heading.dataset.short = label[0]
+      header.append(heading)
+    }
+    for (const i of [0, 1]) {
+      header.append(part('span', i ? 'other-die' : 'your-die', labels[i]))
+      for (const n of sides[i]) header.append(part('b', '', n))
+    }
+  }
+  const approach = courseMoves(m.course, 1).map((x) => x.at)
+  return (el, k, valid) => {
+    let name = ''
+    if (gold.includes(k)) el.classList.add('double')
+    if (at.includes(k)) {
+      const pair = at[0] === at[1]
+      el.classList.add('course-dice')
+      if (pair) el.classList.add('together')
+      el.replaceChildren()
+      const names = []
+      for (const i of [0, 1]) {
+        if (at[i] !== k) continue
+        const holder = part('span', 'pip-die ' + (i ? 'dark-die' : 'light-die'))
+        holder.innerHTML = actionFace({ kind: 'die', label: faces[sides[i][0] - 1] })
+        names.push((i ? 'Rival' : 'Your') + ' die, top ' + sides[i][0])
+        const from = previous?.cells?.findIndex((t) => t && faces.includes(t[i])) ?? -1
+        if ((k === from + 1 || k === from + 5) && from >= 0)
+          holder.classList.add(k === from + 1 ? 'roll-east' : 'roll-south')
+        el.append(holder)
+      }
+      return names.join('. ') + (gold.includes(k) ? '. Double score' : '')
+    }
+    if (valid) {
+      el.replaceChildren()
+      const right = k === at[0] + 1
+      el.dataset.direction = right ? '→' : '↓'
+      name = right ? 'Roll right' : 'Roll down'
+      if (approach.includes(k)) {
+        el.classList.add('meeting')
+        el.append(part('span', 'meeting-dot'))
+        name += ', rival can meet you'
+      }
+    }
+    if (gold.includes(k)) name += name ? ', double score' : 'Double score'
+    return name
+  }
+}
+
 function board(grid, m, actionFace, previous) {
   pieceScores(grid.parentElement, m)
   const { id, cols: n } = m
@@ -266,6 +326,7 @@ function board(grid, m, actionFace, previous) {
   if (!m.over && !['bingo', 'flags', 'word', 'scale'].includes(id))
     grid.closest('.inlaid')?.classList.add('board-layout')
   const cells = Array.from(grid.querySelectorAll('.cell'))
+  const course = m.course ? showCourse(grid, m, previous, actionFace) : null
   const dicePos = id === 'cube' ? m.cells.findIndex((c) => c.text && faces.includes(c.text)) : -1
   const loneMove = id === 'tour' && m.cells.every((c) => !c.text)
   for (const [k, el] of cells.entries()) {
@@ -299,7 +360,8 @@ function board(grid, m, actionFace, previous) {
         name = 'Top ' + m.faces[0]
         die(el, m.faces[0], actionFace)
       }
-      if (id === 'cube' && valid) {
+      if (course) name = course(el, k, valid)
+      else if (id === 'cube' && valid) {
         // Direction only. Players still work out which face will land up.
         el.dataset.direction = k === dicePos + 1 ? '→' : '↓'
         name = k === dicePos + 1 ? 'Roll right' : 'Roll down'
@@ -333,6 +395,11 @@ function board(grid, m, actionFace, previous) {
         el.replaceChildren(top)
         el.dataset.height = text[1]
         name = (text[0] === '○' ? 'Ivory' : 'Dark') + ' stack of ' + text[1]
+        if (text[1] === '3') name += ', locked'
+        if (!m.over && m.stackGuard && entry.lit && text[1] === '2') {
+          el.classList.add('guarded')
+          name += ', protected for one reply'
+        }
       }
       if (id === 'blind' && /[◆✦✤✧]/.test(text)) el.classList.add('sigil')
     }
@@ -385,7 +452,7 @@ function board(grid, m, actionFace, previous) {
     axes(grid, n, cells)
   }
   if (kind === 'question') arithmetic(grid, m)
-  if (['cube', 'path', 'maze', 'goats'].includes(id)) travel(m, previous, cells)
+  if (!course && ['cube', 'path', 'maze', 'goats'].includes(id)) travel(m, previous, cells)
   if (id === 'seven') totals(m, grid)
   if (id === 'hunt' && !m.over) {
     const hint = grid.parentElement.querySelector('.hint')
@@ -736,14 +803,34 @@ function predictions(felt, m, buttons) {
   }
   rack.append(...wagers.values())
 }
-function formula(felt, buttons) {
+function formula(felt, m, buttons) {
   if (!buttons.length) return
-  const digits = buttons.every((b) => /^\d+$/.test(b.dataset.v))
   const rack = buttons[0].parentElement
+  if (m.turn === -1) {
+    rack.classList.add('formula-offers')
+    const strip = felt.querySelector('.strip')
+    strip?.prepend(part('span', 'formula-private', 'Your digits'))
+    for (const button of buttons) {
+      const digit = button.dataset.v.at(-1)
+      button.setAttribute('aria-label', 'Claim two ' + digit + 's')
+      button.replaceChildren(part('span', '', digit), part('span', '', digit))
+    }
+    rack.before(part('p', 'operation', 'Pick one pair. Matching claims cancel.'))
+    return
+  }
+  const digits = buttons.every((b) => /^\d+$/.test(b.dataset.v))
   rack.classList.add(digits ? 'digits' : 'operators')
   if (digits) felt.querySelector('.strip')?.remove()
-  const help = part('p', 'operation', digits ? 'Choose a digit' : 'Choose an operation')
-  rack.before(help)
+  const message = m.hint?.endsWith('0 of 3')
+    ? 'Pair blocked. Use all three digits.'
+    : m.hint?.endsWith('0 of 5')
+      ? 'Pairs split. Choose a digit.'
+      : digits
+        ? 'Choose a digit'
+        : buttons.some((b) => b.dataset.v === 'bank')
+          ? 'Choose an operation or bank'
+          : 'Choose an operation'
+  rack.before(part('p', 'operation', message))
 }
 function drawAction(felt, m, buttons) {
   const name = { twenty: 'pack', draw: 'pack', race: 'shaker', risk: 'well' }[m.id]
@@ -838,7 +925,7 @@ function hand(felt, m, actionFace) {
   }
   if (id === 'small') predictions(felt, m, buttons)
   if (id === 'oracle') oracle(felt, buttons)
-  if (id === 'formula') formula(felt, buttons)
+  if (id === 'formula') formula(felt, m, buttons)
   if (id === 'doubt') {
     const first = buttons.find((b) => b.dataset.v !== 'check')
     if (first) first.style.setProperty('--begin', ((Number(first.dataset.v) - 1) % 6) + 1)
@@ -900,7 +987,7 @@ const guidance = {
   relay: 'Turn all lights off together. Presses flip a cross.',
   eclipse: 'Turn all lights off. Each press flips a cross.',
   seven: 'Choose two tiles to exchange them.',
-  formula: 'Work left to right. Bank after three digits.',
+  formula: 'Take a pair you want, or block one your rival needs.',
   oracle: 'Ask privately or guess their secret number.',
   order: 'Use 1 to 5 once each. Only exact spots count.',
   ledger: 'Stay at or below 25 after four picks.',
@@ -914,6 +1001,21 @@ const guidance = {
 function dealer(root, felt, m, actionFace) {
   const ledger = root.querySelector('.seatBottom .logs')
   if (!ledger) return
+  if (m.course && m.ruling && ledger.firstElementChild) {
+    // Keep the most recent public reveal legible in the short phone rail.
+    // A player who sealed early still sees the preceding result here.
+    const { gain, shown, at, gold } = m.ruling
+    const i = m.seat,
+      j = 1 - i
+    const amount = (k) => (gold.includes(at[k]) ? shown[k] + '×2' : gain[k])
+    const you = 'You ' + shown[i] + ' · Rival ' + shown[j]
+    ledger.firstElementChild.textContent =
+      at[i] !== at[j]
+        ? 'You +' + amount(i) + ' · Rival +' + amount(j)
+        : shown[i] === shown[j]
+          ? you + ' · Both +' + gain[i]
+          : you + ' · ' + (gain[i] ? 'You take ' : 'Rival takes ') + (gain[i] || gain[j])
+  }
   if (m.over) {
     // Only a plain scoring finish has a final scoring play. A timeout,
     // concession or special victory has its own reason in the heading.
@@ -940,10 +1042,16 @@ function dealer(root, felt, m, actionFace) {
   }
   if (m.play) {
     if (!ledger.childElementCount && guidance[id]) {
-      const tip =
-        id === 'walls' && m.wallCredit
-          ? 'The highest free neighbour scores for your rival.'
-          : guidance[id]
+      let tip = guidance[id]
+      if (m.course) tip = 'Roll high alone. A dark dot marks a possible meeting. Low takes both.'
+      if (id === 'bound' && m.splitLots)
+        tip = 'High bid pays the gap. A tie splits the lot at your bid.'
+      if (id === 'walls' && m.wallCredit) tip = 'The highest free neighbour scores for your rival.'
+      if (id === 'formula' && m.turn !== -1) tip = 'Work left to right. Bank after three digits.'
+      if (id === 'stack' && m.stackGuard)
+        tip = 'A second layer is safe for one reply. A third locks it.'
+      if (id === 'sow' && m.harvestPick)
+        tip = 'Take the last pit. Lower score opens next round. Swap starters on ties.'
       const note = part('div', 'dealer-note', tip)
       note.setAttribute('role', 'note')
       note.setAttribute('aria-label', 'Dealer')
@@ -959,16 +1067,25 @@ function dealer(root, felt, m, actionFace) {
     const split = m.hint?.lastIndexOf('·')
     if (split > 0 && hint.lastChild?.nodeType === Node.TEXT_NODE)
       hint.lastChild.data = m.hint.slice(0, split).trim()
-  } else if (id === 'dice') hint.textContent = validThrow(m.kept) ? throwClass(m.kept) : 'Discarded die'
+  } else if (id === 'formula' && m.turn === -1) hint.textContent = m.hint.split('·')[0].trim()
+  else if (id === 'dice') hint.textContent = validThrow(m.kept) ? throwClass(m.kept) : 'Discarded die'
   else if (id === 'stock') hint.textContent = 'Your investment'
   else if (id === 'pact') hint.textContent = 'Your decision'
   else if (id === 'memory') hint.textContent = 'Flop'
   else if (id === 'stairs') hint.textContent = 'Your card'
-  else if (id === 'sow') hint.textContent = 'Clockwise play'
+  else if (id === 'sow' && !m.harvestPick) hint.textContent = 'Clockwise play'
 }
 
 function navigate(e) {
-  if (e.defaultPrevented || e.altKey || e.shiftKey || e.metaKey || e.ctrlKey || !e.key.startsWith('Arrow')) return
+  if (
+    e.defaultPrevented ||
+    e.altKey ||
+    e.shiftKey ||
+    e.metaKey ||
+    e.ctrlKey ||
+    !e.key.startsWith('Arrow')
+  )
+    return
   const button = e.target.closest('[data-do="act"]')
   if (!button) return
   const across = ['ArrowRight', 'ArrowLeft'].includes(e.key)

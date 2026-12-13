@@ -2,7 +2,7 @@
 // contents cross into the teaching functions.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { seeded } from './fixtures.js'
+import { classicStars, seeded } from './fixtures.js'
 import { start, games, view, play } from '../server/games.js'
 import { beginRecord, recordMove, completeRecord, playerRecord } from '../server/records.js'
 import { exchanges, swing, unspent } from '../public/counterplay.js'
@@ -66,6 +66,8 @@ test('Thread pairings prove wins against exhaustive play on every open 3×3 sub-
 
 test('Golden Mean uses each position once and respects a committed operation and the bank threshold', () => {
   const s = start('formula')
+  assert(play(s, 0, 'pair' + s.offers[0]))
+  assert(play(s, 1, 'pair' + s.offers[1]))
   s.h[0] = [9, 9, 9, 9, 9]
   s.target = 26
   let count = 0
@@ -123,6 +125,23 @@ test('Spent ranks require complete earlier public notices, never a future card o
   }
 })
 
+test('The Procession explains both final pairings before the opposing reveal', () => {
+  const past = [1, 1, 2, 2, 3, 3, 4, 5, 5, 7, 6, 8]
+  const tip = (r) => coach(r, r.events[6])
+  const a = sample('stairs', [...past, 7, 4, 8, 6])
+  const b = sample('stairs', [...past, 7, 6, 8, 4])
+  assert.equal(a.score[0] - a.score[1], 3)
+  assert.equal(b.score[0] - b.score[1], -2)
+  assert.equal(tip(a), tip(b))
+  assert.match(tip(a), /win by 3 against 4 then 6.*lose by 2 against 6 then 4/)
+  const ahead = sample('stairs', [1, 1, 2, 2, 3, 3, 4, 4, 5, 6, 6, 7, 7, 5, 8, 8])
+  assert.match(tip(ahead), /win by 8.*win by 11.*Only the margin/)
+  const tied = sample('stairs', [1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 8, 8, 7])
+  assert.match(tip(tied), /either order.*draw/)
+  tied.partial = true
+  assert.doesNotMatch(tip(tied), /either order/)
+})
+
 test('Each two-turn exchange matches the engine’s legal highest reply, including blocked tiles and emptied pits', () => {
   seeded(635, () => {
     for (const game of ['garden', 'sow', 'walls']) {
@@ -132,20 +151,28 @@ test('Each two-turn exchange matches the engine’s legal highest reply, includi
       const { cells, actions } = view(s, seat)
       const offers = exchanges(
         game,
-        { round: s.round, cells: cells.map((c) => c.text), legal: actions.map((a) => a.id) },
+        {
+          round: s.round,
+          harvestPick: s.harvestPick,
+          score: s.score,
+          cells: cells.map((c) => c.text),
+          legal: actions.map((a) => a.id),
+        },
         seat,
       )
-      for (const { pick, reply, cost, gain } of offers) {
+      for (const { pick, reply, cost, gain, net } of offers) {
         const after = structuredClone(s)
         assert(play(after, seat, String(pick)))
         assert.equal(after.score[seat] - s.score[seat], gain)
         const response = new Map()
-        for (const action of view(after, 1 - seat).actions) {
+        const actor = after.turn
+        for (const action of view(after, actor).actions) {
           const end = structuredClone(after)
-          assert(play(end, 1 - seat, action.id))
-          response.set(+action.id, end.score[1 - seat] - after.score[1 - seat])
+          assert(play(end, actor, action.id))
+          response.set(+action.id, end.score[actor] - after.score[actor])
         }
         assert.equal(cost, Math.max(0, ...response.values()))
+        assert.equal(net, gain + (actor === seat ? cost : -cost))
         if (cost) assert.equal(response.get(reply), cost)
       }
     }
@@ -208,26 +235,24 @@ test('A banked point, an expiring bid and a repeated draw are different costs', 
 })
 
 test('Interference lessons cover a partner’s route, a public distance, a constrained set and a rival jewel', () => {
-  const stars = sample('constellation', [1, 6, 11, 10])
+  const stars = sample('constellation', [1, 6, 11, 10], classicStars)
   assert.match(note(stars), /A3 cut the last route between the moons/)
   const hunt = sample('hunt', [0, 2], (s) => {
     s.turn = 1
     s.target = 7
   })
   assert.match(note(hunt), /At B2 every miss/)
-  const bound = sample(
-    'bound',
-    [1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0],
-    (s) =>
-      (s.lots = [
-        [0, 5],
-        [1, 6],
-        [2, 9],
-        [0, 6],
-        [1, 8],
-        [2, 9],
-      ]),
-  )
+  const bound = sample('bound', [1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0], (s) => {
+    delete s.splitLots // A pre-split review.
+    s.lots = [
+      [0, 5],
+      [1, 6],
+      [2, 9],
+      [0, 6],
+      [1, 8],
+      [2, 9],
+    ]
+  })
   assert.match(note(bound), /set bonus above 10/)
   const gems = sample('gems', [0, 1, 0, 1], (s) => (s.lots = [1, 1, 2, 2, 0, 0, 0, 1]))
   assert.match(note(gems), /rival had 1 matching.*3-point gain/)

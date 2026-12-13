@@ -1,3 +1,5 @@
+import { pairOffer } from '../public/formula-pairs.js'
+import { claimPair } from './formula-strategy.js'
 import { twinRisk } from '../public/twins.js'
 import { lanternPlan } from '../public/lantern.js'
 import { formulaPlan, lightPlan } from '../public/deduction.js'
@@ -5,6 +7,7 @@ import { formulaPlan, lightPlan } from '../public/deduction.js'
 // engine's answer, solution bits, private number or randomized code.
 import { lineTotals, seenTiles, oracleTests } from '../public/patterns.js'
 import { nextProbe } from '../public/code-probes.js'
+import { starEnds, starRoutes } from '../public/stars.js'
 import { best, choose, ids, numbers, range, sum, tiles } from './bots-common.js'
 const countries = new Intl.DisplayNames('en', { type: 'region' })
 function flagName(glyph) {
@@ -107,7 +110,17 @@ function pathToExit(v) {
   const stars = v.id === 'constellation',
     route = v.id === 'route'
   const pos = stars || route ? v.cells.findIndex((c) => c.lit) : board.indexOf('♟')
-  const end = stars ? (v.seat ? 24 : 19) : board.length - 1
+  const end = stars ? starEnds(board)[v.seat ? 3 : 1] : board.length - 1
+  if (stars && !v.seat) {
+    // A shortest sun path can leave the partner no route at all. Compare
+    // complete pairs. On equal length favour more ways to finish.
+    const routes = starRoutes(board, pos, 0)
+    const viable = ids(v).filter((k) => routes[k]?.count)
+    if (viable.length)
+      return viable.sort(
+        (a, b) => routes[a].steps - routes[b].steps || routes[b].count - routes[a].count,
+      )[0]
+  }
   const queue = [pos],
     steps = new Map([[pos, null]])
   const cells = range(board.length)
@@ -182,12 +195,18 @@ export function puzzle(v, ctx) {
       })
       return 'q' + choose(available)
     }
-    case 'formula':
+    case 'formula': {
+      const offer = pairOffer(
+        v.hint,
+        v.actions.map((a) => a.id),
+      )
+      if (offer) return claimPair(v, offer, ctx.expert)
       return formulaPlan(
         v.hint,
         v.strip.map((c) => +c.text),
         ctx.expert,
       )
+    }
     case 'cipher':
     case 'lock':
     case 'order':

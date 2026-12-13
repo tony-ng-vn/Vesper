@@ -1,6 +1,10 @@
+import { courseMoves, rollGain, rollPlan } from './rolling.js'
+import { stackOptions } from './high-ground.js'
 // Spatial tactics and route proofs. A board tip receives no future
 // state or opposing hand, even for a masked or cooperative position.
 import { cellName as square } from './patterns.js'
+import { starEnds, starRoutes } from './stars.js'
+import { knightCounts } from './knight.js'
 import { ledgerMoves } from './ledger.js'
 import { fenceMoves } from './fence.js'
 import { lanternPlan } from './lantern.js'
@@ -58,33 +62,42 @@ function lines(id, b, k, seat, history, complete) {
     return square(finish, n) + ' would have completed a line of ' + goal + ' immediately.'
 
   if (id === 'stack') {
-    // A block at height one or two may itself be covered to win. Rebuild
-    // the opponent's legal targets after each defence, including our tops.
-    const reply = (j) => {
-      const before = board[j]
-      board[j] = seat
-      const target = board.findIndex(
-        (p, t) => p !== 1 - seat && +(b.cells[t][1] || 0) + (j === t ? 1 : 0) < 3 && win(t, 1 - seat),
-      )
-      board[j] = before
-      return target
-    }
-    const q = reply(k)
-    if (q >= 0) {
-      const block = legal.find((j) => reply(j) < 0)
+    const options = stackOptions(b.cells, seat, legal, b.stackGuard)
+    const chosen = options.find((move) => move.k === k)
+    if (!chosen) return ''
+    const q = chosen.loss
+    if (q != null) {
+      const block = options.find((move) => move.loss == null)
       const way = (q === k || b.cells[q] ? 'covering ' : 'playing ') + square(q, n)
       return (
         'Your rival could win by ' +
         way +
         '. ' +
-        (block != null
-          ? square(block, n) + ' would have stopped every immediate win.'
+        (block
+          ? square(block.k, n) + ' would have stopped every immediate win.'
           : 'Every legal move left a winning reply.')
       )
     }
-    return b.cells[k]
-      ? 'Covering ' + square(k, n) + ' raises this stack to ' + (+b.cells[k][1] + 1) + ' of 3.'
-      : 'A new stack can still be covered twice.'
+    const forced = chosen.forced ? chosen : options.find((move) => move.forced)
+    if (forced) {
+      const cell = square(forced.k, n)
+      const guard = b.stackGuard && b.cells[forced.k][1] === '1'
+      const intro = guard
+        ? 'Covering ' + cell + ' protects it for one reply.'
+        : 'Consider ' + cell + '.'
+      return (
+        intro +
+        ' After any of the ' +
+        forced.forced +
+        ' replies, you could complete four on your next turn.'
+      )
+    }
+    if (!b.cells[k]) return 'A new stack can still be covered twice.'
+    if (!b.stackGuard)
+      return 'Covering ' + square(k, n) + ' raises this stack to ' + (+b.cells[k][1] + 1) + ' of 3.'
+    const status =
+      b.cells[k][1] === '1' ? '2. It is safe for one reply.' : '3. That square is yours for good.'
+    return 'Covering ' + square(k, n) + ' raises this stack to ' + status
   }
   const threats = legal.filter((j) => win(j, 1 - seat))
   if (threats.length > 1)
@@ -153,6 +166,36 @@ function exchange(id, b, k, i) {
   const best = maxBy(options, (m) => m.net)
   if (!current) return ''
   const cell = (j) => square(j, b.cols)
+  // At the end of a round a smaller harvest can keep the turn. Name
+  // who actually receives the next pit in each two-pick comparison.
+  if (current.again) {
+    const tied = b.score[i] + current.gain === b.score[1 - i]
+    return (
+      cell(k) +
+      ' took ' +
+      current.gain +
+      '. ' +
+      (tied ? 'Tied totals switch starters.' : 'The lower score starts the next round.') +
+      ' You had the next pick and could take ' +
+      current.cost +
+      ' at ' +
+      cell(current.reply) +
+      '.'
+    )
+  }
+  if (best.again && best.net > current.net && current.reply != null)
+    return (
+      cell(k) +
+      ' gave your rival the next pick. ' +
+      cell(best.pick) +
+      ' took ' +
+      best.gain +
+      ' but kept the turn. ' +
+      cell(best.reply) +
+      ' offered ' +
+      best.cost +
+      ' more.'
+    )
   if (current.reply != null && best.net > current.net && best.cost < current.cost) {
     const theirs =
       best.reply == null ? 'ends play' : 'allows at most ' + best.cost + ' back on the next turn'
@@ -546,6 +589,83 @@ function edge(b, k, seat) {
   return 'No square received a third side, so this move left no new immediate closure.'
 }
 
+// Reconstruct both public dice before the player sealed a direction.
+// Even in review, the advice does not need the other player's choice.
+function crossing(b, k, i) {
+  const course = b.course
+  const plan = rollPlan(course, b.score[i] - b.score[1 - i])
+  if (!plan) return ''
+  const { rows, cols, payoffs, p, value, mixed } = plan
+  const index = rows.indexOf(k)
+  if (index < 0) return ''
+  const pct = (x) => Math.round(1000 * x) / 10 + '%'
+  const points = (x) => pct((1 + x) / 2)
+  const [a, d] = payoffs.slice(index * 2, index * 2 + 2)
+  const worst = Math.min(a, d)
+  const counter = cols[d < a ? 1 : 0]
+  if (mixed) {
+    const split = 'Try ' + pct(p) + ' right and ' + (1000 - Math.round(1000 * p)) / 10 + '% down.'
+    return (
+      split +
+      ' If you always pick ' +
+      square(k, 5) +
+      ', the reply ' +
+      square(counter, 5) +
+      ' can hold you to ' +
+      points(worst) +
+      ' of match points with best play later.'
+    )
+  }
+  if (rows.length === 2 && worst < value - 1e-8) {
+    const alternative = square(rows[1 - index], 5)
+    return (
+      alternative +
+      ' can secure ' +
+      points(value) +
+      ' of match points with best play later. A predictable ' +
+      square(k, 5) +
+      ' risks ' +
+      points(worst) +
+      ' against ' +
+      square(counter, 5) +
+      '.'
+    )
+  }
+  const mine = courseMoves(course)[index]
+  const meeting = courseMoves(course, 1).find((x) => x.at === k)
+  const right = k === course.at[0] + 1
+  const face =
+    (right ? 'Right lifts the west face' : 'Down lifts the north face') + ' for a ' + mine.top + '. '
+  const gain = mine.top * (course.gold.includes(k) ? 2 : 1)
+  const place = square(k, 5)
+  if (!meeting)
+    return (
+      face +
+      'Your rival cannot reach ' +
+      place +
+      ' on this step, so it pays ' +
+      word(gain, 'point') +
+      '.'
+    )
+  const intro =
+    cols.length === 1
+      ? 'You meet at ' + place + '. '
+      : place + ' pays ' + word(gain, 'point') + ' alone. '
+  if (meeting.top === mine.top)
+    return face + intro + 'With equal faces, you each keep your own ' + word(gain, 'point') + '.'
+  const [us, them] = rollGain([k, k], [mine.top, meeting.top], course.gold)
+  return (
+    face +
+    intro +
+    'In a meeting with their ' +
+    meeting.top +
+    ', ' +
+    (us ? 'you take ' : 'they take ') +
+    word(us || them, 'point') +
+    '.'
+  )
+}
+
 function roll(b, k) {
   const pos = b.lit?.[0] ?? b.cells.findIndex((c) => /^[⚀-⚅]$/.test(c)),
     orientation = nums(b.hint)
@@ -621,7 +741,23 @@ function thread(b, k) {
   )
 }
 
+// With both endpoints already known, a tile with just two neighbours
+// must use both edges. A forced chain between the endpoints that misses
+// even one square proves a complete tour impossible.
+function trappedEnds(rest, near, ends) {
+  if (ends.length !== 2 || ends.some((j) => near[j].length !== 1)) return
+  const [a, b] = ends
+  const paths = new Map([[a, [a]]])
+  for (const [j, path] of paths) {
+    if (j === b) return path.length < rest.length ? path : undefined
+    for (const v of near[j])
+      if (!paths.has(v) && (near[j].length <= 2 || near[v].length <= 2)) paths.set(v, [...path, v])
+  }
+}
+
 function tour(b, k) {
+  const counts = knightCounts(b.cells)
+  if (counts?.[k] == null) return ''
   if (b.score[0] === 24) return 'This step visited the last square.'
   if (!b.score[0] && k % 2)
     return 'This start cannot cover all 25 squares. A knight alternates colours. Start on the colour of A1, which has 13 squares.'
@@ -629,29 +765,44 @@ function tour(b, k) {
   const neighbour = (a, j) =>
     ((a % 5) - (j % 5)) ** 2 + (Math.floor(a / 5) - Math.floor(j / 5)) ** 2 === 5
   const exits = rest.filter((j) => neighbour(k, j))
-  if (!exits.length) return 'This square had no unvisited knight exit.'
-  // Every remaining tile that touches at most one unvisited tile must
-  // start or end the remaining tour. At most two such ends can survive.
-  const ends = rest.filter((j) => rest.filter((t) => neighbour(j, t)).length <= 1)
-  if (ends.length > 2)
-    return (
-      'This left ' +
-      ends.length +
-      ' squares with at most one unvisited neighbour. Only the start and end of the remaining route can do that.'
-    )
+  const near = range(25).map((j) => rest.filter((t) => neighbour(j, t)))
+  const ends = rest.filter((j) => near[j].length <= 1)
+  if (!counts[k]) {
+    const options = squares(b).filter((j) => counts[j])
+    if (!options.length)
+      return 'No jump could complete a tour from here. Look back for the first move that lost every finish.'
+    const other = maxBy(options, (j) => counts[j])
+    const tryInstead =
+      ' ' + square(other, 5) + ' would have kept ' + word(counts[other], 'full tour') + '.'
+    const chain = trappedEnds(rest, near, ends)
+    if (chain && chain.length <= 8)
+      return (
+        'The two ends each had just one exit. Two-exit squares then forced ' +
+        chain.map((j) => square(j, 5)).join('–') +
+        ', leaving ' +
+        word(rest.length - chain.length, 'square') +
+        ' outside the path.' +
+        tryInstead
+      )
+    if (!exits.length) return 'This square had no unvisited knight exit.' + tryInstead
+    if (ends.length > 2)
+      return (
+        'This left ' +
+        ends.length +
+        ' squares with at most one unvisited neighbour. Only two can be ends.' +
+        tryInstead
+      )
+    return square(k, 5) + ' ruled out every full tour.' + tryInstead
+  }
+  const result = square(k, 5) + ' kept ' + word(counts[k], 'full tour') + '.'
   if (ends.length === 2) {
     const first = ends.filter((j) => exits.includes(j))
-    if (!first.length)
-      return (
-        'Both ends of the remaining tour are out of reach. A knight cannot get to ' +
-        ends.map((j) => square(j, 5)).join(' or ') +
-        ' from here in one move.'
-      )
     if (first.length === 1)
       return (
-        'Any full tour must continue to ' +
+        result +
+        ' Continue to ' +
         square(first[0], 5) +
-        ' next. The other end at ' +
+        '. The other end at ' +
         square(
           ends.find((j) => j !== first[0]),
           5,
@@ -659,21 +810,110 @@ function tour(b, k) {
         ' is out of reach this turn.'
       )
   }
+  if (exits.length > 1) {
+    const cells = [...b.cells]
+    cells[k] = b.score[0] + 1
+    const next = knightCounts(cells)
+    const viable = exits.filter((j) => next?.[j])
+    if (viable.length === 1)
+      return (
+        result +
+        ' Of the ' +
+        exits.length +
+        ' legal jumps, only ' +
+        square(viable[0], 5) +
+        ' could come next.'
+      )
+  }
+  return result + ' Check the corners before leaving a square that gives them an exit.'
+}
+
+function stars(b, k, seat, ends, shortest) {
+  const [, sun, start, moon] = ends
+  const routes = starRoutes(b.cells, b.lit[0], seat)
+  const route = routes?.[k]
+  if (!route) return ''
+  if (seat && k === moon) return 'Both pairs are connected. The two paths share no square.'
+  if (route.count) {
+    if (k === sun)
+      return (
+        'The suns joined. Your partner still had ' +
+        word(route.count, 'route') +
+        ' from ' +
+        square(start, 5) +
+        ' to ' +
+        square(moon, 5) +
+        '.'
+      )
+    const alone = shortest(k)
+    if (!seat && alone < route.sun - 1)
+      return (
+        'The suns could meet in ' +
+        word(alone, 'more step') +
+        '. Leaving the moons a route required at least ' +
+        (route.sun - 1) +
+        ' more steps for the suns.'
+      )
+    if (seat)
+      return (
+        square(k, 5) +
+        ' left ' +
+        word(route.count, 'route') +
+        ' to the second moon. The shortest needed ' +
+        word(route.steps - 1, 'more step') +
+        '.'
+      )
+    return (
+      square(k, 5) +
+      ' left ' +
+      word(route.count, 'way') +
+      ' to connect both pairs. The shortest finish needed ' +
+      word(route.steps - 1, 'more step') +
+      ' between you.'
+    )
+  }
+  const alternatives = squares(b).filter((j) => routes[j]?.count)
+  const other = alternatives.length ? maxBy(alternatives, (j) => routes[j].count) : null
+  const suggestion =
+    other != null
+      ? ' ' + square(other, 5) + ' would have kept ' + word(routes[other].count, 'way') + ' to finish.'
+      : ''
+  if (!seat && !isFinite(shortest(start, moon, k)) && isFinite(shortest(start, moon)))
+    return 'Taking ' + square(k, 5) + ' cut the last route between the moons.' + suggestion
+  if (other == null)
+    return 'There was no complete solution even before this move. Look earlier for the last step that left both pairs a route.'
+  if (!seat && isFinite(shortest(k)) && isFinite(shortest(start, moon, k))) {
+    // Each route still exists alone. Is there a particular free square
+    // that both must use? Remove it in each independent search to prove it.
+    const shared = b.cells.findIndex(
+      (x, j) =>
+        !x && j !== k && !isFinite(shortest(k, sun, j)) && !isFinite(shortest(start, moon, k, j)),
+    )
+    return (
+      (shared >= 0
+        ? square(k, 5) + ' left both pairs needing ' + square(shared, 5) + '. Only one path can use it.'
+        : 'Each pair could still connect alone, but every sun path would block the moons.') + suggestion
+    )
+  }
   return (
-    'This square left ' +
-    word(exits.length, 'unvisited knight move') +
-    '. Look for isolated squares before leaving a corner.'
+    'From ' +
+    square(k, 5) +
+    ' there was no way to reach the other ' +
+    (seat ? 'moon.' : 'sun.') +
+    suggestion
   )
 }
 
 function path(game, b, k, seat) {
-  const end = game === 'route' ? 35 : game === 'constellation' && !seat ? 19 : 24
-  if (k === end && game !== 'tour' && game !== 'path') return 'This step reached the goal.'
+  const ends = game === 'constellation' ? starEnds(b.cells) : null
+  if (game === 'constellation' && !ends) return ''
+  const end = game === 'route' ? 35 : ends ? ends[seat ? 3 : 1] : 24
+  if (k === end && !ends && game !== 'tour' && game !== 'path') return 'This step reached the goal.'
   if (!Number.isInteger(k)) return ''
   if (game === 'tour') return tour(b, k)
   if (game === 'path') return thread(b, k)
   const n = b.cols
-  function shortest(start, goal = end, blocked = -1) {
+  function shortest(start, goal = end, blocked = -1, also = -1) {
     const frontier = [start],
       distance = Array(b.cells.length).fill(Infinity)
     distance[start] = 0
@@ -684,6 +924,7 @@ function path(game, b, k, seat) {
         if (
           q < 0 ||
           q === blocked ||
+          q === also ||
           Number.isFinite(distance[q]) ||
           (q !== goal && game !== 'route' && b.cells[q] && b.cells[q] !== '♟')
         )
@@ -694,19 +935,10 @@ function path(game, b, k, seat) {
     }
     return Infinity
   }
+  if (ends) return stars(b, k, seat, ends, shortest)
   const remain = shortest(k),
     choices = squares(b),
     best = Math.min(...choices.map((j) => shortest(j)))
-  if (game === 'constellation' && !seat && !isFinite(shortest(5, 24, k)) && isFinite(shortest(5, 24)))
-    return (
-      'Taking ' +
-      square(k, 5) +
-      ' cut the last route between the moons. Your partner needs an open path from A2 to E5 when the suns join.'
-    )
-  if (game === 'constellation')
-    return isFinite(remain)
-      ? 'From here the same stars could connect in ' + word(remain, 'more step') + '.'
-      : 'This path could no longer reach its paired star.'
   // Older Star Chart records could keep a stale score immediately after
   // Undo. The number of steps in the prompt always followed the live path.
   const budget = game === 'route' ? Number(b.hint.match(/(\d+) steps left$/)?.[1]) : 16 - b.score[0]
@@ -942,7 +1174,7 @@ export function boardLesson(game, b, k, i, after, previous, complete) {
     case 'fence':
       return edge(b, k, i)
     case 'cube':
-      return roll(b, k)
+      return b.course ? crossing(b, k, i) : roll(b, k)
     case 'maze':
     case 'path':
     case 'tour':

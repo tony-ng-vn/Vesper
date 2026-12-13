@@ -37,11 +37,31 @@ const fit = async () => {
         .map((element) => [element.className, element.clientWidth, element.scrollWidth]),
     )
   assert.deepEqual(issues, [])
+  const clipped = await p.locator('#modal > .twelve').evaluateAll((panels) =>
+    panels.flatMap((panel) => {
+      const button = panel.querySelector('.close').getBoundingClientRect()
+      const top = panel.getBoundingClientRect().top
+      return Array.from(panel.querySelectorAll(':scope > small,:scope > h2'))
+        .filter((e) => {
+          if (getComputedStyle(e).visibility === 'hidden') return false
+          const range = document.createRange()
+          range.selectNodeContents(e)
+          return Array.from(range.getClientRects()).some(
+            (rect) =>
+              rect.top < top ||
+              (rect.right > button.left && rect.bottom > button.top && rect.top < button.bottom),
+          )
+        })
+        .map((el) => el.textContent)
+    }),
+  )
+  assert.deepEqual(clipped, [], 'Keep the heading clear of the panel edge and close control')
 }
 try {
   const requests = []
   p.on('request', (r) => {
-    if (/\/(twelve\.(css|js)|programme\.js)$/.test(r.url())) requests.push(r.url())
+    if (/\/(twelve\.(css|js)|programme\.js|study-books\.js|final-table\.js)$/.test(r.url()))
+      requests.push(r.url())
   })
   await p.goto(root)
   await p.waitForSelector('#loading[hidden]', { state: 'attached' })
@@ -57,6 +77,29 @@ try {
   await p.waitForSelector('[data-do=twelveEdition][aria-pressed=true][data-v="' + edition + '"]')
   await fit()
   await shot('invitation')
+  assert.ok(!requests.some((r) => r.endsWith('/study-books.js')))
+  await press('[data-do=twelveStudy]')
+  for (const [name, choice, result, other] of [
+    ['Mercer', 'alone', '13 pieces · Through to Day 4', '11 pieces · Rank 5 · Play-in'],
+    ['Iona', 'sign', '14 pieces · Play-off', '12 pieces · Rank 7 · Out'],
+  ]) {
+    await p.waitForSelector('[data-do=twelveDecide]')
+    await fit()
+    const prompt = await p.locator('.xii-page').innerText()
+    assert.ok(prompt.includes(name))
+    assert.doesNotMatch(prompt, /Recorded standings|Only this cut|Champion/i)
+    await shot('before-' + name)
+    await press('[data-do=twelveDecide][data-v=' + choice + ']')
+    await p.waitForSelector('.xii-recut output')
+    await fit()
+    const solved = await p.locator('.xii-page').innerText()
+    assert.ok(solved.includes(result), solved)
+    assert.ok(solved.includes(other), solved)
+    await shot('after-' + name)
+    if (name === 'Mercer') await press('[data-do=twelveTry]')
+  }
+  await press('.xii-foot [data-do=twelveSetup]')
+  await p.waitForSelector('[data-do=twelveEdition][aria-pressed=true][data-v="' + edition + '"]')
   await press('.xii-game[data-v=crown]')
   await p.waitForSelector('.vp-close')
   await shot('film')
@@ -145,6 +188,36 @@ try {
   await fit()
   assert.equal(await p.locator('.xii-jump option').count(), stages)
   await shot('chronicle')
+  assert.equal(requests.filter((x) => x.endsWith('final-table.js')).length, 0)
+  const gameIndex = await p.locator('.xii-jump').inputValue()
+  await press('[data-do=twelveGallery]')
+  const progress = p.locator('.xf input')
+  await progress.waitFor()
+  await fit()
+  await shot('last-game')
+  await progress.press('ArrowRight')
+  assert.equal(await progress.inputValue(), '2')
+  assert.equal(await p.locator('.xii-jump').inputValue(), gameIndex)
+  await press('[aria-label="Previous reveal"]')
+  assert.equal(await progress.inputValue(), '1')
+  await progress.press('End')
+  assert.equal(await progress.inputValue(), await progress.getAttribute('max'))
+  if (p.viewportSize().height >= 568) {
+    const visible = await p.locator('.xii-page').evaluate((page) => {
+      const box = page.getBoundingClientRect()
+      return [
+        ...page.querySelectorAll('.xf-counter,.xf-controls,.xf-face,.xf-card,.xf-player span'),
+      ].every((el) => {
+        const { top, bottom, left, right } = el.getBoundingClientRect()
+        return left >= box.left && right <= box.right && top >= box.top && bottom <= box.bottom
+      })
+    })
+    assert.equal(visible, true, 'Every reveal face, label and playback control stays in view')
+  }
+  await shot('last-reveal')
+  await press('[data-do=twelveResult]')
+  await p.waitForSelector('[data-do=twelveGallery]')
+  assert.equal(await p.locator('.xii-jump').inputValue(), gameIndex)
   for (const i of [stages - 1, 1, 2]) {
     await p.selectOption('.xii-jump', String(i))
     const form = p.locator('.xii-recut')

@@ -39,19 +39,35 @@ function run(b, n, i, p) {
   )
 }
 function lineGame(n, goal, kind) {
-  const available = (s, i, k) => (kind === 'stack' ? s.stack[k].length < 3 && s.b[k] !== i : s.b[k] < 0)
+  const protectedTop = (s, k) => s.stackGuard && k === s.last && s.stack[k]?.length === 2
+  const available = (s, i, k) =>
+    kind === 'stack' ? s.stack[k].length < 3 && s.b[k] !== i && !protectedTop(s, k) : s.b[k] < 0
   return {
     setup(s) {
       s.b = seq(n * n, () => -1)
       s.last = -1
       s.stack = s.b.map(() => [])
+      if (kind === 'stack') s.stackGuard = 2
       s.tint = seq(n * n, () => pick(['◆', '✦', '✤', '✧']))
     },
     view(s, i) {
       const legal = []
       for (let k = 0; k < n * n; k++) if (available(s, i, k)) legal.push(k)
       return {
-        hint: 'You play ' + tokens[i] + '  ·  Connect ' + goal + ' in a line',
+        ...(kind === 'stack'
+          ? s.stackGuard
+            ? { stackGuard: s.stackGuard }
+            : {
+                previousRules:
+                  'Connect four visible stones on a 5 × 5 board. You can cover an enemy stone, up to a height of three. Numbers show stack height. Diagonals count. No moves left means a draw.',
+              }
+          : {}),
+        hint:
+          'You play ' +
+          tokens[i] +
+          (protectedTop(s, s.last) && !s.over
+            ? '  ·  ' + cellName(s.last, n) + ' protected'
+            : '  ·  Connect ' + goal + ' in a line'),
         ...grid(
           n,
           s.b.map((p, j) =>
@@ -71,7 +87,13 @@ function lineGame(n, goal, kind) {
       s.b[k] = i
       s.last = k
       s.stack[k].push(i)
-      note(s, s.names[i] + ' played ' + cellName(k, n))
+      const move =
+        s.stackGuard && s.stack[k].length > 1
+          ? s.stack[k].length === 3
+            ? ' locked '
+            : ' covered '
+          : ' played '
+      note(s, s.names[i] + move + cellName(k, n))
       s.score[i] = Math.max(s.score[i], run(s.b, n, k, i))
       if (s.score[i] >= goal) return finish(s, i, goal + ' in a row')
       s.turn = 1 - i
@@ -98,7 +120,7 @@ register(
   'stack',
   'High Ground',
   'Strategy',
-  'Connect four visible stones on a 5 × 5 board. You can cover an enemy stone, up to a height of three. Numbers show stack height. Diagonals count. No moves left means a draw.',
+  'Connect four visible stones in a row on a 5 × 5 board. Diagonals count. Place a stone on an empty square or cover a rival stone. A new second layer is protected for one reply. A third layer locks that square for good. Numbers show height. Scores show the longest line so far. With no legal move, the game draws.',
   lineGame(5, 4, 'stack'),
 )
 function territory(kind, n) {

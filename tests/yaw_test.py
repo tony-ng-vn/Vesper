@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
+from crown_detail import compare, plate, resolved
 from salon_detail import reveal
 from yaw import capture_pairs, critical, measure, validate, warp
 
@@ -81,6 +82,31 @@ class AngularChecks(unittest.TestCase):
         self.assertFalse(mask[92, 176])
         self.assertTrue(mask[93, 179])
         self.assertFalse(mask[82, 179])
+
+    def test_crown_bands(self):
+        # Stand in the Card Salon facing the far table. On the horizon
+        # the crown and the plinth lie outside the narrow band of interest.
+        row = camera(0, 4)
+        row.update(room='cards', eye=[0., 1.81, 18.], face=[0., 18., 0., 0.])
+        mask = plate(row)
+        self.assertTrue(mask[278, 386])
+        self.assertFalse(mask[260, 386])
+        self.assertFalse(mask[289, 386])
+        self.assertFalse(mask[278, 460])
+        # Even a ray through the middle of the tabletop can be blocked
+        # by the jamb. The wall hides the centre from four metres off axis.
+        side = dict(row, eye=[4., 1.81, 18.], face=[4., 18., 0., 0.])
+        self.assertFalse(plate(side)[274, 297])
+        bars = np.where(np.indices(mask.shape)[0] % 2, 112., 142.).astype('f')
+        target = np.repeat(bars[..., None], 3, axis=2)
+        # Either exposure alone is within the absolute tolerance.
+        # Alternating them on the same ray must still trigger the motion gate.
+        good, prior = compare(row, target+8, target, None)
+        self.assertTrue(resolved(good))
+        self.assertFalse(resolved(compare(row, target-8, target, prior)[0]))
+        # Muting the bar contrast also keeps pixel RMS below tolerance.
+        muted = 127 + .62*(target-127)
+        self.assertFalse(resolved(compare(row, muted, target, None)[0]))
 
     def test_target_density(self):
         with TemporaryDirectory() as root:

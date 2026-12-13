@@ -38,6 +38,7 @@ function observe(v) {
     turn,
     hint,
     prompt,
+    ...(v.splitLots ? { splitLots: true } : {}),
     prize,
     // Copy the mutable leaves of the seat view, including its private
     // clue list. Cell text, IDs, labels and memory symbols are primitives.
@@ -47,6 +48,8 @@ function observe(v) {
     memorize: memorize?.slice(),
   }
   if (v.wallCredit) observation.wallCredit = true
+  if (v.stackGuard) observation.stackGuard = v.stackGuard
+  if (v.course) observation.course = structuredClone(v.course)
   if (v.stakes) observation.stakes = v.stakes
   if (clueGames.has(v.id) && v.log.length) observation.log = v.log.slice()
   if (v.cells) {
@@ -57,6 +60,7 @@ function observe(v) {
       if (v.cells[i].lit) observation.lit.push(i)
     }
   }
+  if (v.harvestPick) observation.harvestPick = v.harvestPick
   // Keep natural labels for hidden hands, bids and quiz choices. Grid
   // actions already have a stable square ID and need no duplicate strings.
   observation.legal = v.actions.map((a) => a.id)
@@ -199,7 +203,6 @@ export function creditGame(p, row, seat, record) {
   const finished =
     !record.partial && reason === 'completed' && manual > 0 && !record.assisted && !mine.some(assisted)
   const clean = finished && won && !events.some(assisted)
-  const points = score[coop ? 0 : seat]
   const next = {
     wins: (previous.wins || 0) + Number(won),
     draws: (previous.draws || 0) + Number(draw),
@@ -208,11 +211,15 @@ export function creditGame(p, row, seat, record) {
     last: ended,
     finished: (previous.finished || 0) + Number(finished),
     clean: (previous.clean || 0) + Number(clean),
-    best: finished
+  }
+  // A long route is not a high score. Older charts only tracked the sun path.
+  if (game !== 'constellation') {
+    const points = score[coop ? 0 : seat]
+    next.best = finished
       ? previous.finished
         ? Math.max(previous.best, points)
         : points
-      : (previous.best ?? 0),
+      : (previous.best ?? 0)
   }
   if (previous.skill) next.skill = previous.skill
   if (mode === 'practice' && clean && levels.indexOf(skill) > levels.indexOf(next.skill))
@@ -245,7 +252,8 @@ export function* decisions({ header: h, body }) {
   for (const e of body.events) {
     if (e.type !== 'move' || !e.after || body.training?.[e.seat] !== true) continue
     const { seat, source, seq, id, before, after } = e
-    const scoreIndex = h.coop ? 0 : seat
+    // The Circuit has one shared counter. Each Constellation path has its own.
+    const scoreIndex = h.coop && h.game !== 'constellation' ? 0 : seat
     yield {
       schema: h.schema,
       game: h.game,
@@ -265,4 +273,42 @@ export function* decisions({ header: h, body }) {
       termination: h.reason,
     }
   }
+}
+
+// A gallery receives the scores at each reveal and only the public faces.
+// Never send an event, a hand, an unplayed discard or a record identifier
+// to an observer. A partial final still has its official result.
+export function finalReveals({ s, record, reason }) {
+  if (!s.over || s.score.length !== 2 || reason || record?.base || !record?.events) return
+  const rounds = []
+  for (const e of record.events) {
+    if (e.type !== 'move' || !e.after || e.round <= rounds.length) continue
+    if (e.round !== rounds.length + 1) return
+    const { ruling: r, reveal, score } = e.after
+    const row = [score[0], score[1]]
+    if (s.id === 'claim') {
+      // The declaration also advances the revision. Only the response
+      // changes the score. Even the response itself can remain ambiguous.
+      const previous = rounds.at(-1)
+      if (row.every((v, i) => v === (previous?.[i] ?? 0))) continue
+      const call = s.recalled?.[e.round - 1]
+      if (!call) return
+      row.push(call[0], call[1], call[2])
+    } else if (s.id === 'crown') {
+      if (reveal?.round !== e.round) return
+      row.push(reveal.ranks[0], reveal.ranks[1], reveal.ash ? -reveal.points : reveal.points)
+    } else {
+      if (r?.v !== 1 || r.round !== e.round) return
+      const [left, right] = r.shown
+      if (s.id === 'river')
+        row.push(left[0], left[1], right[0], right[1], r.flop[0], r.flop[1], r.flop[2])
+      else if (s.id === 'weights') row.push(left, right, r.limit)
+      else if (['bid', 'bells', 'bingo', 'gems'].includes(s.id)) row.push(left, right, r.lot)
+      else return
+    }
+    if (!row.every(Number.isSafeInteger)) return
+    rounds.push(row)
+  }
+  if (rounds.length === s.round && rounds.length > 0 && s.score.every((v, i) => v === rounds.at(-1)[i]))
+    return rounds
 }

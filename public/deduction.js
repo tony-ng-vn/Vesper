@@ -65,11 +65,12 @@ export function lightPlan(cells) {
 // The optional proof records one witness, not a tree of all arithmetic.
 const operations = ['+', '−', '×']
 export function formulaPlan(hint, h, expert = true, proof, forced) {
-  const match = hint.match(/^Target (\d+)\s+·\s+Total (—|-?\d+)\s*([+−×]?)$/)
+  const match = hint.match(/^Target (\d+)\s+·\s+Total (—|-?\d+)\s*([+−×]?)(?:\s+·\s+(\d) of ([35]))?$/)
   if (!match || !h.length || h.length > 5 || !h.every((x) => Number.isInteger(x) && x >= 1 && x <= 9))
     return
-  const [, t, total, op] = match
-  if ((total === '—') !== (h.length === 5)) return
+  const [, t, total, op, spent, size] = match
+  const used = Number(size || 5) - h.length
+  if (used < 0 || (spent != null && used !== Number(spent)) || (total === '—') !== (used === 0)) return
   const target = +t
   if (!Number.isSafeInteger(target) || (total !== '—' && !Number.isSafeInteger(+total))) return
   const value = total === '—' ? 0 : +total,
@@ -77,7 +78,7 @@ export function formulaPlan(hint, h, expert = true, proof, forced) {
   // A review can hold the chosen first action fixed. Equal digits are
   // interchangeable, but a specific recorded position is still legal.
   const locked = forced == null ? undefined : /^\d$/.test(forced) ? h.indexOf(h[+forced]) : forced
-  const minLength = Math.max(pending || (locked != null && locked !== 'bank') ? 1 : 0, h.length - 2)
+  const minLength = Math.max(pending || (locked != null && locked !== 'bank') ? 1 : 0, 3 - used)
   const maxLength = expert ? h.length : Math.min(h.length, Math.max(2, minLength))
   let first,
     bestDist = Infinity
@@ -106,8 +107,11 @@ export function formulaPlan(hint, h, expert = true, proof, forced) {
       }
     }
   }
-  for (let n = minLength; n <= maxLength && bestDist; n++)
+  for (let n = minLength; n <= maxLength && bestDist; n++) {
+    const previous = bestDist
     visit((1 << h.length) - 1, n, value, undefined, pending, total === '—' ? '' : total)
+    if (proof && size && bestDist < previous) proof.digits = used + n
+  }
   return first
 }
 
