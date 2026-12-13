@@ -4,7 +4,7 @@ import { opal, railKey } from './opal.js'
 import { prices } from './opal-book.js'
 
 const marks = ['☀', '♦', '●']
-export function opalChoice(v, prior, { draw, facts }, curiosity) {
+export function opalChoice(v, prior, { draw, facts }, curiosity, read = Math.random) {
   if (prior.length !== v.round - 1 || !v.strip || !v.holdings) return
   const [a, b] = numbers(v.prompt)
   // The existing unopposed subset search can buy the best remaining set.
@@ -36,7 +36,7 @@ export function opalChoice(v, prior, { draw, facts }, curiosity) {
     bid <= a &&
     bid <= b + 1 &&
     game.secure(a, b, v.holdings, them, bid, expected - 1e-9) &&
-    Math.random() < (curiosity * (1 + repeated)) / (1 + prior.length - repeated)
+    read() < (curiosity * (1 + repeated)) / (1 + prior.length - repeated)
   )
     return String(bid)
   return String(sample(weights))

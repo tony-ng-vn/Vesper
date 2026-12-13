@@ -100,11 +100,11 @@ export function view(s, i) {
     actions: play ? out.actions || [] : [],
   }
 }
-function botChoice(s, v, skill) {
+function botChoice(s, v, skill, reportDraw) {
   if (!v.actions.length) return
   const plan = s.prepared?.[v.seat]
   const id =
-    (plan && studyChoice(v, s.recalled || [], plan)) ??
+    (plan && studyChoice(v, s.recalled || [], plan, reportDraw)) ??
     decide(v, skill, s.recalled, s.id === 'pact' ? s.history : undefined)
   return v.actions.find((a) => a.id === id) ?? pick(v.actions)
 }
@@ -114,17 +114,21 @@ export function bot(s, i, skill = s.skill) {
 export function play(s, i, id, capture) {
   return typeof id === 'string' && perform(s, i, id, capture)
 }
-export function playBot(s, i, capture) {
-  return perform(s, i, undefined, capture)
+// Synthetic comparisons can give report consultation its own stream.
+// The live house supplies no override and keeps its normal random draws.
+export function playBot(s, i, capture, reportDraw) {
+  return perform(s, i, undefined, capture, reportDraw)
 }
 // Build one fresh seat projection for decision, legality and recording.
 // Sealed choices can change between revisions, so never reuse a past view.
-function perform(s, i, id, capture) {
+function perform(s, i, id, capture, reportDraw) {
   if (!active(s, i)) return false
   const g = games[s.id]
   const shown = capture || id === undefined ? view(s, i) : g.view(s, i)
   const choice =
-    id === undefined ? botChoice(s, shown, s.skill) : shown.actions?.find((a) => a.id === id)
+    id === undefined
+      ? botChoice(s, shown, s.skill, reportDraw)
+      : shown.actions?.find((a) => a.id === id)
   if (!choice) return false
   id = choice.id
   capture?.(shown, choice)
