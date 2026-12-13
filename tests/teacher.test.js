@@ -215,19 +215,17 @@ test('Interference lessons cover a partner’s route, a public distance, a const
     s.target = 7
   })
   assert.match(note(hunt), /At B2 every miss/)
-  const bound = sample(
-    'bound',
-    [1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0],
-    (s) =>
-      (s.lots = [
-        [0, 5],
-        [1, 6],
-        [2, 9],
-        [0, 6],
-        [1, 8],
-        [2, 9],
-      ]),
-  )
+  const bound = sample('bound', [1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0], (s) => {
+    delete s.splitLots // A pre-split review.
+    s.lots = [
+      [0, 5],
+      [1, 6],
+      [2, 9],
+      [0, 6],
+      [1, 8],
+      [2, 9],
+    ]
+  })
   assert.match(note(bound), /set bonus above 10/)
   const gems = sample('gems', [0, 1, 0, 1], (s) => (s.lots = [1, 1, 2, 2, 0, 0, 0, 1]))
   assert.match(note(gems), /rival had 1 matching.*3-point gain/)

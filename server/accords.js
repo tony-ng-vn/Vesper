@@ -224,6 +224,7 @@ export function closeDesk(t) {
 // The raw engine and its opponent's dossier never reach the policy.
 export function prepareTable(t, m) {
   m.s.skill = 'expert'
+  if (m.s.id === 'bound' && t.phase === 'duel') m.s.drawSeat = 0
   if (m.s.id === 'bid') {
     // Cuts seat the higher qualifier first. The series alternates seats,
     // so its draw beneficiary must be found by seed, not by position.

@@ -423,7 +423,7 @@ export function reviews({
   }
   function tryBids(r, e) {
     return (
-      r?.game === 'bid' &&
+      (r?.game === 'bid' || (r?.game === 'bound' && e?.before?.splitLots)) &&
       !r.partial &&
       r.reason === 'completed' &&
       e?.seat === r.seat &&
@@ -922,7 +922,9 @@ export function reviews({
       const pending = 'Testing bid ' + bid + '…'
       node.textContent = pending
       try {
-        const { bidLesson } = await import('./auction-review.js')
+        const { bidLesson } = await (current.game === 'bound'
+          ? import('./gold-review.js')
+          : import('./auction-review.js'))
         if (
           node.textContent !== pending ||
           !node.isConnected ||

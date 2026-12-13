@@ -332,7 +332,7 @@ Arrange the numbers 1–49 in a 7 × 7 square. Each row, column and long diagona
 
 Duel · Auction · `bound`
 
-Build a personal cache by bidding 0–4 coins from a supply of 12. Only the high bidder pays. Equal bids discard the lot. At the end of six sales, score twice your smallest collection of red, blue or yellow plus the coins you saved.
+Bid 0–4 from 12 coins. High bid takes the lot and pays the difference. A tie splits the lot and each pays their bid. After six sales, add saved coins to twice your smallest color total. Highest score wins.
 
 ### Star Chart
 

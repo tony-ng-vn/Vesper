@@ -272,11 +272,15 @@ register(
   'bound',
   'Gold Standard',
   'Auction',
-  'Build a personal cache by bidding 0–4 coins from a supply of 12. Only the high bidder pays. Equal bids discard the lot. At the end of six sales, score twice your smallest collection of red, blue or yellow plus the coins you saved.',
+  'Bid 0–4 from 12 coins. High bid takes the lot and pays the difference. A tie splits the lot and each pays their bid. After six sales, add saved coins to twice your smallest color total. Highest score wins.',
   {
     setup(s) {
       s.turn = -1
-      s.lots = shuffle(seq(6, (k) => [k % 3, 4 + dice(5)]))
+      // Even lots have two equal shares. An older saved table still
+      // discards tied lots and charges the full winning bid.
+      s.splitLots = true
+      s.lots = shuffle(seq(6, (k) => [k % 3, 2 + 2 * dice(3)]))
+      s.score = [12, 12]
       s.coins = [12, 12]
       s.cache = [
         [0, 0, 0],
@@ -284,27 +288,54 @@ register(
       ]
     },
     view(s, i) {
+      const stakes = s.drawSeat == null ? 0 : s.drawSeat === i ? 1 : -1
       return {
+        ...(stakes ? { stakes } : {}),
+        ...(s.splitLots
+          ? { splitLots: true }
+          : {
+              previousRules:
+                'Build a personal cache by bidding 0–4 coins from a supply of 12. Only the high bidder pays. Equal bids discard the lot. At the end of six sales, score twice your smallest collection of red, blue or yellow plus the coins you saved.',
+            }),
+        of: 6,
         holdings: [...s.cache[i]],
         hint: 'Red / Blue / Yellow   ·   ' + s.cache[i].join('  /  '),
         strip: s.lots.map(([j, v], k) => ({
           text: 'RBY'[j] + v,
-          lit: k === s.round - 1,
-          done: k < s.round - 1,
+          lit: !s.over && k === s.round - 1,
+          done: s.over || k < s.round - 1,
         })),
-        prompt: 'Your coins  ' + s.coins[i] + '  ·  Rival  ' + s.coins[1 - i],
+        prompt:
+          'Your coins  ' +
+          s.coins[i] +
+          '  ·  Rival  ' +
+          s.coins[1 - i] +
+          (stakes > 0 ? ' · Draw advances you' : stakes < 0 ? ' · Must win' : ''),
         actions: seq(Math.min(4, s.coins[i]) + 1, (k) => act(k, k)),
       }
     },
     resolve(s, m) {
       let [j, v] = s.lots[s.round - 1],
         w = +(+m[1] > +m[0])
-      if (m[0] !== m[1]) {
+      const tied = m[0] === m[1]
+      const price = s.splitLots && !tied ? Math.abs(m[0] - m[1]) : +m[w]
+      if (!tied) {
         s.cache[w][j] += v
-        s.coins[w] -= +m[w]
+        s.coins[w] -= price
+      } else if (s.splitLots) {
+        for (let seat = 0; seat < 2; seat++) {
+          s.cache[seat][j] += v / 2
+          s.coins[seat] -= price
+        }
       }
       s.score = s.coins.map((c, i) => c + 2 * Math.min(...s.cache[i]))
-      note(s, 'Bids   ' + m.join('  ·  '))
+      if (s.splitLots) {
+        const lot = 'RBY'[j] + v + '   ·   '
+        const result = tied
+          ? 'Split ' + v / 2 + ' each for ' + price
+          : s.names[w] + ' won ' + m[w] + '–' + m[1 - w] + ' for ' + price
+        note(s, lot + result + (price === 1 ? ' coin' : ' coins'))
+      } else note(s, 'Bids   ' + m.join('  ·  '))
       if (s.round === 6) finish(s)
       else s.round++
     },
