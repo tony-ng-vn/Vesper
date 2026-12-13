@@ -603,7 +603,12 @@ const worldShader = {
    return aperture(q,.025+.011*clamp(wallDistance,0.,18.));
  }
  void main(){
-   if(mirrorPass>.5&&(kind>4.5||p.y<.009)) discard;
+   #ifdef ABOVE_FLOOR
+   const bool floorFinish=false;
+   #else
+   bool floorFinish=kind>4.5;
+   #endif
+   if(mirrorPass>.5&&(floorFinish||p.y<.009)) discard;
    vec3 n=normalize(normalLocal);
    vec3 world=(modelMatrix*vec4(p,1.)).xyz;
    vec3 view=normalize(cameraPosition-world);
@@ -687,7 +692,7 @@ const worldShader = {
       }
    }else if(kind<3.5){
       col*=1.45;
-   }else if(kind<4.5){
+   }else if(!floorFinish){
       vec3 nap=texture2D(velvetNR,uv*1.73).rgb;
       slope=(nap.xy-.5)*.84;
       col*=.97+noise*.39;
@@ -809,7 +814,7 @@ const worldShader = {
    vec3 light=sky*hemi+warm*(.095+L+center*focus*bake.g);
    light+=sky*daylight*.22*max(0.,dot(n,normalize(vec3(-1.,.62,.14))));
    light+=sunTint*sun*2.58;
-   if(kind>4.5){
+   if(floorFinish){
       light=sky*.41+warm*(.14+L+center*.94*bake.g)+sunTint*daylight*bake.b*.23+sunTint*sun*2.85*bake.b;
       bounce=mix(.17,1.,smoothstep(.0,1.,bake.r))*smoothstep(0.,.93,12.3-d);
    }
@@ -819,9 +824,9 @@ const worldShader = {
    if(station>.5) {
      lamps=porchLamp(world,n,view,rough,f0,-2.56)+porchLamp(world,n,view,rough,f0,2.56);
      // Share the same visibility between diffuse colour and specular return.
-     if(dot(n,glassSun)>0.)lit=kind>4.5?bake.b:litAt(world+.036*n,clarity>.5);
+     if(dot(n,glassSun)>0.)lit=floorFinish?bake.b:litAt(world+.036*n,clarity>.5);
      light=stationLight(n,lit,lamps.a)+vec3(1.,.776,.503)*through;
-     if(kind>4.5)bounce=mix(.24,1.,bake.r);
+     if(floorFinish)bounce=mix(.24,1.,bake.r);
    }
    float ceiling=station>.5?24.:mix(8.,14.,hall);
    float ao=bounce*(1.-.68*smoothstep(ceiling-2.8,ceiling+.55,p.y));
@@ -895,7 +900,7 @@ const worldShader = {
      float reflectedKey=pow(max(0.,dot(r,normalize(vec3(-.48,.32,.58)))),12.);
      reflection+=vec3(1.,.98,.78)*reflectedKey*(.32+.51*rubbed)*min(1.,col.r*2.5);
      light*=.55;
-   }else if(kind>4.5){
+   }else if(floorFinish){
      if(clarity>.5){
         vec2 coord=gl_FragCoord.xy/viewport;
         coord.y=1.-coord.y;
@@ -913,7 +918,7 @@ const worldShader = {
    }
    vec3 rgb=kind>2.5&&kind<3.5?col:(col*light*ao+reflection);
    if(kind<.5)rgb*=1.02;
-   if(kind>3.5&&kind<4.5&&station<1.5){
+   if(kind>3.5&&!floorFinish&&station<1.5){
      float weave=texture2D(noiseTex,uv*vec2(4.1,6.7)).r;
      rgb*=.83+.36*weave;
       // Grazing light lifts the directional pile on dressed surfaces.
@@ -930,7 +935,7 @@ const worldShader = {
      float clear=1.-cover;
      rgb*=contactUV.y>.5?.023+.977*clear*clear*clear:1.-.82*cover;
    }
-   if(hall>.5&&kind>3.5&&kind<4.5&&abs(p.y-1.13)<.05){
+   if(hall>.5&&kind>3.5&&!floorFinish&&abs(p.y-1.13)<.05){
      if (length(p.xz)<2.2){
        vec3 illumination=texture2D(feltLight,vec2(.5)+p.xz*vec2(1.,-1.)/4.68).rgb;
        float candle=length(abs(p.xz)-vec2(1.355));
@@ -3546,6 +3551,7 @@ function evictRoom(id) {
   const group = built[id]
   scene.remove(group)
   const owned = new Set([group.userData.full, group.userData.motion])
+  if (group.userData.slab) owned.add(group.userData.slab)
   for (const child of group.children) {
     // Chair geometry is shared by every room but its instance buffer is local.
     if (!child.userData.chairs) child.geometry.dispose()
@@ -3639,6 +3645,16 @@ function build(r) {
   // sampling. The travel shader still uses the shared uniforms below.
   for (const name of ['chill', 'hall', 'wooden', 'daylight', 'station', 'windowPlan'])
     mat.defines[name] = 'float(' + mat.uniforms[name].value + ')'
+  // The floor and ceiling share one mesh. Compile out the paving,
+  // foot traffic and mirror samples on walls and furnishings.
+  if (software) {
+    root.userData.slab = new T.ShaderMaterial({
+      ...worldShader,
+      uniforms: mat.uniforms,
+      defines: { ...mat.defines },
+    })
+    mat.defines.ABOVE_FLOOR = 1
+  }
   root.userData.full = mat
   root.userData.motion = new T.ShaderMaterial({
     vertexShader: worldShader.vertexShader,
@@ -3648,7 +3664,8 @@ function build(r) {
   startMesh()
   box(0, -0.126, 0, 24, 0.25, 24, stone, 5)
   if (!outside && !conservatory) box(0, high ? 14 : domestic ? 5.58 : 8, 0, 24, 0.3, 24, dark)
-  finishMesh(mat, 3)
+  finishMesh(root.userData.slab ?? mat, 3)
+  root.userData.slabMesh = root.children.at(-1)
   if (!outside && !conservatory)
     for (const basic of high ? [false, true] : [false]) {
       quick = compact = basic
@@ -4238,7 +4255,11 @@ function visibleRooms(r, open) {
           inMotion || endView || (neighbor && !openVista) ? primary : Infinity,
         )
       if (obj.geometry.attributes.finish)
-        obj.material = inMotion ? group.userData.motion : group.userData.full
+        obj.material = inMotion
+          ? group.userData.motion
+          : group.userData.slab && obj === group.userData.slabMesh
+            ? group.userData.slab
+            : group.userData.full
       if (obj.userData.basic != null && obj.userData.basic !== (inMotion || neighbor)) {
         obj.visible = false
         continue
