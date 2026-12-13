@@ -247,10 +247,77 @@ const floorLight = `
    vec4 sampleLight=texture2D(baked,uv);
    return mix(vec3(199.,150.,105.)/255.,sampleLight.rgb,sampleLight.a);
  }`
+// Use the same horizon, direct visibility and flagstone joints when a
+// Performance turn hands the scene back to the full material pass.
+const glassLighting = `
+ const vec3 glassSun=normalize(vec3(-.53,.83,-.84));
+ float forwardScatter(float mu,float g){
+    return (1.-g*g)/pow(max(.08,1.+g*g-2.*g*mu),1.5);
+ }
+ // Project onto the ground along the sun. Compare elevation with the
+ // first opaque silhouette on that ray. Atlas spans both station squares.
+ float litAt(vec3 point,bool filterEdge){
+   vec2 footprint=point.xz+point.y*vec2(53.,84.)/83.;
+   vec2 uv=(footprint-vec2(-18.,34.))/vec2(48.,64.);
+   if(max(abs(uv.x-.5),abs(uv.y-.5))>.5){
+     // Both wing decks extend past the atlas. Continue their shadows
+     // over the lawn to the actual eaves, 36.18 m off the centre line.
+     vec2 roof=footprint-8.237*vec2(53.,84.)/83.;
+     vec2 edge=abs(vec2(abs(roof.x)-23.99,roof.y-53.5))-vec2(12.19,6.655);
+     return point.y>8.237?1.:smoothstep(-.07,.07,max(edge.x,edge.y));
+   }
+   uv.y=1.-uv.y;
+   const vec2 meters=vec2(31.875,.12451172);
+   // Zero is a clear ray. The lawn and the bases of the hedges sit
+   // below the paving datum, outside the sun map's height range.
+   float height=max(0.,point.y);
+   if(!filterEdge)
+     return smoothstep(-.095,-.032,height-dot(texture2D(sunlight,uv).rg,meters));
+   // Compare depths at the four texel centres before interpolating
+   // coverage. A receiver can cross a 31.25 mm cell without a hard step.
+   const vec2 size=vec2(1536.,2048.);
+   vec2 f=fract(uv*size-.5);
+   uv-=f/size;
+   vec4 h=vec4(dot(texture2D(sunlight,uv).rg,meters),
+               dot(textureOffset(sunlight,uv,ivec2(1,0)).rg,meters),
+               dot(textureOffset(sunlight,uv,ivec2(0,1)).rg,meters),
+               dot(textureOffset(sunlight,uv,ivec2(1,1)).rg,meters));
+   vec4 clear=smoothstep(-.095,-.032,height-h);
+   return mix(mix(clear.x,clear.y,f.x),mix(clear.z,clear.w,f.x),f.y);
+ }
+ vec3 stationLight(vec3 n,float lit,float lantern){
+   // Cool skylight from above, amber return from the paving.
+   float exterior=step(1.5,station);
+   float skylight=.315+.197*n.y+exterior*.061;
+   float incident=max(0.,dot(n,glassSun))*lit;
+   vec3 light=vec3(.677,.817,1.)*skylight+vec3(1.,.796,.554)*(incident*(2.85+exterior*.33)+lantern*.23);
+   return light+vec3(1.,.69,.44)*(.095+.088*max(0.,dot(n,-glassSun)));
+ }
+ float outdoorPath(vec3 world){
+   // Include the open-air section before the door, whichever room owns
+   // the far surface.
+   return clamp((max(world.z,cameraPosition.z)-60.)/max(.001,abs(world.z-cameraPosition.z)),0.,1.);
+ }
+ vec3 stationAir(vec3 color,float distanceToEye,float mu,float clear){
+   // One extinction term for sky and sunlight. No independent glow
+   // toward the sun in front of the room's shadowed joinery.
+   vec3 air=vec3(.104,.151,.207)+vec3(1.,.773,.505)*(.32*forwardScatter(mu,.56)*clear);
+   return mix(color,air,1.-exp(-.0038*distanceToEye));
+ }
+ vec2 paving(vec2 uv,out vec2 course,out vec2 offset){
+   // The scan spans five courses, with the first vertical joint 98 px
+   // into 1024. Three flags fit between the brass strips outside. The
+   // interior uses metre squares starting at the threshold.
+   course=uv*(station>1.5?vec2(.75,1.5):vec2(1.));
+   offset=vec2(station>1.5?.5*step(.5,fract(course.y*.5)):0.,0.);
+   return station>.5?(course+vec2(.48,0.))*.2:uv/5.95;
+ }
+`
 const motionShader = `
- uniform sampler2D baked,ashlar,tiles,oak,parquet,ground;
+ uniform sampler2D baked,ashlar,tiles,oak,parquet,ground,sunlight;
  ${floorLight}
  uniform float wooden,hall,chill,station;
+ ${glassLighting}
  uniform mat4 modelMatrix;
  varying vec3 p,normalLocal,base;
  varying float kind;
@@ -271,10 +338,11 @@ const motionShader = `
   vec3 col=base;
   vec2 st=vec2(.5+p.x/24.,.5-p.z/24.);
   float ao=.54+.46*smoothstep(0.,1.44,p.y);
+  float direct=0.;
   if(kind<.5){
     col*=texture2D(ashlar,uv/4.85).rgb*5.9;
   }else if(kind<1.5){
-    col*=1.28+.63*abs(n.x);
+    col*=station>.5?.91:1.28+.63*abs(n.x);
   }else if(kind<2.5){
     col*=texture2D(oak,uv*vec2(.66,1.35)).g*2.86;
   }else if(kind>4.5){
@@ -282,17 +350,42 @@ const motionShader = `
     if(wooden>.5)col=pow(texture2D(parquet,uv/5.1).rgb,vec3(2.12));
     else {
       vec3 art=texture2D(ground,st).rgb;
-      col=mix(texture2D(tiles,uv/5.95).rgb*.39,art,smoothstep(.04,.26,art.r-art.b));
+      vec2 course,offset;
+      vec2 baseUV=paving(uv,course,offset);
+      vec3 tile=textureGrad(tiles,baseUV+offset*.2,dFdx(baseUV),dFdy(baseUV)).rgb;
+      float inlay=smoothstep(.04,.26,art.r-art.b);
+      col=mix(tile*.39,art,inlay);
+      if(station>.5){
+        // Match the slab and brass levels with an average vein colour.
+        float lum=dot(tile,vec3(.31,.51,.18));
+        col=station>1.5?tile*vec3(.254,.217,.191)
+             :mix(vec3(.68,.62,.62)*lum*lum,art*1.45,inlay);
+      }
+      direct=bake.b;
     }
     ao=bake.r;
     focus*=bake.g;
   }
   vec3 rgb=col*ao*(sky*(.23+.23*max(n.y,0.))+warm*(light+.114+exp(-dot(p.xz,p.xz)*.04)*(.17+focus*1.25)));
   if(station>.5){
-     vec3 sun=normalize(vec3(-.53,.83,-.84));
-     float depth=length(cameraPosition-world);
-     rgb+=col*(.32+1.56*max(dot(n,sun),0.))*vec3(1.,.842,.641);
-     rgb=mix(rgb,vec3(.64,.48,.32),1.-exp(-depth*depth*.00048));
+     vec3 delta=world-cameraPosition;
+     float depth=max(.001,length(delta));
+     if(kind<4.5)direct=litAt(world+.036*n,false);
+     rgb=col*ao*stationLight(n,direct,0.);
+     if(kind>.5&&kind<1.5){
+       // Even in motion, separate varnished iron from the bare metal.
+       // Approximate the gables by a single rough horizon.
+       float paint=smoothstep(.003,.018,min(base.g,base.b)-base.r);
+       vec3 f0=mix(min(vec3(.935),col*.83+.056),vec3(.038),paint);
+       vec3 ray=delta/depth;
+       float edge=1.-clamp(dot(n,-ray),0.,1.);
+       vec3 tint=mix(f0,vec3(.97),.74*edge*edge*edge);
+       float open=smoothstep(-.18,.32,reflect(ray,n).y);
+       if(station<1.5)open*=.44;
+       vec3 env=mix(vec3(.316,.228,.156),vec3(.793,.91,1.084),open);
+       rgb=rgb*mix(.41,.87,paint)+tint*env*(.42+.64*ao);
+     }
+     rgb=stationAir(rgb,depth,dot(delta,glassSun)/depth,mix(.31,.58,outdoorPath(world)));
   }
   if(abs(kind-3.)<.5)rgb=col;
   rgb=rgb/(vec3(1.)+.6*rgb);
@@ -338,7 +431,9 @@ const worldShader = {
  uniform mat4 modelMatrix;
  uniform sampler2D noiseTex,ground,ashlar,ashlarNR,bronzeNR,oak,tiles,tilesNR,marble,velvetNR,parquet,baked,mirror,feltLight,sunlight,traffic;
  ${floorLight}
+ ${glassLighting}
  uniform float mirrorPass,clarity,rawLight;
+ uniform mat4 projectionMatrix;
  ${finishCurve}
  // Isotropic GGX with height-correlated Smith masking and Schlick Fresnel.
  // Broaden very sharp lobes to match the angular size of a fixture.
@@ -356,21 +451,10 @@ const worldShader = {
     vec3 F=f0+(1.-f0)*pow(1.-v,5.);
     return min(vec3(4.2),F*(a*D*G));
  }
- float forwardScatter(float mu,float g){
-    return (1.-g*g)/pow(max(.08,1.+g*g-2.*g*mu),1.5);
- }
  uniform vec2 viewport;
  varying vec2 contactUV;
  varying vec3 p,normalLocal,base;
  varying float kind;
- // Project onto the ground along the sun. Compare elevation with the
- // first opaque silhouette on that ray. Atlas spans both station squares.
- float litAt(vec3 point){
-   vec2 uv=(point.xz+point.y*vec2(53.,84.)/83.-vec2(-18.,34.))/vec2(48.,64.);
-   if(max(abs(uv.x-.5),abs(uv.y-.5))>.5)return 1.;
-   float h=dot(texture2D(sunlight,vec2(uv.x,1.-uv.y)).rg,vec2(31.875,.12451172));
-   return smoothstep(-.095,-.032,point.y-h);
- }
  // The hall's prefiltered sun field leaves direct shadows sharp.
  // Each tile contains three heights at 1 m intervals. Adjacent
  // tiles share an endpoint for continuous interpolation.
@@ -393,6 +477,56 @@ const worldShader = {
    vec3 B=cross(n,T);
    B*=sign(dot(B,V));
    return normalize(n+T*delta.x+B*delta.y);
+ }
+ // Each oil lamp sees the room through both ends of the south
+ // soffit. The semicircle starts at 2.43 m with a 2.45 m clear radius.
+ vec4 porchLamp(vec3 world,vec3 n,vec3 view,float rough,vec3 f0,float x){
+   vec3 delta=vec3(x,3.19,60.532)-world;
+   float distance2=dot(delta,delta);
+   if(distance2>144.)return vec4(0.);
+   float open=1.;
+   if(world.z<59.17){
+     vec2 t=max(vec2(0.),vec2(58.735,59.886)-world.z)/delta.z;
+     vec2 u=world.x+t*delta.x;
+     vec2 h=max(vec2(0.),world.y-2.43+t*delta.y);
+     vec2 r=u*u+h*h;
+     float blocked=smoothstep(2.28,2.62,sqrt(max(r.x,r.y)));
+     open=max(1.-blocked,smoothstep(59.03,59.17,world.z));
+   }
+   vec3 direction=normalize(delta);
+   float amount=open*(1.-smoothstep(64.,144.,distance2))*5.6/(.5+distance2);
+   vec3 sheen=vec3(0.);
+   if(clarity>.5&&mirrorPass<.5)
+     sheen=gloss(n,view,direction,rough,f0,.032)*min(2.4,amount);
+   return vec4(sheen,amount*max(0.,dot(direction,n)));
+ }
+ // Project a metal reflection to the two gables and gallery eaves.
+ // A rougher finish averages more of the wall below each opening.
+ vec3 galleryReturn(vec3 point,vec3 ray,float rough){
+   float glass=smoothstep(-.18,.32,ray.y);
+   float windows=0.;
+   if(station<1.5){
+     vec2 side=2.*step(vec2(0.),ray.xz)-1.;
+     vec2 t=(vec2(11.63,11.84)-point.xz*side)/max(abs(ray.xz),vec2(.0001));
+     float distanceToWall=min(t.x,t.y);
+     if(distanceToWall>0.){
+       vec3 hit=point+ray*distanceToWall;
+       float blur=.18+min(distanceToWall,18.)*rough*rough;
+       float end=smoothstep(-blur,blur,t.x-t.y);
+       // The sheltered organ case faces the open southern fanlight.
+       float gable=ray.z>0.?mix(5.36,4.4,smoothstep(2.2,3.,abs(hit.x))):12.6;
+       float sill=mix(7.8,gable,end);
+       glass=smoothstep(sill-blur,sill+blur,hit.y);
+       float low=smoothstep(.57-blur,.57+blur,hit.y)*
+                 (1.-smoothstep(3.29-blur,3.29+blur,hit.y));
+       float high=smoothstep(4.5-blur,4.5+blur,hit.y)*
+                  (1.-smoothstep(7.56-blur,7.56+blur,hit.y));
+       float aisle=smoothstep(2.57-blur,3.03+blur,abs(hit.z));
+       windows=(1.-end)*(high+.84*low*aisle);
+     }
+   }
+   vec3 room=vec3(.316,.228,.156)+vec3(.744,.406,.195)*windows;
+   return mix(room,vec3(.793,.91,1.084),glass);
  }
  // Select actual apertures. No sun leaks through the book stacks, prison
  // cells or the west fireplace in the Living Quarters.
@@ -470,6 +604,7 @@ const worldShader = {
    vec3 n=normalize(normalLocal);
    vec3 world=(modelMatrix*vec4(p,1.)).xyz;
    vec3 view=normalize(cameraPosition-world);
+   float pixelsPerMetre=.5*projectionMatrix[1][1]*viewport.y/max(.1,length(cameraPosition-world));
    // Stone and wood run continuously across the 24 m room grid.
    // Lighting, foot traffic and inlay UVs remain room-local.
    vec3 axis=abs(n);
@@ -481,7 +616,7 @@ const worldShader = {
    float d=max(a.x,a.y),u=min(a.x,a.y);
    float noise=texture2D(noiseTex,uv*.31).r-.5;
    vec3 col=base;
-   float rough=.65,metal=0.;
+   float rough=.65,metal=0.,paint=0.,through=0.,thin=0.;
    vec3 warm=mix(vec3(1.,.566,.266),vec3(.39,.68,1.),chill);
    vec3 sky=mix(vec3(.48,.65,.97),vec3(.28,.51,.89),chill);
    vec2 floorUV=vec2(.5+p.x/24.,.5-p.z/24.);
@@ -499,6 +634,16 @@ const worldShader = {
       // the normal contribution to recover the scan's narrow gloss range.
       rough=.32+.54*(225./255.+dot(relief,vec3(-.1685,-.3315,.5)));
       col*=.82+noise*.38;
+      if(station>1.5){
+        // The pool stands at 576 mm. Follow the turned lip around each
+        // basin, including its underside, with a darker damp band.
+        float r=length(vec2(abs(p.x)-5.85,p.z+.6));
+        float waterline=1.-smoothstep(.576,.67,p.y+.095*noise);
+        float wet=(1.-smoothstep(2.04,2.21,r))*waterline;
+        rough=mix(rough,.23,wet);
+        col*=1.-wet*vec3(.47,.4,.31);
+        slope*=1.-.62*wet;
+      }
    }else if(kind<1.5){
       vec3 patina=texture2D(bronzeNR,uv*.78).rgb;
       slope=(patina.xy-.5)*.39;
@@ -510,12 +655,33 @@ const worldShader = {
       rough=max(.12,rough-.103*touched+.071*noise);
       col*=.9+noise*.38+.108*touched;
       col=mix(col,col*vec3(.53,.96,.79),smoothstep(.66,.95,patina.z+.48*noise)*.42);
+      if(station>.5){
+        // Turquoise painted iron has a dielectric finish. Bare brass
+        // fittings and tin pipework colour their own reflections.
+        paint=smoothstep(.003,.018,min(base.g,base.b)-base.r);
+        // Average the lobe as the 48–66 mm ribs fall below two pixels.
+        // Keep the wider pipework and fittings at full resolution.
+        float width=.055*pixelsPerMetre;
+        thin=(1.-smoothstep(.63,2.38,width))*smoothstep(6.2,8.25,p.y);
+        if(station<1.5&&p.z<-9.19&&p.z>-9.76&&abs(p.x)<7.3)thin=0.;
+        rough+=.116*paint+.235*thin;
+        slope*=1.-.47*thin;
+      }
    }else if(kind<2.5){
-      vec3 veneer=texture2D(oak,uv*vec2(.66,1.35)).rgb;
+      // Long boards stand upright on the organ case. Horizontal
+      // edges and the two manuals keep their grain along the rail.
+      bool upright=station>.5&&station<1.5&&!top&&p.z<-9.73;
+      vec2 grainUV=upright?uv.yx*vec2(.44,1.08):uv*vec2(.66,1.35);
+      vec3 veneer=texture2D(oak,grainUV).rgb;
       float grain=dot(veneer,vec3(.333));
       col*=pow(grain*2.6,2.3)*1.1;
       rough=.26+(1.-grain)*.33;
       slope=vec2(.018,grain*.27-.105);
+      if(upright){
+        col*=pow(grain*2.32,1.78);
+        rough-=.123*smoothstep(.36,.48,grain);
+        slope=vec2(grain*.57-.246,.004);
+      }
    }else if(kind<3.5){
       col*=1.45;
    }else if(kind<4.5){
@@ -523,10 +689,35 @@ const worldShader = {
       slope=(nap.xy-.5)*.84;
       col*=.97+noise*.39;
       rough=.54+nap.z*.41;
+      if(station>1.5){
+        // In the garden the pile finish identifies grass and clipped
+        // hedges. Vary growth across the bank without a velvet rim.
+        float tuft=texture2D(noiseTex,uv*vec2(.024,.037)).r;
+        col*=vec3(.87,.96,.74)*(.68+.6*tuft+.82*noise);
+        slope*=.31;
+        rough=.95;
+      }
+      if(station>.5&&station<1.5&&p.y>9.6&&p.z<-8.){
+        // The south face of the pleated organ canopy receives light
+        // through the silk from the fanlight behind it. Blend unresolved
+        // folds into the slope of the gathered drape.
+        float drop=clamp((14.763-p.y)/4.73,0.,1.);
+        float t=drop-.15*sin(3.14159*drop);
+        float wave=cos(3.14159*t);
+        vec3 drape=normalize(vec3(0.,-2.705+1.938*wave,4.73+2.495*wave));
+        float pitch=(13.352/36.)*(.048+.952*t);
+        float detail=smoothstep(1.75,5.5,pitch*pixelsPerMetre);
+        n=normalize(mix(drape,n,detail));
+        slope*=.48+.52*detail;
+        vec3 back=world-n*.045;
+        float direct=litAt(back,clarity>.5);
+        if(textureSize(parquet,0).x>1)
+          direct=mix(airVisibility(airPoint(back)),direct,.47*detail);
+        through=direct*(.17+.62*max(0.,dot(-n,glassSun)));
+      }
    }else{
       // Break the repeated material grid at low frequencies. Tile edges
       // stay registered between the colour map and the normal map.
-      vec2 st=uv/5.95;
       float wear=texture2D(noiseTex,vec2(.061*uv.x+.019*uv.y,.074*uv.y)).r;
       float polish=(1.-smoothstep(1.3,3.8,u))*(1.-wooden*.47);
       bake=floorLight(floorUV);
@@ -541,8 +732,13 @@ const worldShader = {
         map.z=clamp(.89-.48*wood.g,.52,.93);
         col=pow(wood,vec3(2.12))*.89;
       }else{
-        vec3 tile=texture2D(tiles,st).rgb;
-        map=texture2D(tilesNR,st).rgb;
+        vec2 course,offset;
+        vec2 st=paving(uv,course,offset);
+        // Differentiate the continuous coordinates. A half-brick shift
+        // must not send the seam and its normal to the coarsest mip.
+        vec2 stone=st+offset*.2;
+        vec3 tile=textureGrad(tiles,stone,dFdx(st),dFdy(st)).rgb;
+        map=textureGrad(tilesNR,stone,dFdx(st),dFdy(st)).rgb;
         vec3 vein=texture2D(marble,uv/6.4).rgb;
         vec3 art=texture2D(ground,floorUV).rgb;
         float inlay=smoothstep(.04,.26,art.r-art.b);
@@ -550,10 +746,18 @@ const worldShader = {
         vec3 granite=vec3(.102,.092,.092)*pow(lum*2.99,2.1)*vein.g*1.47;
         col=mix(granite,art*1.45,inlay);
         if(station>1.5){
-          vec2 joints=abs(fract(uv*vec2(.71,1.41)+vec2(step(.5,fract(uv.y*.705))*.5,0.))-.5);
-          float mortar=1.-smoothstep(.482,.5,max(joints.x,joints.y));
-          vec3 surface=texture2D(ashlar,uv/4.62).rgb;
-          col=vec3(.41,.305,.225)*surface*pow(lum*2.82,1.31)*(.53+.47*mortar);
+          col=vec3(.135,.104,.078)*pow(lum*2.5,1.72)*(.714+.47*vein.g);
+          map.xy=.5+(map.xy-.5)*vec2(.89,1.48);
+        }
+        if(station>.5){
+          // One tint per slab, fading below a few pixels. The worn
+          // stone takes a better polish than the recessed mortar.
+          float cut=textureLod(noiseTex,(floor(course+offset)+.5)/512.,0.).r-.5;
+          cut*=1.-smoothstep(.09,.46,length(fwidth(course)));
+          float grout=1.-smoothstep(.22,.355,lum);
+          float stoneArea=station>1.5?1.:1.-inlay;
+          col*=1.+stoneArea*(.5*cut-.18*grout);
+          map.z+=stoneArea*(.52*grout-.23*cut);
         }
       }
       slope=(map.xy-.5)*mix(.72,.31,wooden);
@@ -606,19 +810,14 @@ const worldShader = {
       light=sky*.41+warm*(.14+L+center*.94*bake.g)+sunTint*daylight*bake.b*.23+sunTint*sun*2.85*bake.b;
       bounce=mix(.17,1.,smoothstep(.0,1.,bake.r))*smoothstep(0.,.93,12.3-d);
    }
+   float lit=0.;
+   vec3 f0=mix(vec3(.038),min(vec3(.935),col*.83+.056),metal*(1.-paint));
+   vec4 lamps=vec4(0.);
    if(station>.5) {
-     vec3 sunRay=normalize(vec3(-.53,.83,-.84));
-     float outdoor=step(1.5,station);
-     float sunlit=max(0.,dot(n,sunRay));
-     float lit=kind>4.5?bake.b:litAt(world+.036*n);
-     if(kind<4.5&&clarity>.5&&sunlit>.03){
-       vec3 h=world+.036*n;
-       vec3 dx=vec3(.03125,0.,0.);
-       lit=(lit*2.+litAt(h+dx)+litAt(h-dx)+litAt(h+dx.zyx)+litAt(h-dx.zyx))/6.;
-     }
-     float skylight=.328+.206*n.y;
-     light=vec3(.89,.90,1.02)*skylight+vec3(1.,.79,.52)*(sunlit*lit*(1.98+outdoor*.89)+L*.23);
-     light+=vec3(1.,.683,.43)*(.182+.09*max(0.,dot(n,-sunRay)));
+     lamps=porchLamp(world,n,view,rough,f0,-2.56)+porchLamp(world,n,view,rough,f0,2.56);
+     // Share the same visibility between diffuse colour and specular return.
+     if(dot(n,glassSun)>0.)lit=kind>4.5?bake.b:litAt(world+.036*n,clarity>.5);
+     light=stationLight(n,lit,lamps.a)+vec3(1.,.776,.503)*through;
      if(kind>4.5)bounce=mix(.24,1.,bake.r);
    }
    float ceiling=station>.5?24.:mix(8.,14.,hall);
@@ -626,20 +825,44 @@ const worldShader = {
    float highlight=pow(max(0.,dot(r,key)),mix(96.,5.,rough));
    float spec=pow(max(0.,dot(r,normalize(lamp))),mix(96.,5.,rough))*L;
    vec3 reflection=vec3(0.);
+   if(station>.5){spec=0.;highlight=0.;}
    if(clarity>.5&&mirrorPass<.5&&abs(kind-3.)>.45){
-     vec3 f0=mix(vec3(.038),min(vec3(.935),col*.83+.056),metal);
-     vec3 local=gloss(n,view,normalize(lamp),rough,f0,.032);
-     reflection=local*warm*min(2.4,5.6/(.65+dot(lamp,lamp)));
      if(station>.5){
-       vec3 solar=normalize(vec3(-.53,.83,-.84));
-       reflection+=gloss(n,view,solar,rough,f0,.009)*vec3(2.1,1.65,1.03)*litAt(world+.038*n);
+       reflection=warm*lamps.rgb+gloss(n,view,glassSun,rough,f0,.009)*vec3(2.1,1.65,1.03)*lit;
      }else{
+       vec3 local=gloss(n,view,normalize(lamp),rough,f0,.032);
+       reflection=local*warm*min(2.4,5.6/(.65+dot(lamp,lamp)));
        reflection+=gloss(n,view,key,rough,f0,.043)*warm*(center*1.37);
        if(beam>.01)reflection+=gloss(n,view,normalize(vec3(-1.,.76,-.37)),rough,f0,.027)*sunTint*(beam*1.43);
      }
      reflection*=mix(.67,1.,metal)*ao;
    }
-   if(metal>.5){
+   if(metal>.5&&station>.5){
+     vec3 F=mix(f0,vec3(.97),fresnel*(1.-.58*rough));
+     vec3 returned=galleryReturn(p,r,rough);
+     if(station<1.5&&p.y>4.87&&p.z<-9.19&&p.z>-9.76&&abs(p.x)<7.3){
+       // The neighbouring pipes screen most of the wall from the
+       // turned tin. Resolve the bright southern fanlight across each
+       // barrel only while its diameter covers several pixels.
+       float resolution=.12*pixelsPerMetre;
+       float detail=smoothstep(2.1,6.7,resolution);
+       vec2 gable=normalize(vec2(-p.x,11.84-p.z));
+       vec2 direction=r.xz/max(.01,length(r.xz));
+       float exitRay=smoothstep(-.18,.44,direction.y);
+       float arc=smoothstep(.86,.995,dot(direction,gable));
+       vec3 radial=mix(vec3(.102,.068,.045),returned*.61,exitRay);
+       radial+=vec3(.92,.81,.69)*arc;
+       returned=mix(returned*.59,radial,detail);
+     }
+     reflection+=F*returned*(.42+.64*ao);
+     light*=mix(.41,.87,paint);
+     // Narrow bars share a pixel with the glazing. Integrate some of
+     // its radiance over each distant rib to limit silhouette sparkle.
+     float coverage=thin*(.30-.106*paint);
+     vec3 pane=mix(vec3(.164,.152,.137),vec3(.479,.528,.576),smoothstep(.13,.51,-view.y));
+     light*=1.-coverage;
+     reflection=mix(reflection,pane,coverage);
+   }else if(metal>.5){
      // Box projected bands of clerestory glazing and the central candelabrum.
      // Intersection in the horizontal slab. A vertical reflection has
      // no wall hit and cannot pick up a fictitious bright window.
@@ -682,12 +905,12 @@ const worldShader = {
      reflection+=warm*spec*.14+sky*fresnel*.017;
    }else{
      reflection+=warm*(spec*.087+highlight*.037)*(1.-rough);
-     if(kind>3.5)reflection+=fresnel*(.022+col*.27);
+     if(kind>3.5&&station<1.5)reflection+=fresnel*(.022+col*.27);
      if(abs(kind-2.)<.25)reflection+=col*warm*(.05+fresnel*.34)*(.82+noise*.24);
    }
    vec3 rgb=kind>2.5&&kind<3.5?col:(col*light*ao+reflection);
    if(kind<.5)rgb*=1.02;
-   if(kind>3.5&&kind<4.5){
+   if(kind>3.5&&kind<4.5&&station<1.5){
      float weave=texture2D(noiseTex,uv*vec2(4.1,6.7)).r;
      rgb*=.83+.36*weave;
       // Grazing light lifts the directional pile on dressed surfaces.
@@ -717,13 +940,8 @@ const worldShader = {
    if(hall>.5&&p.y>1.1&&p.y<1.96&&length(p.xz)<2.45)rgb*=1.15;
    float dist=length(cameraPosition-world);
    if(station>.5){
-     float f=1.-exp(-max(0.,dist-1.)*.0105);
-     vec3 sunRay=normalize(vec3(-.53,.83,-.84));
-     float face=pow(max(0.,dot(-view,sunRay)),12.);
-     if(metal>.5)rgb+=col*(.16+.38*max(0.,r.y))+.39*pow(max(dot(sunRay,r),0.),38.)*vec3(1.,.85,.66);
-     vec3 haze=vec3(.67,.52,.379)+vec3(.47,.38,.22)*face;
-     rgb=mix(rgb,haze,f*(station>1.5?.98:.62));
-     rgb+=face*vec3(.085,.055,.034);
+     float outdoors=outdoorPath(world);
+     float clear=mix(.31,.58,outdoors);
      if(clarity>.5&&station<1.5&&mirrorPass<.5){
        // Clip at floor height and the doorway before integration. Each
        // step samples the fraction of sunlit air, not a binary shadow.
@@ -740,14 +958,11 @@ const worldShader = {
          for(int j=0;j<8;j++)total+=airVisibility(a+(float(j)+.5)*delta);
        }else{
          // Use direct occluders if the field is still loading or unavailable.
-         for(int j=0;j<8;j++)total+=litAt(world+view*(start+(float(j)+.5)*gap));
+         for(int j=0;j<8;j++)total+=litAt(world+view*(start+(float(j)+.5)*gap),false);
        }
-       // Beer transmittance bounds the integrated density, even at the
-       // far end of the nave. Use the same direction as the shadow atlas.
-       float medium=(1.-exp(-.027*gap*total))/.027;
-       float phase=forwardScatter(dot(-view,sunRay),.44);
-       rgb+=vec3(1.,.761,.493)*medium*(.0057+.005*phase);
+       clear=.58*outdoors+gap*total/max(.001,dist);
      }
+     rgb=stationAir(rgb,dist,dot(-view,glassSun),clear);
    }
    float fog=station>.5?0.:1.-exp(-dist*dist*.00066);
    rgb=mix(rgb,mix(vec3(.066,.061,.068),vec3(.021,.057,.095),chill),fog);
@@ -968,7 +1183,7 @@ function mountPlate(dst, x, y, z, w, h) {
   }
 }
 
-function flushLayers() {
+function flushLayers(leaded) {
   for (let dst of Object.values(layers)) {
     let geo = new T.BufferGeometry()
     for (let [name, attr, n] of [
@@ -980,7 +1195,8 @@ function flushLayers() {
       geo.setAttribute(name, new T.Float32BufferAttribute(dst[attr], n))
     geo.setIndex(dst.i)
     const soft = dst.texture === tex.spot
-    let material = new T.ShaderMaterial({
+    const sash = leaded && (dst.texture === tex.window || dst.texture === tex.ice)
+    const decalShader = {
       uniforms: { surface: { value: dst.texture } },
       vertexShader: `attribute vec4 tint;attribute vec2 shift;varying vec4 col;varying vec2 v;
    void main(){vec4 mv=modelViewMatrix*vec4(position,1.);mv.xy+=shift;
@@ -994,7 +1210,8 @@ function flushLayers() {
       depthWrite: !soft && !dst.halo,
       transparent: true,
       blending: dst.halo ? T.AdditiveBlending : T.NormalBlending,
-    })
+    }
+    const material = new T.ShaderMaterial(sash ? leaded(dst.texture) : decalShader)
     let mesh = new T.Mesh(geo, material)
     mesh.renderOrder = dst.halo ? 4 : soft ? 3 : 2
     mesh.frustumCulled = !dst.halo
@@ -3434,6 +3651,7 @@ function build(r) {
       if (high) root.children.at(-1).userData.basic = basic
     }
   quick = compact = false
+  let leaded
   if (r.style === 'wing') {
     let glass = { panel() {}, finish() {} }
     if (sampler && (outside || conservatory)) {
@@ -3478,6 +3696,7 @@ function build(r) {
     })
     finishMesh(mat, 1)
     glass.finish()
+    leaded = glass.leaded
   }
   for (let t of tables)
     if (t.room === r.id) {
@@ -3507,7 +3726,7 @@ function build(r) {
   finishMesh(mat, 0)
   placeSeats(mat)
   if (sampler && typeof coverTables === 'function') coverTables(T, root, r)
-  flushLayers()
+  flushLayers(leaded)
   root.updateMatrixWorld(true)
   for (const child of root.children) {
     const geometry = child.geometry
