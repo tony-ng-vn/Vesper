@@ -49,6 +49,7 @@ export function totals() {
     blockedProbes: 0,
     challenges: 0,
     matches: 0,
+    flips: 0,
     moves: 0,
     guestMoves: 0,
     houseMoves: 0,
@@ -389,6 +390,25 @@ export function session(seed, index, stats = totals(), recordResult) {
         continue
       }
       const g = pick(choices)
+      const memory = g.peer.state.match
+      if (s.id === 'memory' && m.turned) {
+        // Turning the cards is a private reveal, not a scored decision.
+        const { seat, rev, deadline } = memory
+        expect(memory.strip == null && memory.memorize?.length === 6, 'early shared cards')
+        expect(memory.actions.length === 1 && memory.actions[0].id === 'turn', 'missing turnover')
+        const other = users.get(ids[1 - seat])
+        const previous = other?.peer.state
+        const count = record.events.length
+        const flip = { id: 'turn', key, seat, rev }
+        g.send('act', flip)
+        g.send('act', flip)
+        const pair = g.peer.state.match
+        expect(pair.memorize == null && pair.strip?.length === 3, 'bad turnover')
+        expect(pair.actions.length === 15 && pair.play, 'unplayable pair')
+        expect(record.events.length === count && rev === pair.rev, 'turnover counted as a move')
+        expect(deadline === pair.deadline && other?.peer.state === previous, 'turnover changed another seat or the clock')
+        stats.flips++
+      }
       const { seat, actions, rev } = g.peer.state.match
       expect(ids[seat] === g.id && actions.length > 0, 'unplayable active turn')
       const allowed = actions.filter((a) => !flags.has(a.id))

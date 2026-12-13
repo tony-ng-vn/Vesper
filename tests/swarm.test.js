@@ -153,6 +153,15 @@ test('seeded guest journeys replay exact choices and payouts without depending o
   assert.deepEqual(run(), run())
 })
 
+test('Afterimage turns ten private hands but archives only the ten choices', () => {
+  const stats = totals()
+  session(20261212, 27, stats, () => {})
+  assert.equal(stats.games.memory, 1)
+  assert.equal(stats.flips, 10)
+  assert.equal(stats.moves, 10)
+  assert.equal(stats.guestMoves, 10)
+})
+
 test('a failed synthetic assertion returns the seed and restores the local clock and random source', () => {
   const original = Date.now,
     random = Math.random
