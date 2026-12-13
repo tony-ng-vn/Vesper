@@ -1,5 +1,5 @@
 import { cellName } from '../public/patterns.js'
-import { register, seq, pick, shuffle, sum, act, grid, finish, note } from './engine.js'
+import { register, seq, pick, shuffle, sum, act, grid, finish, note, seatLabel } from './engine.js'
 const tokens = ['○', '●']
 const pos = (i, n) => [i % n, Math.floor(i / n)]
 function next(i, n, x, y) {
@@ -93,7 +93,7 @@ function lineGame(n, goal, kind) {
             ? ' locked '
             : ' covered '
           : ' played '
-      note(s, s.names[i] + move + cellName(k, n))
+      note(s, seatLabel(i) + move + cellName(k, n))
       s.score[i] = Math.max(s.score[i], run(s.b, n, k, i))
       if (s.score[i] >= goal) return finish(s, i, goal + ' in a row')
       s.turn = 1 - i
