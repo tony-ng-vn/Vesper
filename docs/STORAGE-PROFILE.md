@@ -27,6 +27,56 @@ node bench/storage-frames.mjs ../baseline .
 
 This command captures one complete twelve-seat programme from each edition. It plays those frames through each queue in forward then reverse implementation order. It aborts if the SHA-256 digest of the serialized recipient index, event name and payload stream differs anywhere. The input frames stay in memory. This measures delivery work before actual networking and disk I/O. The number of actions can vary across fresh runs.
 
+## Returning guests and SQL traffic
+
+On Linux with Node 24, Python 3, Git and local PostgreSQL binaries, run the following from a checkout with `npm ci` complete. Use an ordinary user and an existing private parent directory. The runner rejects a reused output path. Set `PG_BINDIR` if `pg_config` is unavailable. Use a short `TMPDIR` such as `/tmp` for the Unix socket.
+
+```sh
+bash bench/storage-meter.sh ../vesper-smoke smoke
+bash bench/storage-meter.sh ../vesper-house all
+bash bench/storage-meter.sh ../vesper-busy-wake shared-wake
+```
+
+The first command plays one 12-person returning tournament. The second runs seven independent visits in sequence. The last isolates the effect of notifications on a crowded returning house. Run any single visit by replacing `all` with its name.
+
+| Visit | What runs |
+| --- | --- |
+| `fresh` | 100 new guests, eight concurrent Twelve competitions, four spectators. |
+| `inline` | The same load with 96 prior journals saved inline. |
+| `shared` | Convert the same kind of prior journals in a disposable database before the workers start. |
+| `quiet` | Stagger 100 arrivals, observe 11 seconds of lease renewals and verify a roster change. |
+| `direct`, `wake` | Two players exchange 64 whispers and 64 pieces. Two witnesses must receive neither. The second visit enables notifications. |
+| `walk` | 100 observers follow 24 waves of movement, including one guest, half of the house and everyone together. |
+
+The runner copies local game code and materials into a private temporary directory, links installed dependencies and prepares graphics before timing. `SOURCE_DIR` can select another compatible checkout. Each visit starts two workers and a new PostgreSQL cluster without a TCP listener. Only the test cluster uses 32 MiB minimum and 128 MiB maximum WAL settings. Normal sync and durability settings apply. Leave production data and credentials out of the benchmark. The other profiling commands above retain their existing probes.
+
+A returning visit plays a preceding season through the dealer, then restores the synthetic profiles. The live season uses normal deals. Every 17th move is also submitted a second time. The visit checks rewards, private views, public scores and foreign review denials. A final audit matches every journal link to the saved seat after worker shutdown. Setup, conversion and the audit fall outside the measurements.
+
+### Reading a visit
+
+Keep the output private. `summary.json` holds the measurements, `season-party-*.json` includes individual turn times and `probe-0.json` and `probe-1.json` describe the workers. A failed visit retains its diagnostic log. The output root records the Git revision when available, source and fixture hashes, and runtime versions. Compare repeats of a single treatment with `python3 bench/storage-summary.py ../run-1/shared ../run-2/shared`. The summary gives medians of runs. To compare pooled p95 or p99, combine the underlying `responseMs` arrays and take the nearest rank.
+
+- A turn starts when a client sends a decision and ends at its first observed change of turn or match. These local socket times exclude internet delay, TLS and rendering.
+- `socketBytes` counts both directions of guest TCP payload for the whole visit. `competitionBytes` covers only play. `bytes` counts the worker PostgreSQL stream during completed queries, excluding the initial handshake and traffic arriving between queries. These are separate connections. Per-action figures divide by accepted decisions. Concurrent actions overlap, so elapsed competition time divided by actions measures throughput.
+- `lockP95` includes the row lock and any snapshot read. `exchangeP95` covers a house write and its accompanying outbox work. `transactionP95` includes the enclosed queries. Values are separate for each worker. `over20sql` excludes enclosing transactions. Backend CPU is sampled from Linux process ticks and is unavailable if a backend has exited.
+- The quiet, direct and walking byte counts cover the stated observation interval. Direct and walking CPU uses worker samples at query completion. Guest and database meters have different boundaries. Compare the same visit and repeat in reverse order on the same hardware.
+
+### Capacity observations
+
+In local two-worker trials on two shared logical CPUs, the following 100-guest samples used the same prior-season preparation. The first three rows pool two visits per treatment against `eed7e16` with the mail and idle changes. The last two are single visits at `b8e1739` before the graphics startup worker. Each block has its own control.
+
+| Sample | Decisions | p50 ms | p95 ms | p99 ms | PG bytes per decision | Guest bytes per decision |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Paired inline | 8,049 | 183.37 | 357.67 | 482.03 | 246,301 | 5,724 |
+| Paired shared | 8,107 | 81.05 | 188.12 | 307.76 | 93,584 | 5,728 |
+| Paired shared with wake | 8,077 | 104.76 | 247.38 | 427.31 | 93,907 | 5,719 |
+| Integrated inline | 4,012 | 267.72 | 646.60 | 866.20 | 249,247 | 5,741 |
+| Integrated shared | 3,965 | 137.03 | 304.01 | 455.90 | 88,989 | 5,743 |
+
+Over all four shared visits in the first block, p95 was 224.61 ms. The integrated shared run had seven decisions above 500 ms, compared with 419 inline. A single house still serialized eight competitions. The shared run had 271 of 403 lock reads and 244 of 373 write exchanges above 20 ms. These visits demonstrate successful local play at 100 guests. They establish neither a hosting limit nor a latency guarantee.
+
+[Shared journals](JOURNALS.md) require an offline conversion, compatible workers and a verified backup. Keep [notifications](POSTGRES-MAIL.md) off unless tested on the intended workload and a session-persistent connection. The quiet pair delivered whispers faster with wake, while busy p95 rose 31.5% in the paired returning trials. In the integrated run the large reduction in SQL traffic left guest bytes per action almost unchanged.
+
 ## Guarantees
 
 The SQLite writer projects state in a per-connection capture function. It copies the smaller projected payload before the next mutation, holds every event and replacement disconnect in order, and releases them after the durable revision. A write failure discards the queue and makes it terminal. A roster is an immutable public snapshot. Legacy clients still receive full state. Database-free previews and injected callbacks retain their existing scheduling.
