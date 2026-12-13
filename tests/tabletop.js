@@ -531,6 +531,7 @@ try {
         [390, 844],
         [320, 568],
         [568, 320],
+        [520, 460], // A split window between portrait and widescreen controls.
         [844, 390],
         [768, 1024],
         [1024, 620],

@@ -5741,12 +5741,12 @@ body.still #modal > .panel {
   .regalia .royal-caption h2 {font-size:16px}
   .regalia .royal-bar .btn, .regalia .royal-bar .btn:not(:has(span)) {width:33px;min-height:33px}
 }
-@media (max-height:545px) and (orientation:portrait), (max-width:520px) and (min-aspect-ratio:6/5) {
+@media (max-height:545px) and (orientation:portrait), (max-height:545px) and (1/1 < aspect-ratio < 6/5), (max-width:520px) and (min-aspect-ratio:6/5) {
   #modal .inlaid .seatTop .btn {width:32px;min-height:32px;padding:0;gap:0;font-size:0}
   #modal .inlaid .seatTop .ico {width:16px;height:16px}
   #modal .inlaid .seatTop .row {gap:4px}
 }
-@media (max-height:545px) and (orientation:portrait) {
+@media (max-height:545px) and (orientation:portrait), (max-height:545px) and (1/1 < aspect-ratio < 6/5) {
   .regalia .royal-result {top:49%;gap:2cqh}
   .regalia .royal-result .row {gap:5px}
   .regalia .royal-result .btn {min-height:33px}
@@ -5771,6 +5771,37 @@ body.still #modal > .panel {
   #modal .inlaid[data-game=doubt] .hand .move {min-height:27px;padding-block:2px}
   #modal .inlaid[data-game=doubt] .hand {row-gap:4px}
   #modal .inlaid[data-game=doubt] .felt .strip .chip {width:33px}
+}
+
+/* Shallow split windows need the folded header. Keep the board full-size
+   by putting each score beside the stones, below the candle. */
+@media (max-height:545px) and (1/1 < aspect-ratio < 6/5) {
+  #modal .inlaid .matchTitle {max-width:calc(100% - 136px)}
+  #modal .inlaid:is([data-game=five],[data-game=blind]) .score:not(.group) {
+    position:absolute;
+    top:50%;
+    transform:translateY(-50%);
+    padding-inline:4%;
+    pointer-events:none;
+  }
+  #modal .inlaid:is([data-game=five],[data-game=blind]) .score:not(.group) .rival {
+    display:grid;
+    gap:4px;
+    font-size:12px;
+    width:min(17%,max(38px,50% - 142px));
+    justify-items:center;
+  }
+  #modal .inlaid:is([data-game=five],[data-game=blind]):not([data-phase=result]) .felt .grid.lineGame {--sz:24px}
+  #modal .inlaid[data-game=doubt] .felt {padding-block:14px;gap:4px}
+  #modal .inlaid[data-game=doubt] .hand {width:min(90%,450px)}
+  #modal .inlaid[data-game=doubt] .hand .move {line-height:1;font-size:15px}
+  #modal .inlaid[data-game=bingo] .hand {display:grid;grid-template-columns:repeat(9,auto);gap:4px}
+  #modal .inlaid[data-game=bingo] .hand .move {width:min(8vw,42px);min-width:0;min-height:32px;padding:3px}
+}
+
+@media (max-height:455px) and (1/1 < aspect-ratio < 6/5) {
+  #modal .inlaid .felt {padding-block:10px;gap:4px}
+  #modal .inlaid .seatBottom {margin:0;padding-block:0}
 }
 @media (max-width:520px) and (min-aspect-ratio:6/5) {
   .regalia .royal-result {max-width:98%;width:98%;gap:3cqh}
@@ -5832,7 +5863,7 @@ body.still #modal > .panel {
 }
 /* At the smallest dimensions an eleven-cell row needs 264px before
    any trim. Spoken coordinates remain on each square. */
-@media (max-width:315px) and (orientation:portrait),(max-height:545px) and (orientation:portrait),(max-height:310px) and (min-aspect-ratio:6/5),(max-width:564px) and (min-aspect-ratio:6/5) {
+@media (max-width:315px) and (orientation:portrait),(max-height:545px) and (orientation:portrait), (max-height:490px) and (1/1 < aspect-ratio < 6/5),(max-height:310px) and (min-aspect-ratio:6/5),(max-width:564px) and (min-aspect-ratio:6/5) {
   #modal .inlaid.board-layout[data-game='five'] .felt .grid.lineGame:not(.lights) {
     --sz:24px;
     margin:0;
