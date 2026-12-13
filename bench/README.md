@@ -52,3 +52,17 @@ RESULTS=captures/paired REPEAT=3 node bench/pairs.mjs ../original ../revised des
 The result directory must be empty. Each paired measurement uses the same browser build, route and network settings. The first build alternates on successive runs of a profile. Browser, guest, local port and database are new for each run. A warm reload stays within that browser. Preserve pairs.json along with both subdirectories. A dirty revision or an unversioned source directory needs a separate record of the exact input. The tool times a new server startup only incidentally, before the measured network connection.
 
 For each timed input, the guest page records elapsed time to the next animation callback, the first callback where the expected DOM state exists and the following callback. For example, a journal search must reduce the number of listings while retaining the Crown result. A card must leave the hand and a video must advance its media clock. These checks use DOM presence, without forcing synchronous layout. The independent controller still waits for visibility or disappearance and two more frames. Neither callback measures physical display refresh. On startup, firstRoomTarget and firstWorldTarget describe the first post-reveal animation callbacks with room controls or the visible 3D surface and its location name respectively. They can differ on a slow machine. The external interactive time also checks the actual expected table or location.
+
+## First seat after a restart
+
+Use `REPEAT=10 node bench/boot.mjs /path/to/earlier .` with an installed
+Node 24 game at each path. Each arm gets a temporary copy of the server,
+the same start sequence and a separate cache. Alternating order controls
+for the first and second positions. Each run times listening, a real guest
+state, the page, the five arrival assets, then every packed asset, in ms
+from initial launch. A second launch reuses that arm’s packed files. The
+script checks byte identity, HEAD and ranges. A Linux host also reports
+process ticks for the server, including packing threads. Use `getconf CLK_TCK`
+for the number of ticks per second. Compare wall and CPU separately.
+These are local server and transport timings. Browser readiness is measured
+by the separate visit suite.

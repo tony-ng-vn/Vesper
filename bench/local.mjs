@@ -94,7 +94,7 @@ export async function withHouse(run, options = {}) {
   let conn,
     stderr = ''
   const house = spawn(process.execPath, ['server/index.js'], {
-    cwd: root,
+    cwd: options.cwd ?? root,
     env,
     stdio: ['ignore', 'pipe', 'pipe'],
   })
@@ -112,6 +112,7 @@ export async function withHouse(run, options = {}) {
     })
     assert.ok(port > 0)
     conn = await relay(port)
+    conn.pid = house.pid
     const result = await run(conn)
     assert.ok(house.exitCode == null && house.signalCode == null, 'isolated server exited during test')
     return result
