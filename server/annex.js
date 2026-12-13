@@ -1,3 +1,5 @@
+import { courseMoves, dieFaces, rollGain } from '../public/rolling.js'
+import { cubeDeals } from './cube-deals.js'
 import { cellName, oracleTests } from '../public/patterns.js'
 import { formulaRank } from '../public/formula-pairs.js'
 import { starEnds } from '../public/stars.js'
@@ -289,16 +291,46 @@ register(
   'cube',
   'The Rolling Die',
   'Spatial',
-  'Roll a cube from the top left to the opposite corner. Each face is numbered and opposite faces sum to seven. Score the upward face after each roll. You can only roll right or down. Both players take the same course. Higher sum wins.',
+  'Roll right or down from the top left to the opposite corner in eight steps. Both players choose in secret. Your die is light. The dark die belongs to your rival. Each die shows its top, north and east faces. Roll right to lift the opposite of east. Roll down to lift north. Opposite faces add to seven. Each roll scores the new top face. Gold squares double it. A dark dot marks a possible meeting. On the same square, the lower face takes both scores. On equal faces, each keeps their own. You always meet at the finish. Highest total wins.',
   {
     setup(s) {
-      s.pos = 0
-      s.faces = [1, 2, 3]
+      const [a, b, x, y] = pick(cubeDeals)
+      s.course = { at: [0, 0], dice: dice(2) === 1 ? [x, y] : [y, x], gold: [a, b] }
+      s.turn = -1
     },
-    view(s) {
-      let [u, n, e] = s.faces,
+    view(s, i) {
+      if (s.course) {
+        const seats = [i, 1 - i]
+        const at = seats.map((j) => s.course.at[j])
+        const dice = seats.map((j) => s.course.dice[j])
+        const gold = s.course.gold
+        const faces = dice.map(dieFaces)
+        const pips = (j) => '⚀⚁⚂⚃⚄⚅'[faces[j][0] - 1]
+        const label = ([u, n, e]) => 'top ' + u + ', north ' + n + ', east ' + e
+        const cells = seq(25, (k) => {
+          if (k === at[0]) return pips(0) + (k === at[1] ? pips(1) : '')
+          if (k === at[1]) return 'R' + pips(1)
+          if (gold.includes(k)) return '×2'
+          if (k === 24) return '⚑'
+          return ''
+        })
+        return {
+          of: 8,
+          hint: 'Your die, ' + label(faces[0]) + '. Rival die, ' + label(faces[1]) + '.',
+          course: { at, dice, gold },
+          ruling: s.ruling,
+          ...grid(5, cells, [], { [at[0]]: { lit: true } }),
+          actions: courseMoves(s.course, i).map(({ at: k }) =>
+            act(k, k === at[0] + 1 ? 'Right' : 'Down', 'cell'),
+          ),
+        }
+      }
+      // Older saved games have one die and two consecutive solo runs.
+      const [u, n, e] = s.faces,
         k = s.pos
       return {
+        previousRules:
+          'Roll a cube from the top left to the opposite corner. Each face is numbered and opposite faces sum to seven. Score the upward face after each roll. You can only roll right or down. Both players take the same course. Higher sum wins.',
         faces: [u, n, e],
         hint: 'Top ' + u + '   ·   North ' + n + '   ·   East ' + e,
         ...grid(
@@ -309,14 +341,36 @@ register(
         ),
       }
     },
+    resolve(s, moves) {
+      const at = moves.map(Number)
+      const next = at.map((k, i) => courseMoves(s.course, i).find((n) => n.at === k))
+      const shown = next.map((n) => n.top)
+      const gold = s.course.gold
+      const gain = rollGain(at, shown, gold)
+      s.course = { at, dice: next.map((n) => n.code), gold }
+      for (let i = 0; i < 2; i++) s.score[i] += gain[i]
+      s.ruling = { v: 1, round: s.round, shown, at, gold, gain }
+      if (at[0] === at[1]) {
+        const win = Number(gain[1] > gain[0])
+        note(
+          s,
+          cellName(at[0], 5) +
+            '  ·  ' +
+            (shown[0] === shown[1] ? 'Both +' + gain[0] : s.names[win] + ' takes ' + gain[win]),
+        )
+      } else note(s, s.names.map((name, j) => name + ' +' + gain[j]).join('  ·  '))
+      if (s.round === 8) finish(s)
+      else s.round++
+    },
     move(s, i, id) {
-      let [u, n, e] = s.faces
+      const [u, n, e] = s.faces
       s.faces = +id === s.pos + 1 ? [7 - e, n, u] : [n, 7 - u, e]
       s.score[i] += s.faces[0]
       s.pos = +id
       if (s.pos === 24) {
         if (!i) {
-          this.setup(s)
+          s.pos = 0
+          s.faces = [1, 2, 3]
           s.turn = 1
           s.round++
         } else finish(s)

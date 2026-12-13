@@ -107,7 +107,13 @@ export function cubeValue() {
       visit(next, [...route, id])
     }
   }
-  visit(start('cube'), [])
+  // Restore the archived solo course used by the opening study.
+  const s = start('cube')
+  delete s.course
+  s.turn = 0
+  s.pos = 0
+  s.faces = [1, 2, 3]
+  visit(s, [])
   assert.equal(paths.length, 70)
   const best = Math.max(...paths.map((p) => p.score))
   return {

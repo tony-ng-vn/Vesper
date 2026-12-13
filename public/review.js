@@ -2,6 +2,7 @@ import { signal, lesson } from './patterns.js'
 import { crownWinner, leader } from './scoring.js'
 import { crownPair } from './crown-pair.js'
 import { scoreQuestion } from './ruling.js'
+import { rollComparison } from './rolling-review.js'
 // The no-database preview keeps only the current guest's filtered reviews.
 // A normal house always reads its authoritative archive via the server.
 const pageSize = 15
@@ -736,7 +737,8 @@ export function reviews({
         ruling.gain.every((n, i) => n === e.after.score?.[i] - b.score?.[i])
       )
         detail += scoreQuestion(r.game, r.seat, e.round, ruling, esc)
-      if (!incomplete && !drill && !reveal && answer === undefined && e.after) detail += advice(e)
+      if (!incomplete && !drill && !reveal && answer === undefined && e.after)
+        detail += advice(e) + rollComparison(r, e)
       if (!drill && e.after)
         detail +=
           '<div class="record-score">' +

@@ -577,6 +577,44 @@ test('a guest can answer a resident opening, keep the seat on reconnect and retu
   assert.deepEqual(a.state.me.history.bot0, { played: 2, wins: 1, last: 'hunt' })
 })
 
+test('Rolling Die reconnects between seals and restores both public bearings through the finish', (t) => {
+  const { connect, advance, h, db } = run(t)
+  t.mock.method(Math, 'random', () => 0.51)
+  let a = connect()
+  takeSeat(a, 'cube', 'practice', 'expert')
+  const { key, turn, course } = a.state.match
+  assert.equal(turn, -1)
+  a.act('1')
+  a.disconnect()
+  a = a.reconnect()
+  assert.equal(a.state.match.sealedLabel, 'Right')
+  assert.deepEqual(a.state.match.course, course)
+  assert.equal(a.state.match.play, false)
+  advance(1000)
+  assert.equal(a.state.match.round, 2)
+  let steps = 0
+  while (!a.state.match.over) {
+    assert(++steps <= 25)
+    const m = a.state.match
+    if (!m.play) {
+      advance(1000)
+      continue
+    }
+    const before = structuredClone(m.course)
+    advance(1000)
+    assert.ok(db.matches[key].s.pending[1])
+    assert.equal(a.state.match.sealed, undefined)
+    assert.equal(a.state.match.rev, m.rev)
+    assert.deepEqual(a.state.match.course, before)
+    a.act(m.actions.at(-1).id)
+  }
+  const review = playerRecord(h.completed[0], a.user)
+  assert.equal(review.events.length, 8)
+  assert.ok(review.events.every((e, j) => e.seat === 0 && e.after.ruling.round === j + 1))
+  assert.deepEqual(review.events[0].before.course, course)
+  assert.deepEqual(review.events.at(-1).after.ruling.at, [24, 24])
+})
+
 test('Claim together then build second in all three rounds of Golden Mean', (t) => {
   const { connect, db, advance, h } = run(t)
   t.mock.method(Math, 'random', () => 0.51)

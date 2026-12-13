@@ -437,12 +437,10 @@ export const films = {
     'Over the limit cannot win',
   ],
   cube: [
-    'Roll right or down',
-    '3:EAST 4:WEST',
-    'T3:EAST G4:OPPOSITE',
-    'Roll to the right',
-    'G4:TOP',
-    'Add four to your score',
+    'Choose right or down in secret',
+    { dice: [123, 214], at: [0, 0], gold: [9, 22] },
+    'Both roll right   •   Opposites total seven',
+    'Lower takes both at a meeting',
   ],
   bound: [
     'The higher bid pays the difference',

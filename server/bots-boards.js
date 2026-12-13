@@ -1,3 +1,4 @@
+import { courseMoves, rollHouseDepth, rollPlan } from '../public/rolling.js'
 import { highGround } from './bots-height.js'
 import { perimeter as pits, harvestAgain, harvestTurn } from '../public/granary.js'
 import { ledgerMoves } from '../public/ledger.js'
@@ -338,7 +339,16 @@ function fence(v, { expert }) {
 }
 
 const cubeMemo = new Map()
-function cube(v) {
+function cube(v, { expert, relaxed }) {
+  if (v.course) {
+    if (relaxed) {
+      const moves = courseMoves(v.course)
+      return best(moves, (m) => m.top * (v.course.gold.includes(m.at) ? 2 : 1)).at
+    }
+    const margin = v.score[v.seat] - v.score[1 - v.seat]
+    const { p, rows } = rollPlan(v.course, margin, expert ? 8 : rollHouseDepth)
+    return Math.random() < p ? rows[0] : rows[1]
+  }
   const pos = v.cells.findIndex((c) => c.lit)
   function advance(k, [u, n, e], j) {
     const faces = j === k + 1 ? [7 - e, n, u] : [n, 7 - u, e]
@@ -495,7 +505,7 @@ export function board(v, ctx) {
     case 'sow':
       return sow(v, ctx)
     case 'cube':
-      return cube(v)
+      return cube(v, ctx)
     case 'fence':
       return fence(v, ctx)
     case 'path':

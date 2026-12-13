@@ -20,7 +20,6 @@ const alternating = new Set([
   'path',
   'oracle',
   'ledger',
-  'cube',
   'fence',
 ])
 

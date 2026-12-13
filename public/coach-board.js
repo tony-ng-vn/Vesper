@@ -1,3 +1,4 @@
+import { courseMoves, rollGain, rollPlan } from './rolling.js'
 import { stackOptions } from './high-ground.js'
 // Spatial tactics and route proofs. A board tip receives no future
 // state or opposing hand, even for a masked or cooperative position.
@@ -588,6 +589,83 @@ function edge(b, k, seat) {
   return 'No square received a third side, so this move left no new immediate closure.'
 }
 
+// Reconstruct both public dice before the player sealed a direction.
+// Even in review, the advice does not need the other player's choice.
+function crossing(b, k, i) {
+  const course = b.course
+  const plan = rollPlan(course, b.score[i] - b.score[1 - i])
+  if (!plan) return ''
+  const { rows, cols, payoffs, p, value, mixed } = plan
+  const index = rows.indexOf(k)
+  if (index < 0) return ''
+  const pct = (x) => Math.round(1000 * x) / 10 + '%'
+  const points = (x) => pct((1 + x) / 2)
+  const [a, d] = payoffs.slice(index * 2, index * 2 + 2)
+  const worst = Math.min(a, d)
+  const counter = cols[d < a ? 1 : 0]
+  if (mixed) {
+    const split = 'Try ' + pct(p) + ' right and ' + (1000 - Math.round(1000 * p)) / 10 + '% down.'
+    return (
+      split +
+      ' If you always pick ' +
+      square(k, 5) +
+      ', the reply ' +
+      square(counter, 5) +
+      ' can hold you to ' +
+      points(worst) +
+      ' of match points with best play later.'
+    )
+  }
+  if (rows.length === 2 && worst < value - 1e-8) {
+    const alternative = square(rows[1 - index], 5)
+    return (
+      alternative +
+      ' can secure ' +
+      points(value) +
+      ' of match points with best play later. A predictable ' +
+      square(k, 5) +
+      ' risks ' +
+      points(worst) +
+      ' against ' +
+      square(counter, 5) +
+      '.'
+    )
+  }
+  const mine = courseMoves(course)[index]
+  const meeting = courseMoves(course, 1).find((x) => x.at === k)
+  const right = k === course.at[0] + 1
+  const face =
+    (right ? 'Right lifts the west face' : 'Down lifts the north face') + ' for a ' + mine.top + '. '
+  const gain = mine.top * (course.gold.includes(k) ? 2 : 1)
+  const place = square(k, 5)
+  if (!meeting)
+    return (
+      face +
+      'Your rival cannot reach ' +
+      place +
+      ' on this step, so it pays ' +
+      word(gain, 'point') +
+      '.'
+    )
+  const intro =
+    cols.length === 1
+      ? 'You meet at ' + place + '. '
+      : place + ' pays ' + word(gain, 'point') + ' alone. '
+  if (meeting.top === mine.top)
+    return face + intro + 'With equal faces, you each keep your own ' + word(gain, 'point') + '.'
+  const [us, them] = rollGain([k, k], [mine.top, meeting.top], course.gold)
+  return (
+    face +
+    intro +
+    'In a meeting with their ' +
+    meeting.top +
+    ', ' +
+    (us ? 'you take ' : 'they take ') +
+    word(us || them, 'point') +
+    '.'
+  )
+}
+
 function roll(b, k) {
   const pos = b.lit?.[0] ?? b.cells.findIndex((c) => /^[⚀-⚅]$/.test(c)),
     orientation = nums(b.hint)
@@ -1096,7 +1174,7 @@ export function boardLesson(game, b, k, i, after, previous, complete) {
     case 'fence':
       return edge(b, k, i)
     case 'cube':
-      return roll(b, k)
+      return b.course ? crossing(b, k, i) : roll(b, k)
     case 'maze':
     case 'path':
     case 'tour':
